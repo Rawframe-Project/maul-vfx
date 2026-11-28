@@ -6,6 +6,45 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.14.2](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.1...v0.14.2) (2026-11-28)
+
+This release makes rigid hulls meet large colliders as they meet small
+ones on both paths: box colliders the particles' space turns, large
+spheres, and on the GPU part box colliders a few times the body's size.
+Results change on the CPU path for hulls against turned boxes and against
+spheres, and the golden hashes change with the turned boxes. The effect
+file format and the GPU part's tolerances are unchanged.
+
+### Fixed
+
+- **The GPU part no longer flings a hull resting on a box.** A hull at
+  rest over the middle of a box collider a few times its size, such as
+  a table 16 across under a body 0.3 across, could be thrown sideways
+  at speeds past 100 on the GPU part while the CPU path kept it still.
+  The GPU part's convex search lost the nearest point of a thin
+  triangle of the box's corners and the hull's in binary32; it now
+  finds it from the triangle's plane
+  ([#346](https://github.com/Rawframe-Project/maul-vfx/pull/346)).
+- **A rigid hull meets a turned box collider as it meets an unturned
+  one.** A box the particles' space turns was searched whole, so its
+  size set the search's tolerances: hulls resting on a turned box of
+  half size 1e6 settled 1.3e-2 away from those on one of half size 10.
+  Both paths now clip a turned box to the hull's neighbourhood in the
+  box's own frame, as they clip an unturned one, and hulls on a turned
+  box of half size 1e6 settle bit for bit as on one of 10
+  ([#347](https://github.com/Rawframe-Project/maul-vfx/pull/347)).
+- **A rigid hull rests on a large sphere collider as on a plane.** A
+  hull met a sphere at its one point nearest the center, its gap held
+  only to a rounding of the radius, and on a large sphere that point
+  wanders over a face lying on it. On a sphere of radius 1,000 of the
+  hull's reaches or more, the hull now meets it by its vertices, as on
+  a plane, each at its signed distance from the sphere, rounded once on
+  the CPU path. On a smaller sphere it meets it at its nearest point as
+  before. Hulls on a sphere of radius 1e6 now settle within 1.5e-4 of
+  those on the plane through its top (0.036 before), and the GPU part
+  agrees with the CPU path on spheres of radius 1e3 and 1e6
+  ([#348](https://github.com/Rawframe-Project/maul-vfx/pull/348)).
+
 ## [0.14.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.0...v0.14.1) (2026-11-28)
 
 This release fixes two cases where the CPU path's convex search answered
