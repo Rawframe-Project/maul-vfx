@@ -815,6 +815,37 @@ static void TestFields(void)
     Expect(bytes, size, list + 8, 4, mvfx_errorFormat, list + 8, "a fixed list of 4 for 3");
 }
 
+// Walks a field's own length checks leave unfinished: items left after a
+// list's count, a list of floats of other bytes than its count's, and a
+// struct ending inside a field's head.
+static void TestShortWalks(void)
+{
+    Def def;
+    MakeDef(&def);
+    def.emitter.shape.radius = 2.0f;
+    static const float parameters[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+    def.effect.parameters = parameters;
+    def.effect.parameterCount = 1;
+    _Alignas(16) uint8_t bytes[4096];
+    int64_t size = Write(&def, bytes);
+    Span effect = EffectOf(bytes);
+    int64_t emitters =
+        Head(bytes, effect, TagOf(&s_layoutEffectDef, offsetof(mvfxEffectDef, emitters)));
+    Expect(bytes, size, emitters + 8, 0, mvfx_errorFormat, emitters + 16,
+           "an item left after a list of none");
+    int64_t floats =
+        Head(bytes, effect, TagOf(&s_layoutEffectDef, offsetof(mvfxEffectDef, parameters)));
+    CHECK(Get32(bytes, floats + 4) == 8 + 16 && Get32(bytes, floats + 8) == 1,
+          "the parameters found");
+    Expect(bytes, size, floats + 8, 2, mvfx_errorFormat, floats + 4,
+           "a list of floats short of its count");
+    Expect(bytes, size, floats + 8, 0, mvfx_errorFormat, floats + 4,
+           "a list of floats past its count");
+    int64_t shape = EmitterPayload(bytes, offsetof(mvfxEmitterDef, shape)) - 8;
+    Expect(bytes, size, shape + 4, 4, mvfx_errorFormat, shape + 12,
+           "a struct ending inside its field's head");
+}
+
 // A tag a struct does not have, at each level, as only a later version
 // writes: refused with mvfx_errorVersion at the field, never misread.
 static void TestLaterFields(void)
@@ -1499,6 +1530,7 @@ int main(void)
     TestHeaderAndTable();
     TestNames();
     TestFields();
+    TestShortWalks();
     TestLaterFields();
     TestReferences();
     TestTrailing();
