@@ -6,6 +6,15 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.14.2](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.1...v0.14.2) (2026-11-28)
+
+
+### Fixed
+
+* **collide:** clip a turned box about a hull in the box's frame ([#347](https://github.com/Rawframe-Project/maul-vfx/issues/347)) ([0699be6](https://github.com/Rawframe-Project/maul-vfx/commit/0699be69117bbbb577b6b1f65bfebdfade9d484f))
+* **collide:** meet a large sphere by a hull's vertices ([#348](https://github.com/Rawframe-Project/maul-vfx/issues/348)) ([a5b7847](https://github.com/Rawframe-Project/maul-vfx/commit/a5b7847b3ad85eaa2dfded3698f05359e1880457))
+* **gpu:** take GJK's nearest triangle point as the origin's projection ([#346](https://github.com/Rawframe-Project/maul-vfx/issues/346)) ([178789e](https://github.com/Rawframe-Project/maul-vfx/commit/178789e8fb1df779e703992876b2c0cf0bd1ae16))
+
 ## [0.14.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.0...v0.14.1) (2026-11-28)
 
 This release fixes two cases where the CPU path's convex search answered
