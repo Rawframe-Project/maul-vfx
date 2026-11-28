@@ -46,7 +46,8 @@ rigid_flow: elementary
 rigid_sleep: effect rigid_body rigid_wake
 rigid_wake: appearance collide effect instance rigid_shape
 rigid_box: collide convex direction rigid_shape
-rigid_contact: collide convex depth direction rigid_box rigid_shape
+rigid_contact: collide convex depth direction rigid_box rigid_polytope rigid_shape
+rigid_polytope: collide convex direction rigid_box rigid_shape
 rigid_shape: hull
 integrate: collide depth direction effect elementary event force gas_api instance kill rigid_wake space velocity_modules water_couple
 host_module: appearance effect instance random rigid_shape

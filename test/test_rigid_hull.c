@@ -388,19 +388,24 @@ static void PlayAt(const mvfxEmitterDef* emitters, int32_t count, const double* 
 static void TestOnColliders(void)
 {
     // A cube's hull and a box, each dropped turned onto a box collider (a
-    // table), and square onto a big sphere's top: at rest where the box
-    // rests (turned, both roll off the sphere alike).
+    // table), square onto a big sphere's top, and square onto a small
+    // sphere's top: at rest where the box rests (turned, both roll off the
+    // big sphere alike). On the small sphere no vertex comes near it: the
+    // hull rests on its point nearest the center, inside its bottom face.
     static const mvfxCollider table = {.kind = mvfx_colliderBox,
                                        .center = {0, -0.5f, 0},
                                        .halfExtents = {2, 0.5f, 2},
                                        .rotation = {0, 0, 0, 1}};
-    static const mvfxCollider ball = {
-        .kind = mvfx_colliderSphere, .center = {0, -3, 0}, .radius = 3.0f};
+    static const mvfxCollider balls[2] = {
+        {.kind = mvfx_colliderSphere, .center = {0, -3, 0}, .radius = 3.0f},
+        {.kind = mvfx_colliderSphere, .center = {0, -0.2f, 0}, .radius = 0.2f}};
+    static const char* const names[3] = {"on a table as a box", "on a ball as a box",
+                                         "on a small ball as a box"};
     static const float unit[3] = {1, 1, 1};
     static const float turn[3] = {0.2f, 0.3f, 0.1f};
     static const double place[3] = {0, 1.2, 0};
     static const float still[3] = {0, 0, 0};
-    for (int32_t on = 0; on < 2; ++on)
+    for (int32_t on = 0; on < 3; ++on)
     {
         OpenContext();
         mvfxMeshId cube = MeshOf(s_cube, 8);
@@ -410,14 +415,14 @@ static void TestOnColliders(void)
                                       Rigid(mvfx_rigidHull, cube, unit, tilt, true)};
         for (int32_t e = 0; e < 2; ++e)
         {
-            emitters[e].colliders = on == 0 ? &table : &ball;
+            emitters[e].colliders = on == 0 ? &table : &balls[on - 1];
         }
         PlayAt(emitters, 2, place, still, 1);
         Steps(180);
         float speed = fabsf(At(1, VelocityX)) + fabsf(At(1, VelocityY)) + fabsf(At(1, VelocityZ));
         CHECK(fabsf(At(0, PositionY) - At(1, PositionY)) <= 0.005f && At(1, PositionY) >= 0.45f &&
                   speed <= 0.02f,
-              on == 0 ? "on a table as a box" : "on a ball as a box");
+              names[on]);
         mvfxDestroyContext(s_scene.context);
     }
 }
@@ -1086,12 +1091,8 @@ static void TestLargestReach(void)
 // above a box collider of half size h centered h below the origin, turned
 // about Y by rotation, so its top face is at 0 for every h; their records
 // after 45 steps.
-static int32_t OnBoxOf(float h, const float rotation[4], TestParticle out[8])
+static int32_t OnColliderOf(const mvfxCollider* collider, TestParticle out[8])
 {
-    const mvfxCollider box = {.kind = mvfx_colliderBox,
-                              .center = {0, -h, 0},
-                              .halfExtents = {h, h, h},
-                              .rotation = {rotation[0], rotation[1], rotation[2], rotation[3]}};
     static const float size[3] = {0.1f, 0.1f, 0.1f};
     static const float turn[3] = {0, 0, 0};
     static const double above[12] = {0.3, 0.3, 0, -0.3, 0.3, 0, 0, 0.3, 0.3, 0, 0.3, -0.3};
@@ -1100,12 +1101,50 @@ static int32_t OnBoxOf(float h, const float rotation[4], TestParticle out[8])
     mvfxEmitterDef emitter = Rigid(mvfx_rigidHull, MeshOf(s_lopsided, 7), size, turn, true);
     emitter.size.max[0] = emitter.size.max[1] = emitter.size.max[2] = 0.5f;
     emitter.orientation.max[0] = emitter.orientation.max[1] = emitter.orientation.max[2] = 6.28f;
-    emitter.colliders = &box;
+    emitter.colliders = collider;
     PlayAt(&emitter, 1, above, still, 4);
     Steps(45);
     int32_t count = ReadParticles(s_scene.context, s_scene.instance, 0, out, 8);
     mvfxDestroyContext(s_scene.context);
     return count;
+}
+
+static int32_t OnBoxOf(float h, const float rotation[4], TestParticle out[8])
+{
+    const mvfxCollider box = {.kind = mvfx_colliderBox,
+                              .center = {0, -h, 0},
+                              .halfExtents = {h, h, h},
+                              .rotation = {rotation[0], rotation[1], rotation[2], rotation[3]}};
+    return OnColliderOf(&box, out);
+}
+
+static void TestLargeSphere(void)
+{
+    // A hull meets a sphere by its vertices at their signed distances, in
+    // binary64, so on a sphere of radius 1e6 (its top at 0, its sag under
+    // a body 1e-7 of the body's size) the bodies rest as on the plane
+    // through its top: 1.5e-4 apart after their tumbling landings, which
+    // carry the normals' turns of 1e-7 into their places.
+    static const mvfxCollider plane = {
+        .kind = mvfx_colliderPlane, .center = {0, 0, 0}, .normal = {0, 1, 0}};
+    static const mvfxCollider globe = {
+        .kind = mvfx_colliderSphere, .center = {0, -1e6f, 0}, .radius = 1e6f};
+    TestParticle flat[8];
+    TestParticle round[8];
+    int32_t count = OnColliderOf(&plane, flat);
+    CHECK(count == 4 && OnColliderOf(&globe, round) == 4, "four bodies on each");
+    float apart = 0.0f;
+    bool landed = true;
+    for (int32_t i = 0; i < 4 && count == 4; ++i)
+    {
+        landed = landed && round[i].position[1] > 0.0f && round[i].position[1] < 0.29f;
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            apart = fmaxf(apart, fabsf(round[i].position[k] - flat[i].position[k]));
+        }
+    }
+    CHECK(landed, "the hulls landed on the sphere");
+    CHECK(apart < 1e-3f, "as on the plane through its top");
 }
 
 static void TestLargeBox(void)
@@ -1208,6 +1247,7 @@ int main(void)
     TestVertexCount();
     TestLargestReach();
     TestLargeBox();
+    TestLargeSphere();
     TestChecks();
     return s_failures == 0 ? 0 : 1;
 }

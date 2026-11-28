@@ -7,6 +7,7 @@
 #include "depth.h"
 #include "direction.h"
 #include "rigid_box.h"
+#include "rigid_polytope.h"
 
 #include <math.h>
 #include <string.h>
@@ -199,12 +200,6 @@ static void CoreContact(const mvfxBodyPose* b, const mvfxBodyShape* s,
     mvfxAddContact(list, &contact);
 }
 
-// The share of a body's reach by which an inner point (a capsule's core's
-// deepest point, a face's center, an edge's inner points) must lie deeper
-// than the ends or corners it lies between to be met: on a flat surface
-// they are as deep, and rounding would decide.
-#define DEEPEST_MARGIN 1e-4f
-
 // A sphere or a capsule kept out of a box: its core's ends and its
 // deepest point between (the box's signed distance is convex along the
 // core, so a ternary search finds it) where clearly deeper than both ends:
@@ -237,7 +232,7 @@ static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
     float endDepth =
         fminf(CoreDistance(b, s, c, 0.0f, point, way), CoreDistance(b, s, c, 1.0f, point, way));
     bool clear = CoreDistance(b, s, c, deepest, point, way) <
-                 endDepth - DEEPEST_MARGIN * (s->half[1] + s->radius);
+                 endDepth - MVFX_DEEPEST_MARGIN * (s->half[1] + s->radius);
     CoreContact(b, s, c, 0.0f, list);
     CoreContact(b, s, c, 1.0f, list);
     if (clear && deepest > 1e-3f && deepest < 1.0f - 1e-3f)
@@ -629,7 +624,7 @@ static void SampleContacts(const Probe* p, const mvfxBodyPose* b, const mvfxBody
 {
     float depths[MVFX_MAX_HULL_VERTICES];
     bool found[MVFX_MAX_HULL_VERTICES];
-    float clear = DEEPEST_MARGIN * mvfxBodyReach(s);
+    float clear = MVFX_DEEPEST_MARGIN * mvfxBodyReach(s);
     int32_t corners = 0;
     int32_t count = SampleCount(s, &corners);
     for (int32_t i = 0; i < count; ++i)
@@ -678,104 +673,6 @@ static void DepthContacts(const mvfxBodySurfaces* surfaces, const mvfxBodyPose* 
     SampleContacts(&probe, b, s, list);
 }
 
-// Adds a's points meeting b by the manifold of polytopes a (the body's)
-// and b.
-static void PolytopeContacts(const mvfxBodyPose* body, const mvfxPolytope* a, const mvfxPolytope* b,
-                             mvfxBodyContacts* list)
-{
-    mvfxConvexMeet meet;
-    if (!mvfxConvexMeets(a, b, list->margin, &meet))
-    {
-        return;
-    }
-    list->searchesCapped += meet.capped ? 1 : 0;
-    float n[3];
-    mvfxConvexPoint points[MVFX_MAX_MANIFOLD_POINTS];
-    int32_t count = mvfxConvexManifold(a, b, &meet, list->margin, n, points);
-    for (int32_t i = 0; i < count; ++i)
-    {
-        const float offset[3] = {points[i].onA[0] - body->x[0], points[i].onA[1] - body->x[1],
-                                 points[i].onA[2] - body->x[2]};
-        float point[3];
-        ToBody(body->q, offset, point);
-        mvfxAddBodyContact(list, point, points[i].onA, n, points[i].depth);
-    }
-}
-
-// A hull outside a sphere: its point nearest the center, or for a center
-// inside it its face nearest the center.
-static void HullSphereContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
-                               const mvfxResolvedCollider* c, mvfxBodyContacts* list)
-{
-    mvfxPolytope hull;
-    mvfxHullPolytope(s->hull, s->scale, b->x, b->q, &hull);
-    float near[3];
-    float distance = mvfxPolytopeNearest(&hull, c->center, near);
-    float n[3] = {0.0f, 1.0f, 0.0f};
-    float depth = distance - c->radius;
-    if (distance > 0.0f)
-    {
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            n[k] = (near[k] - c->center[k]) / distance;
-        }
-    }
-    else
-    {
-        // Pushed out through the face the center is nearest, against its
-        // normal.
-        int32_t face = 0;
-        float above = -INFINITY;
-        for (int32_t f = 0; f < hull.faceCount; ++f)
-        {
-            float off = Dot(hull.planes[f], c->center) - hull.planes[f][3];
-            face = off > above ? f : face;
-            above = fmaxf(above, off);
-        }
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            n[k] = -hull.planes[face][k];
-            near[k] = c->center[k] - above * hull.planes[face][k];
-        }
-        depth = above - c->radius;
-    }
-    const float offset[3] = {near[0] - b->x[0], near[1] - b->x[1], near[2] - b->x[2]};
-    float point[3];
-    ToBody(b->q, offset, point);
-    mvfxAddBodyContact(list, point, near, n, depth);
-}
-
-// A hull outside a box, as two polytopes: the box clipped to the hull's
-// neighbourhood, in the particles' space where it does not turn the box
-// (mvfxClipBox), in the box's frame where it does (mvfxClipTurnedBox).
-static void HullBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
-                            const mvfxResolvedCollider* c, mvfxBodyContacts* list)
-{
-    mvfxPolytope hull;
-    mvfxPolytope box;
-    mvfxHullPolytope(s->hull, s->scale, b->x, b->q, &hull);
-    if (c->rotation[0] != 0.0f || c->rotation[1] != 0.0f || c->rotation[2] != 0.0f)
-    {
-        if (!mvfxClipTurnedBox(c, b->x, mvfxBodyReach(s), &box))
-        {
-            return;
-        }
-    }
-    else
-    {
-        static const float origin[3] = {0.0f, 0.0f, 0.0f};
-        static const float still[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        float low[3];
-        float high[3];
-        if (!mvfxClipBox(c, b->x, mvfxBodyReach(s), low, high))
-        {
-            return;
-        }
-        mvfxBoxPolytope(origin, still, low, high, &box);
-    }
-    PolytopeContacts(b, &hull, &box, list);
-}
-
 // Patches by collider, eight apart for a box's faces.
 static void ColliderContacts(const mvfxResolvedCollider* c, const mvfxBodyPose* b,
                              const mvfxBodyShape* s, mvfxBodyContacts* list)
@@ -790,7 +687,7 @@ static void ColliderContacts(const mvfxResolvedCollider* c, const mvfxBodyPose* 
     }
     else if (c->kind == mvfx_colliderSphere && s->kind == mvfx_rigidHull)
     {
-        HullSphereContacts(b, s, c, list);
+        mvfxHullSphereContacts(b, s, c, list);
     }
     else if (c->kind == mvfx_colliderSphere)
     {
@@ -806,7 +703,7 @@ static void ColliderContacts(const mvfxResolvedCollider* c, const mvfxBodyPose* 
     }
     else if (c->kind == mvfx_colliderBox && s->kind == mvfx_rigidHull)
     {
-        HullBoxContacts(b, s, c, list);
+        mvfxHullBoxContacts(b, s, c, list);
     }
     else if (c->kind == mvfx_colliderBox)
     {
@@ -970,7 +867,7 @@ void mvfxGatherPairContacts(const mvfxBodyPose* a, const mvfxBodyShape* sa, cons
         mvfxPolytope pb;
         mvfxHullPolytope(sa->hull, sa->scale, a->x, a->q, &pa);
         mvfxHullPolytope(sb->hull, sb->scale, b->x, b->q, &pb);
-        PolytopeContacts(a, &pa, &pb, list);
+        mvfxPolytopeContacts(a, &pa, &pb, list);
         return;
     }
     if (sb->kind == mvfx_rigidCapsule)

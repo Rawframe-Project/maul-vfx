@@ -763,10 +763,13 @@ extern "C"
         // effect is created or after. A hull kept out of a box meets the
         // box clipped to its neighbourhood, in the box's frame where the
         // particles' space turns it, so the box's size does not change its
-        // contacts. Against a sphere, the search's tolerances grow with
-        // its radius: lopsided hulls 0.1 to 0.5 across resting on a sphere
-        // of radius 1e4 part from those on one of 1e3 by 3.3e-3 in place
-        // (0.14 at 1e6).
+        // contacts. A hull kept out of a sphere of radius below 1,000 of
+        // its reaches meets it at its point nearest the center; one of
+        // radius 1,000 reaches or more, by each vertex within the margin,
+        // so a hull rests on it as on a plane (a face sags under it by at
+        // most 2e-3 of the reach). Each gap is the point's signed
+        // distance from the sphere, rounded once on the CPU path; the GPU
+        // part rounds it to shares of the point's own length.
         mvfxMeshId hull;
         // Sleeping: a body is still while its farthest point's speed (its
         // speed plus its angular speed times its reach) is below sleepSpeed,
