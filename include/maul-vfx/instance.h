@@ -713,8 +713,10 @@ extern "C"
                                                                     mvfxEmitterStats* statsOut);
 
     /// Returns whether every emitter of an instance is stopped: it will
-    /// spawn nothing more and holds no particles, and stepping it costs
-    /// nothing. A stale id is not misuse.
+    /// spawn nothing more, holds no particles and has none of the host's
+    /// queued (an emitter its quality level leaves out drops and counts
+    /// them at the next step), and stepping it costs nothing. A stale id is
+    /// not misuse.
     ///
     /// @param context   The context.
     /// @param instance  Any id.

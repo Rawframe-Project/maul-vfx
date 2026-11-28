@@ -541,7 +541,11 @@ bool mvfxIsInstanceFinished(const mvfxInstance* instance)
 {
     for (int32_t e = 0; e < instance->effect->emitterCount; ++e)
     {
-        if (mvfxEmitterStatusOf(instance, e) != mvfx_emitterStopped)
+        // The host's queue is taken at the next step: born, or dropped and
+        // counted by an emitter its quality level leaves out, which is
+        // stopped.
+        if (mvfxEmitterStatusOf(instance, e) != mvfx_emitterStopped ||
+            instance->emitters[e].hostCount > 0)
         {
             return false;
         }

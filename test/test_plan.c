@@ -637,7 +637,10 @@ static void TestHostBirths(void)
     // gives it (given, or drawn: without forces the CPU instance's
     // particle keeps it), the colour and size it gives; the emitter's own
     // births name none. At a quality level of a quarter's capacity, those
-    // past it are refused and counted, their serials taken.
+    // past it are refused and counted, their serials taken; at one that
+    // leaves the emitter out, the only one, its plan has no room and the
+    // host's are dropped and counted at the step, as on the CPU path, the
+    // instance not finished until then.
     mvfxContextDef contextDef = mvfxDefaultContextDef();
     mvfxContext* context = NULL;
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
@@ -648,12 +651,14 @@ static void TestHostBirths(void)
     emitter.color =
         (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, 0, 1}, .max = {1, 1, 1, 1}};
     emitter.size = (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {1, 1, 1}, .max = {2, 2, 2}};
-    static const mvfxQualityLevel quarter = {.capacityScale = 0.25f, .rateScale = 1.0f};
+    static const mvfxQualityLevel levels[2] = {
+        {.capacityScale = 0.25f, .rateScale = 1.0f},
+        {.capacityScale = 1.0f, .rateScale = 1.0f, .omitted = 1}};
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
     effectDef.emitters = &emitter;
     effectDef.emitterCount = 1;
-    effectDef.qualityLevels = &quarter;
-    effectDef.qualityLevelCount = 1;
+    effectDef.qualityLevels = levels;
+    effectDef.qualityLevelCount = 2;
     mvfxEffectId effect = {0};
     CHECK(mvfxCreateEffect(context, &effectDef, &effect, NULL) == mvfx_success, "effect");
     mvfxInstanceId cpu = Instance(context, effect, false);
@@ -665,6 +670,12 @@ static void TestHostBirths(void)
     low.quality = 1;
     mvfxInstanceId lowered = {0};
     CHECK(mvfxCreateInstance(context, &low, &lowered) == mvfx_success, "a lower quality");
+    low.quality = 2;
+    mvfxInstanceId omitted = {0};
+    CHECK(mvfxCreateInstance(context, &low, &omitted) == mvfx_success, "the emitter left out");
+    low.planned = false;
+    mvfxInstanceId omittedCpu = {0};
+    CHECK(mvfxCreateInstance(context, &low, &omittedCpu) == mvfx_success, "and on the CPU path");
     static const double positions[9] = {1, 2, 3, -1, 0.5, 0, 0.25, -2, 4};
     static const float velocities[9] = {1, 0, 0, 0, 2, 0, 0, 0, 3};
     static const float colors[12] = {1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0.5f};
@@ -672,8 +683,8 @@ static void TestHostBirths(void)
     const mvfxSpawnRequest given = {
         .count = 3, .positions = positions, .velocities = velocities, .colors = colors};
     const mvfxSpawnRequest drawn = {.count = 3, .positions = positions, .sizes = sizes};
-    mvfxInstanceId all[3] = {cpu, planned, lowered};
-    for (int32_t i = 0; i < 3; ++i)
+    mvfxInstanceId all[5] = {cpu, planned, lowered, omitted, omittedCpu};
+    for (int32_t i = 0; i < 5; ++i)
     {
         CHECK(mvfxInstance_Spawn(context, all[i], 0, &given) == mvfx_success &&
                   mvfxInstance_Spawn(context, all[i], 0, &drawn) == mvfx_success,
@@ -719,6 +730,17 @@ static void TestHostBirths(void)
               plan.births[3].host == 3 && plan.births[4].host == UINT32_MAX &&
               plan.births[4].serialLow == 6,
           "past the capacity, the host's particles are refused");
+    mvfxEmitterStats stats;
+    mvfxEmitterStats cpuStats;
+    CHECK(mvfxInstance_GetEmitterPlan(context, omitted, 0, &plan) == mvfx_success &&
+              plan.capacity == 0 && plan.birthCount == 0 && plan.hostBirthCount == 0 &&
+              mvfxInstance_GetEmitterStats(context, omitted, 0, &stats) == mvfx_success &&
+              stats.birthsDropped == 6 && stats.live == 0 &&
+              mvfxInstance_GetEmitterStats(context, omittedCpu, 0, &cpuStats) == mvfx_success &&
+              cpuStats.birthsDropped == 6 && cpuStats.live == 0,
+          "an emitter left out drops the host's particles, counted");
+    CHECK(mvfxInstance_IsFinished(context, omitted) && mvfxInstance_IsFinished(context, omittedCpu),
+          "and its instance is finished once they are");
     mvfxDestroyContext(context);
 }
 
