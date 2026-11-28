@@ -768,7 +768,8 @@ extern "C"
         // radius 1,000 reaches or more, by each vertex within the margin,
         // so a hull rests on it as on a plane (a face sags under it by at
         // most 2e-3 of the reach). Each gap is the point's signed
-        // distance from the sphere, rounded once.
+        // distance from the sphere, rounded once on the CPU path; the GPU
+        // part rounds it to shares of the point's own length.
         mvfxMeshId hull;
         // Sleeping: a body is still while its farthest point's speed (its
         // speed plus its angular speed times its reach) is below sleepSpeed,
