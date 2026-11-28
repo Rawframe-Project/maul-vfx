@@ -437,12 +437,30 @@ static void TestFinished(void)
         &(const mvfxBurst){.minCount = 1, .maxCount = 1, .cycles = 1, .probability = 1.0f};
     emitter.burstCount = 1;
     emitter.lifetime = mvfxMakeRangeSource(0.25f, 0.25f);
+    emitter.hostSpawnCapacity = 4;
     effect = Effect(context, &emitter);
     alike = true;
-    finishedAt =
-        FinishedAlike(context, Instance(context, effect, false), Instance(context, effect, true), 2,
-                      MVFX_TICKS_PER_SECOND / 4, &alike);
+    mvfxInstanceId cpu = Instance(context, effect, false);
+    mvfxInstanceId planned = Instance(context, effect, true);
+    finishedAt = FinishedAlike(context, cpu, planned, 2, MVFX_TICKS_PER_SECOND / 4, &alike);
     CHECK(alike && finishedAt == 0, "finished at the step ending on the death");
+
+    // The host's particles queued for a finished instance hold it
+    // unfinished, and are born at the next step on both paths.
+    static const double places[6] = {0, 1, 0, 1, 1, 0};
+    const mvfxSpawnRequest request = {.count = 2, .positions = places};
+    CHECK(mvfxInstance_Spawn(context, cpu, 0, &request) == mvfx_success &&
+              mvfxInstance_Spawn(context, planned, 0, &request) == mvfx_success &&
+              !mvfxInstance_IsFinished(context, cpu) && !mvfxInstance_IsFinished(context, planned),
+          "queued particles hold a finished instance unfinished");
+    CHECK(mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success, "stepped");
+    mvfxEmitterStats stats;
+    static mvfxEmitterPlan plan;
+    CHECK(mvfxInstance_GetEmitterStats(context, cpu, 0, &stats) == mvfx_success &&
+              stats.live == 2 && stats.birthsDropped == 0 &&
+              mvfxInstance_GetEmitterPlan(context, planned, 0, &plan) == mvfx_success &&
+              plan.hostBirthCount == 2 && plan.birthCount == 2 && plan.birthsDropped == 0,
+          "and are born at the next step");
     mvfxDestroyContext(context);
 }
 
