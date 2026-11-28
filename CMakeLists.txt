@@ -149,6 +149,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/rigid_contact.c
     src/rigid_flow.c
     src/rigid_pair.c
+    src/rigid_polytope.c
     src/rigid_shape.c
     src/rigid_sleep.c
     src/rigid_wake.c

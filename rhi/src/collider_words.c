@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // A collider's words as the kernels read them
-// (shared/collider_numbers.wgsl), with a box's faces' offsets for the sim
-// kernel's clip of a turned box.
+// (shared/collider_numbers.wgsl), with a box's faces' offsets and a
+// sphere's square at the origin for the sim kernel's hull contacts.
 
 #include "numbers.h"
 
@@ -51,6 +51,18 @@ void mvfxColliderWords(const mvfxPlannedCollider* collider, const uint32_t grid[
     memcpy(words + 20, grid, 4 * sizeof(uint32_t));
     words[24] = grid[4];
     mvfxFloatWords(words + 28, collider->scale, collider->grow, 0.0f, 0.0f);
+    if (collider->kind == mvfx_colliderSphere)
+    {
+        // Nor has a sphere: its first word holds the origin's square
+        // distance from its center less its radius's square, in binary64
+        // until rounded, from which the sim kernel takes a hull's gaps.
+        double square = -(double)collider->radius * (double)collider->radius;
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            square += (double)collider->center[k] * (double)collider->center[k];
+        }
+        mvfxFloatWords(words + 20, (float)square, 0.0f, 0.0f, 0.0f);
+    }
     if (collider->kind == mvfx_colliderBox)
     {
         // A box has no grid: its words hold its faces' offsets instead

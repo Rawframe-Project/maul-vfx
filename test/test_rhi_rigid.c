@@ -25,8 +25,8 @@
 // and distance grids, the emitter's and the instance's, and on a depth
 // image's terraces (and boxes at its wall); hulls on a sphere and a box
 // they are kept out of, at rest over the middles of boxes 16 across and
-// on a turned box 1e6 and a tilted one 1e4 in half size, and born into a
-// box; hulls of no width placed in
+// on a turned box 1e6 and a tilted one 1e4 in half size, at rest on
+// spheres of radius 1e3 and 1e6, and born into a box; hulls of no width placed in
 // a box; capsules of the largest size on grids; bodies near the ends of
 // sizes and densities, in their own units, tumbling and thrown on a
 // floor; capsules and boxes 1e-8 of their length across landing on a
@@ -502,6 +502,32 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
                    .least = -1,
                    .mesh = &s_hull},
             turnedNames[t]);
+    }
+    // The same hulls at rest 0.3 above spheres of radius 1e3 and 1e6, their
+    // tops at 0: each vertex meets a sphere at its signed distance, which
+    // the GPU part takes from the body's center less the sphere's in two
+    // words a part; the point nearest the center is searched for only on
+    // the smaller one, under the larger hulls.
+    static const float radii[2] = {1e3f, 1e6f};
+    static const char* const sphereNames[2] = {"hulls resting on a sphere of radius 1e3",
+                                               "hulls resting on a sphere of radius 1e6"};
+    for (int32_t t = 0; t < 2; ++t)
+    {
+        const mvfxCollider globe = {.kind = mvfx_colliderSphere,
+                                    .space = mvfx_spaceWorld,
+                                    .center = {0, -radii[t], 0},
+                                    .radius = radii[t]};
+        emitter = Thrown(mvfx_rigidHull, &globe, 1);
+        emitter.rate = 0.0f;
+        emitter.burstCount = 0;
+        emitter.hostSpawnCapacity = 8;
+        Met(gpu, kernels,
+            &(Run){.mostApart = 4,
+                   .emitters = &emitter,
+                   .spawn = &resting,
+                   .least = -1,
+                   .mesh = &s_hull},
+            sphereNames[t]);
     }
     // Hulls at the edge of MVFX_MAX_HULL_REACH (2^28): two of size 2.95e5,
     // 1.5104e8 in half size and reaching 2.5% short of it, placed upright
