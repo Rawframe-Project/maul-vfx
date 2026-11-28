@@ -870,6 +870,67 @@ static void TestEventSpawn(void)
     mvfxDestroyContext(context);
 }
 
+// An emitter spawning from another's deaths, its lifetime 0.3 to 0.5 s
+// times a curve of 2 or a parameter of 2, planned: it holds no less than
+// the CPU path's particles, which live up to 1 s, and no longer than that
+// past them.
+static void TestEventSpawnLives(void)
+{
+    static const mvfxCurveKey twice[2] = {
+        {.time = 0.0f, .value = 2.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 1.0f, .value = 2.0f, .interpolation = mvfx_interpolationLinear}};
+    static const float parameter[4] = {2.0f, 0.0f, 0.0f, 0.0f};
+    for (int32_t kind = 0; kind < 2; ++kind)
+    {
+        mvfxContextDef contextDef = mvfxDefaultContextDef();
+        mvfxContext* context = NULL;
+        CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+        mvfxEmitterDef emitters[2] = {Emitter(64), Emitter(64)};
+        emitters[0].duration = 0.2f;
+        emitters[0].loops = 1;
+        emitters[0].events = mvfx_eventMaskDeath;
+        emitters[0].eventCapacity = 64;
+        emitters[1].rate = 0.0f;
+        emitters[1].eventSpawn = (mvfxEventSpawn){.enable = true,
+                                                  .source = 0,
+                                                  .kind = mvfx_eventDeath,
+                                                  .minCount = 1,
+                                                  .maxCount = 1,
+                                                  .capacity = 32};
+        emitters[1].lifetime =
+            kind == 0 ? (mvfxScalarSource){.kind = mvfx_sourceCurve,
+                                           .range = {0.3f, 0.5f},
+                                           .curve = {.keys = twice, .keyCount = 2}}
+                      : (mvfxScalarSource){
+                            .kind = mvfx_sourceParameter, .range = {0.3f, 0.5f}, .parameter = 0};
+        mvfxEffectDef def = mvfxDefaultEffectDef();
+        def.emitters = emitters;
+        def.emitterCount = 2;
+        def.parameters = parameter;
+        def.parameterCount = 1;
+        mvfxEffectId effect = {0};
+        CHECK(mvfxCreateEffect(context, &def, &effect, NULL) == mvfx_success, "effect");
+        mvfxInstanceId cpu = Instance(context, effect, false);
+        mvfxInstanceId planned = Instance(context, effect, true);
+        int32_t cpuDone = -1;
+        int32_t plannedDone = -1;
+        for (int32_t s = 0; s < 240; ++s)
+        {
+            CHECK(mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success, "stepped");
+            cpuDone = cpuDone < 0 && mvfxInstance_IsFinished(context, cpu) ? s : cpuDone;
+            plannedDone =
+                plannedDone < 0 && mvfxInstance_IsFinished(context, planned) ? s : plannedDone;
+        }
+        // Their last births come by 0.7 s (42 steps), so the CPU path
+        // finishes past 1 s of them; the planned one within 1 s (60 steps)
+        // of the CPU path's last particle.
+        CHECK(cpuDone > 42 && plannedDone >= cpuDone && plannedDone <= cpuDone + 61,
+              kind == 0 ? "a lifetime by a curve bounds the plan's last death"
+                        : "and one by a parameter");
+        mvfxDestroyContext(context);
+    }
+}
+
 // Whether a plan's beam is the emitter's as resolved at the clock: its
 // start and end (a line's), the noise's time coordinate's cell and
 // fraction.
@@ -1978,6 +2039,7 @@ int main(void)
     TestRefusals();
     TestHostBirths();
     TestEventSpawn();
+    TestEventSpawnLives();
     TestBeams();
     TestView();
     TestRibbonView();
