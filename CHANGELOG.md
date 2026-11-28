@@ -38,11 +38,11 @@ file format and the GPU part's tolerances are unchanged.
   only to a rounding of the radius, and on a large sphere that point
   wanders over a face lying on it. On a sphere of radius 1,000 of the
   hull's reaches or more, the hull now meets it by its vertices, as on
-  a plane, each at its exact distance from the sphere. On a smaller
-  sphere it meets it at its nearest point as before. Hulls on a sphere
-  of radius 1e6 now settle within 1.5e-4 of those on the plane through
-  its top (0.036 before), and the GPU part agrees with the CPU path on
-  spheres of radius 1e3 and 1e6
+  a plane, each at its signed distance from the sphere, rounded once on
+  the CPU path. On a smaller sphere it meets it at its nearest point as
+  before. Hulls on a sphere of radius 1e6 now settle within 1.5e-4 of
+  those on the plane through its top (0.036 before), and the GPU part
+  agrees with the CPU path on spheres of radius 1e3 and 1e6
   ([#348](https://github.com/Rawframe-Project/maul-vfx/pull/348)).
 
 ## [0.14.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.0...v0.14.1) (2026-11-28)
