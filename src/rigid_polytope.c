@@ -74,63 +74,57 @@ static void HullPointContact(const mvfxBodyPose* b, const float p[3], const floa
     mvfxAddBodyContact(list, point, p, n, depth);
 }
 
-// A hull outside a sphere: each of its vertices within the margin, at its
-// signed distance along its way out, as on a plane; and its point nearest
-// the center where that is deeper than every vertex by MVFX_NEAREST_MARGIN
-// of its reach r, which a sphere smaller than the hull meets inside a face
-// or along an edge. A face reaching a from that point sags a^2 / 2R over a
-// sphere of radius R, which passes the margin where R is below 500 a^2 /
-// r, and never from 2,000 r on (a is at most 2 r), where the point is not
-// searched for. For a center inside the hull, its face nearest the
-// center. On a large sphere the nearest point is the center's foot on a
-// face lying on it, which a turn of the face by t moves by R t: it would
-// pick a point anywhere on the face.
+// A hull outside a sphere of radius R. Below MVFX_NEAREST_RADIUS reaches,
+// at its point nearest the center (GJK), or for a center inside it at its
+// face nearest the center; from there on, by each of its vertices within
+// the margin, at its signed distance along its way out, as on a plane.
+// There a single nearest point is ill-conditioned, the center's foot on a
+// face lying on the sphere, which a turn of the face by t moves by R t,
+// and the face sags under it by at most 2 r^2 / R, 2e-3 of the reach r
+// at the switch. Gaps are signed distances in binary64.
 void mvfxHullSphereContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
                             const mvfxResolvedCollider* c, mvfxBodyContacts* list)
 {
     mvfxPolytope hull;
     mvfxHullPolytope(s->hull, s->scale, b->x, b->q, &hull);
-    const float reach = mvfxBodyReach(s);
-    const bool small = c->radius < MVFX_NEAREST_RADIUS * reach;
-    float near[3] = {0.0f, 0.0f, 0.0f};
-    if (small && !(mvfxPolytopeNearest(&hull, c->center, near) > 0.0f))
+    if (!(c->radius < MVFX_NEAREST_RADIUS * mvfxBodyReach(s)))
     {
-        // Pushed out through the face the center is nearest, against its
-        // normal.
-        int32_t face = 0;
-        float above = -INFINITY;
-        for (int32_t f = 0; f < hull.faceCount; ++f)
+        for (int32_t i = 0; i < hull.vertexCount; ++i)
         {
-            float off = Dot(hull.planes[f], c->center) - hull.planes[f][3];
-            face = off > above ? f : face;
-            above = fmaxf(above, off);
+            float n[3];
+            float gap = SphereGap(c, hull.vertices[i], n);
+            if (gap < list->margin)
+            {
+                HullPointContact(b, hull.vertices[i], n, gap, list);
+            }
         }
-        float n[3];
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            n[k] = -hull.planes[face][k];
-            near[k] = c->center[k] - above * hull.planes[face][k];
-        }
-        HullPointContact(b, near, n, above - c->radius, list);
         return;
     }
-    float deepest = INFINITY;
-    for (int32_t i = 0; i < hull.vertexCount; ++i)
+    float near[3];
+    if (mvfxPolytopeNearest(&hull, c->center, near) > 0.0f)
     {
         float n[3];
-        float gap = SphereGap(c, hull.vertices[i], n);
-        deepest = fminf(deepest, gap);
-        if (gap < list->margin)
-        {
-            HullPointContact(b, hull.vertices[i], n, gap, list);
-        }
+        float gap = SphereGap(c, near, n);
+        HullPointContact(b, near, n, gap, list);
+        return;
+    }
+    // Pushed out through the face the center is nearest, against its
+    // normal.
+    int32_t face = 0;
+    float above = -INFINITY;
+    for (int32_t f = 0; f < hull.faceCount; ++f)
+    {
+        float off = Dot(hull.planes[f], c->center) - hull.planes[f][3];
+        face = off > above ? f : face;
+        above = fmaxf(above, off);
     }
     float n[3];
-    float gap = small ? SphereGap(c, near, n) : INFINITY;
-    if (gap < list->margin && gap < deepest - MVFX_NEAREST_MARGIN * reach)
+    for (int32_t k = 0; k < 3; ++k)
     {
-        HullPointContact(b, near, n, gap, list);
+        n[k] = -hull.planes[face][k];
+        near[k] = c->center[k] - above * hull.planes[face][k];
     }
+    HullPointContact(b, near, n, above - c->radius, list);
 }
 
 // A hull outside a box, as two polytopes: the box clipped to the hull's

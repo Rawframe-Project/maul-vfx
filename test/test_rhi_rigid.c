@@ -504,10 +504,10 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
             turnedNames[t]);
     }
     // The same hulls at rest 0.3 above spheres of radius 1e3 and 1e6, their
-    // tops at 0: each vertex meets a sphere at its signed distance, which
-    // the GPU part takes from the body's center less the sphere's in two
-    // words a part; the point nearest the center is searched for only on
-    // the smaller one, under the larger hulls.
+    // tops at 0, both past 1,000 of their reaches: each vertex meets a
+    // sphere at its signed distance, which the GPU part takes from the
+    // plan's square at the origin. (Hulls on a smaller sphere meet it at
+    // their points nearest its center: "hulls on a sphere and a box".)
     static const float radii[2] = {1e3f, 1e6f};
     static const char* const sphereNames[2] = {"hulls resting on a sphere of radius 1e3",
                                                "hulls resting on a sphere of radius 1e6"};

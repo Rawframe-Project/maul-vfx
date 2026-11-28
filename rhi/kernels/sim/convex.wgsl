@@ -892,66 +892,55 @@ fn sphereGap(v: vec3<f32>, c: Collider, n: ptr<function, vec3<f32>>) -> f32 {
     return square / (length + c.center.w);
 }
 
-// The share of a hull's reach by which its point nearest a sphere's center
-// must lie deeper than every vertex to be met, and the radius in reaches
-// from which it cannot, where it is not searched for (the core's
-// MVFX_NEAREST_MARGIN and MVFX_NEAREST_RADIUS).
-const NEAREST_MARGIN: f32 = 1e-3;
-const NEAREST_RADIUS: f32 = 2000.0;
+// The radius, in a hull's reaches, from which a sphere meets the hull by
+// its vertices rather than its point nearest the center (the core's
+// MVFX_NEAREST_RADIUS).
+const NEAREST_RADIUS: f32 = 1000.0;
 
-// A hull kept out of a sphere, as the core's mvfxHullSphereContacts: each
-// vertex within the margin at its signed distance, and on a sphere of
-// radius below NEAREST_RADIUS reaches the point nearest the center where
-// it is deeper than every vertex by NEAREST_MARGIN of the reach, or for a
-// center inside the hull its face nearest the center.
-// Each gap is taken from the plan's square at the origin, so a sphere far
-// larger than the body keeps its gap near the body.
+// A hull kept out of a sphere, as the core's mvfxHullSphereContacts: below
+// NEAREST_RADIUS reaches, at its point nearest the center, or for a center
+// inside it at its face nearest the center; from there on, by each vertex
+// within the margin at its signed distance, as on a plane. Each gap is
+// taken from the plan's square at the origin, so a sphere far larger than
+// the body keeps its gap near the body.
 fn hullSphereContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
                       list: ptr<function, Contacts>) {
     let hull = hullPoly(x, q, s);
     let center = c.center.xyz;
     let r = c.center.w;
+    if (!(r < NEAREST_RADIUS * hullReach(s))) {
+        for (var v = 0u; v < s.count; v++) {
+            let p = polyVertex(hull, v);
+            var n = vec3<f32>(0.0);
+            let gap = sphereGap(p, c, &n);
+            if (gap < (*list).margin) {
+                polytopeContact(x, q, p, n, gap, list);
+            }
+        }
+        return;
+    }
     let other = Poly(POLY_POINT, center, vec4<f32>(0.0, 0.0, 0.0, 1.0), vec3<f32>(0.0),
                      vec3<f32>(0.0), 1u, 0u);
-    let reach = hullReach(s);
-    let small = r < NEAREST_RADIUS * reach;
-    var meet = Meet(vec3<f32>(0.0, 1.0, 0.0), 1.0, x, center, false);
-    if (small) {
-        _ = convexSearch(hull, other, (*list).margin, false, &meet);
-    }
-    if (!(meet.distance > 0.0)) {
-        // Pushed out through the face the center is nearest, against its
-        // normal.
-        var face = 0u;
-        var above = 0.0;
-        for (var f = 0u; f < hull.faces; f++) {
-            let plane = polyPlane(hull, f);
-            let off = dot3(plane.xyz, center) - plane.w;
-            face = select(face, f, f == 0u || off > above);
-            above = select(max(above, off), off, f == 0u);
-        }
-        let plane = polyPlane(hull, face);
-        polytopeContact(x, q, center - above * plane.xyz, -plane.xyz, above - r, list);
-        return;
-    }
-    var deepest = 3.0e38;
-    for (var v = 0u; v < s.count; v++) {
-        let p = polyVertex(hull, v);
+    var meet: Meet;
+    _ = convexSearch(hull, other, (*list).margin, false, &meet);
+    if (meet.distance > 0.0) {
         var n = vec3<f32>(0.0);
-        let gap = sphereGap(p, c, &n);
-        deepest = min(deepest, gap);
-        if (gap < (*list).margin) {
-            polytopeContact(x, q, p, n, gap, list);
-        }
-    }
-    if (!small) {
+        let gap = sphereGap(meet.onA, c, &n);
+        polytopeContact(x, q, meet.onA, n, gap, list);
         return;
     }
-    var n = vec3<f32>(0.0);
-    let gap = sphereGap(meet.onA, c, &n);
-    if (gap < (*list).margin && gap < deepest - NEAREST_MARGIN * reach) {
-        polytopeContact(x, q, meet.onA, n, gap, list);
+    // Pushed out through the face the center is nearest, against its
+    // normal.
+    var face = 0u;
+    var above = 0.0;
+    for (var f = 0u; f < hull.faces; f++) {
+        let plane = polyPlane(hull, f);
+        let off = dot3(plane.xyz, center) - plane.w;
+        face = select(face, f, f == 0u || off > above);
+        above = select(max(above, off), off, f == 0u);
     }
+    let plane = polyPlane(hull, face);
+    polytopeContact(x, q, center - above * plane.xyz, -plane.xyz, above - r, list);
 }
 
 // A hull kept out of a box, as two polytopes (the core's

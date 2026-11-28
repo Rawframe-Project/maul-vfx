@@ -17,24 +17,20 @@
 // it lies between to be met: on a flat surface they are as deep, and rounding would decide.
 #define MVFX_DEEPEST_MARGIN 1e-4f
 
-// The share of a hull's reach r by which its point nearest a sphere's
-// center must lie deeper than every vertex to be met, and the radius in
-// reaches from which it cannot (the sag under a face, at most 2 r^2 / R,
-// stays below the share), where it is not searched for.
-#define MVFX_NEAREST_MARGIN 1e-3f
-#define MVFX_NEAREST_RADIUS 2000.0f
+// The radius, in a hull's reaches, from which a sphere meets the hull by
+// its vertices rather than its point nearest the center.
+#define MVFX_NEAREST_RADIUS 1000.0f
 
 // Adds a's points meeting b by the manifold of polytopes a (the body's at
 // its pose) and b.
 void mvfxPolytopeContacts(const mvfxBodyPose* body, const mvfxPolytope* a, const mvfxPolytope* b,
                           mvfxBodyContacts* list);
 
-// Adds the contacts of a hull body kept out of a sphere collider: each of
-// its vertices within the margin, at its signed distance along its way
-// out from the center, and on a sphere of radius below MVFX_NEAREST_RADIUS
-// reaches its point nearest the center where that is deeper than every
-// vertex by MVFX_NEAREST_MARGIN of its reach, or for a center inside the
-// hull its face nearest the center.
+// Adds the contacts of a hull body kept out of a sphere collider: on a
+// sphere of radius below MVFX_NEAREST_RADIUS reaches its point nearest the
+// center, or for a center inside the hull its face nearest the center; on
+// a larger one each of its vertices within the margin, at its signed
+// distance along its way out from the center.
 void mvfxHullSphereContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
                             const mvfxResolvedCollider* c, mvfxBodyContacts* list);
 
