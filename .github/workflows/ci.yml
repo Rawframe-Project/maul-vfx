@@ -34,7 +34,7 @@ defaults:
 jobs:
   # Whether anything beyond documentation changed; the builds skip when not.
   changes:
-    uses: Rawframe-Project/.github/.github/workflows/changes.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/changes.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       pull-requests: read
 
@@ -47,10 +47,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Rawframe-Project/.github/.github/actions/docs-check@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+      - uses: Rawframe-Project/.github/.github/actions/docs-check@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
 
   zizmor:
-    uses: Rawframe-Project/.github/.github/workflows/zizmor.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/zizmor.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
 
@@ -62,7 +62,7 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    container: ghcr.io/rawframe-project/ci-cpp:2026.10.7@sha256:08c846597243dc000c83d6c008d078a8c3fabf8633d83963d46c0e6d02c2577e
+    container: ghcr.io/rawframe-project/ci-cpp:2026.11.28@sha256:520083ea5bca308d4a29af7af7d14231d666b1bebbecec307086b548251ce61a
     permissions:
       contents: read
     steps:
@@ -173,7 +173,7 @@ jobs:
           - { preset: linux-rhi }
           - { preset: macos-clang, runner: macos-15 }
           - { preset: windows-clang-cl, runner: windows-2025 }
-    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
     with:
@@ -189,7 +189,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    container: ghcr.io/rawframe-project/ci-cpp:2026.10.7@sha256:08c846597243dc000c83d6c008d078a8c3fabf8633d83963d46c0e6d02c2577e
+    container: ghcr.io/rawframe-project/ci-cpp:2026.11.28@sha256:520083ea5bca308d4a29af7af7d14231d666b1bebbecec307086b548251ce61a
     permissions:
       contents: read
     steps:
@@ -220,7 +220,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    container: ghcr.io/rawframe-project/ci-cpp:2026.10.7@sha256:08c846597243dc000c83d6c008d078a8c3fabf8633d83963d46c0e6d02c2577e
+    container: ghcr.io/rawframe-project/ci-cpp:2026.11.28@sha256:520083ea5bca308d4a29af7af7d14231d666b1bebbecec307086b548251ce61a
     permissions:
       contents: read
     steps:
@@ -300,7 +300,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    container: ghcr.io/rawframe-project/ci-cpp:2026.10.7@sha256:08c846597243dc000c83d6c008d078a8c3fabf8633d83963d46c0e6d02c2577e
+    container: ghcr.io/rawframe-project/ci-cpp:2026.11.28@sha256:520083ea5bca308d4a29af7af7d14231d666b1bebbecec307086b548251ce61a
     permissions:
       contents: read
     env:
@@ -366,6 +366,15 @@ jobs:
             rm -rf "out/corpus/$name"
             mv "out/merged/$name" "out/corpus/$name"
           done
+      # A finding sealed to the maintainers' key by tools/fuzz_target.sh.
+      - name: Sealed findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-sealed
+          path: out/fuzz-sealed/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Save the effect file reader's corpus
         if: github.event_name == 'schedule'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -394,7 +403,7 @@ jobs:
       fail-fast: false
       matrix:
         preset: [linux-rhi-lavapipe, linux-rhi-lavapipe-asan]
-    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
     with:
@@ -408,7 +417,7 @@ jobs:
   # touches the GPU part.
   windows-d3d12:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
     with:
@@ -423,7 +432,7 @@ jobs:
   prune-caches:
     needs: [build, fuzz, extended, windows-d3d12]
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    uses: Rawframe-Project/.github/.github/workflows/cache-prune.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cache-prune.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       actions: write
 
