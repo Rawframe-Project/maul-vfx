@@ -922,8 +922,8 @@ static void TestEventSpawnLives(void)
                 plannedDone < 0 && mvfxInstance_IsFinished(context, planned) ? s : plannedDone;
         }
         // Their last births come by 0.7 s (42 steps), so the CPU path
-        // finishes past 1 s of them; the planned one within 1 s (60 steps)
-        // of the CPU path's last particle.
+        // finishes past 1 s of them; the planned one within 61 steps of
+        // the CPU path, 1 s (60 steps) and a step to spare.
         CHECK(cpuDone > 42 && plannedDone >= cpuDone && plannedDone <= cpuDone + 61,
               kind == 0 ? "a lifetime by a curve bounds the plan's last death"
                         : "and one by a parameter");
