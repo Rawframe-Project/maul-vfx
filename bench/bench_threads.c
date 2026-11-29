@@ -10,6 +10,7 @@
 // three runs of 30 steps after the emitters have filled, and its speed
 // over one thread; the target is 8 threads at least 6 times one.
 
+#include "bench_clock.h"
 #include "bench_sprite.h"
 
 #include "maul-vfx/context.h"
@@ -21,7 +22,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <time.h>
 
 enum
 {
@@ -34,13 +34,6 @@ enum
 };
 
 static const int64_t s_step = MVFX_TICKS_PER_SECOND / 60;
-
-static double Now(void)
-{
-    struct timespec now;
-    timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + 1e-9 * (double)now.tv_nsec;
-}
 
 // A host pool: workers that wait for a job, then take its ranges in turn
 // with the calling thread until none is left.
@@ -212,12 +205,12 @@ static double TimeStep(Pool* pool, bool turbulent, int64_t* live)
         {
             opened = mvfxContext_StepTicks(context, s_step) == mvfx_success;
         }
-        double start = Now();
+        double start = BenchSeconds();
         for (int32_t s = 0; opened && s < STEPS; ++s)
         {
             opened = mvfxContext_StepTicks(context, s_step) == mvfx_success;
         }
-        double seconds = (Now() - start) / STEPS;
+        double seconds = (BenchSeconds() - start) / STEPS;
         *live = 0;
         for (int32_t i = 0; opened && i < INSTANCES; ++i)
         {

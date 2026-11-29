@@ -29,6 +29,7 @@
 #define _GNU_SOURCE
 #endif
 
+#include "bench_clock.h"
 #include "bench_sprite.h"
 
 #include "maul-vfx/context.h"
@@ -41,7 +42,6 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 
 #if defined(__linux__)
 #include <linux/perf_event.h>
@@ -61,14 +61,6 @@ enum
 };
 
 static const int64_t s_step = MVFX_TICKS_PER_SECOND / 60;
-
-// The time now in seconds.
-static double Now(void)
-{
-    struct timespec now;
-    timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + 1e-9 * (double)now.tv_nsec;
-}
 
 // A span of time and of instructions retired in user space.
 typedef struct Measure
@@ -109,7 +101,7 @@ static double Instructions(void)
 
 static Measure Mark(void)
 {
-    return (Measure){Now(), Instructions()};
+    return (Measure){BenchSeconds(), Instructions()};
 }
 
 // The span since a mark, divided over n.

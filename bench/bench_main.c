@@ -14,6 +14,8 @@
 // best of five runs of 50 steps after 10 to warm up (rain: after 120, so
 // the drops fill their lives).
 
+#include "bench_clock.h"
+
 #include "maul-vfx/context.h"
 #include "maul-vfx/effect.h"
 #include "maul-vfx/instance.h"
@@ -21,21 +23,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <time.h>
 
 enum
 {
     RUNS = 5,
     STEPS = 50
 };
-
-// The time now in seconds.
-static double Now(void)
-{
-    struct timespec now;
-    timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + 1e-9 * (double)now.tv_nsec;
-}
 
 // A gas of n cells along each axis (2D for one along Z) as the cases
 // take it.
@@ -92,13 +85,13 @@ static int Run(const char* name, const mvfxEffectDef* def, int32_t warm)
         double start = 0.0;
         for (int32_t s = 0; s < warm + STEPS; ++s)
         {
-            start = s == warm ? Now() : start;
+            start = s == warm ? BenchSeconds() : start;
             if (mvfxContext_StepTicks(context, MVFX_TICKS_PER_SECOND / 60) != mvfx_success)
             {
                 return 1;
             }
         }
-        double each = (Now() - start) / STEPS;
+        double each = (BenchSeconds() - start) / STEPS;
         best = each < best ? each : best;
         mvfxDestroyContext(context);
     }

@@ -26,6 +26,8 @@
 // adapter's figures say what the GPU's work costs against itself, not
 // what a GPU takes.
 
+#include "bench_clock.h"
+
 #include "maul-rhi/encoder.h"
 #include "maul-rhi/frame.h"
 #include "maul-rhi/instance.h"
@@ -41,7 +43,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <time.h>
 
 #define CAPACITY 16384
 #define SIDE     64
@@ -55,13 +56,6 @@ typedef struct Gpu
     mrhiInstance* instance;
     mrhiDevice* device;
 } Gpu;
-
-static double Now(void)
-{
-    struct timespec now = {0};
-    (void)timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
-}
 
 static bool Open(Gpu* gpu)
 {
@@ -105,8 +99,8 @@ static void Close(Gpu* gpu)
 // Polls the device, ten seconds at most, for the object's pipelines.
 static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 {
-    double deadline = Now() + 10.0;
-    while (!mvfxGpu_IsReady(kernels) && Now() < deadline)
+    double deadline = BenchSeconds() + 10.0;
+    while (!mvfxGpu_IsReady(kernels) && BenchSeconds() < deadline)
     {
         mrhiDeviceNotification record;
         while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
@@ -243,12 +237,12 @@ static double Run(Gpu* gpu, mvfxGpu* kernels, bool colliding, int64_t* uploadedO
     double best = 1e300;
     for (int32_t r = 0; made && r < RUNS; ++r)
     {
-        double start = Now();
+        double start = BenchSeconds();
         for (int32_t s = 0; made && s < STEPS; ++s)
         {
             made = Step(gpu, context, sim);
         }
-        double seconds = Now() - start;
+        double seconds = BenchSeconds() - start;
         best = seconds < best ? seconds : best;
     }
     made = made && mvfxGpuSim_GetUploadBytes(sim, uploadedOut) == mvfx_success;
@@ -317,12 +311,12 @@ static double Births(Gpu* gpu, mvfxGpu* kernels, int32_t births, int32_t room, b
     double best = 1e300;
     for (int32_t r = 0; made && r < RUNS; ++r)
     {
-        double start = Now();
+        double start = BenchSeconds();
         for (int32_t s = 0; made && s < STEPS; ++s)
         {
             made = Step(gpu, context, sim);
         }
-        double seconds = Now() - start;
+        double seconds = BenchSeconds() - start;
         best = seconds < best ? seconds : best;
     }
     mvfxDestroyGpuSim(sim);
@@ -346,7 +340,7 @@ static double Uploads(Gpu* gpu, uint64_t bytes)
     double best = 1e300;
     for (int32_t r = 0; made && r < RUNS; ++r)
     {
-        double start = Now();
+        double start = BenchSeconds();
         for (int32_t s = 0; made && s < STEPS; ++s)
         {
             mrhiFrameDef frame = mrhiDefaultFrameDef();
@@ -371,7 +365,7 @@ static double Uploads(Gpu* gpu, uint64_t bytes)
                    mrhiDevice_SubmitFrame(gpu->device, &token) == mrhi_success &&
                    mrhiRequest_WaitFrame(gpu->device, token, WAIT_NS) == mrhi_success;
         }
-        double seconds = Now() - start;
+        double seconds = BenchSeconds() - start;
         best = seconds < best ? seconds : best;
     }
     if (buffer.index1 != 0)
