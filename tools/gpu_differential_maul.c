@@ -219,6 +219,22 @@ static bool Submit(Gpu* gpu, Scene* scene, bool quads, bool counted, mrhiRequest
     return submitted;
 }
 
+// Waits for a frame by checking it until it finishes, as Effekseer's side
+// spins on its query: a wait that sleeps would add the time the system takes
+// to wake the thread. False when the frame fails or a minute passes.
+static bool Spin(Gpu* gpu, mrhiRequestId token)
+{
+    double deadline = Now() + 60.0;
+    for (;;)
+    {
+        mrhiResult r = mrhiRequest_WaitFrame(gpu->device, token, 0);
+        if (r != mrhi_timeout || Now() > deadline)
+        {
+            return r == mrhi_success;
+        }
+    }
+}
+
 // n frames, each from its step to its completion, waited for alone: the
 // fastest's seconds, since another program's work on the same GPU only
 // slows some frames.
@@ -229,8 +245,7 @@ static double Frames(Gpu* gpu, Scene* scene, bool quads, int32_t n)
     {
         mrhiRequestId token = {0};
         double start = Now();
-        if (!Submit(gpu, scene, quads, false, &token) ||
-            mrhiRequest_WaitFrame(gpu->device, token, WAIT_NS) != mrhi_success)
+        if (!Submit(gpu, scene, quads, false, &token) || !Spin(gpu, token))
         {
             return -1.0;
         }
