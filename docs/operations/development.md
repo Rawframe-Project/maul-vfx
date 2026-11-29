@@ -32,7 +32,24 @@ cmake --build build
 ctest --test-dir build
 ```
 
-The options a developer uses besides the user's: `MAUL_VFX_WERROR`, `MAUL_VFX_SANITIZE` (AddressSanitizer and UBSan), `MAUL_VFX_TSAN`, `MAUL_VFX_COVERAGE`, `MAUL_VFX_FUZZ` (the libFuzzer targets, Clang only) and `MAUL_VFX_RHI` (the GPU part, which fetches Maul RHI at configure time unless it is installed).
+The options a developer uses besides the user's: `MAUL_VFX_WERROR`, `MAUL_VFX_SANITIZE` (AddressSanitizer and UBSan), `MAUL_VFX_TSAN`, `MAUL_VFX_COVERAGE`, `MAUL_VFX_FUZZ` (the libFuzzer targets, Clang only), `MAUL_VFX_RHI` (the GPU part, which fetches Maul RHI at configure time unless it is installed) and `MAUL_VFX_DIFFERENTIAL` (the Effekseer differential, which fetches Effekseer).
+
+## Benchmarks
+
+`bench/bench_particles.c` times the library's hot paths on one core with fixed inputs and prints each against its target; `bench/bench_threads.c` the scaling over a host's threads; `bench/bench_gpu.c` the GPU part's step. They build with the library (`MAUL_VFX_BUILD_BENCH`), as `out/<preset>/maul-vfx_bench_particles` and its siblings; a Release preset gives the figures [performance.md](../internals/performance.md) records.
+
+## The Effekseer differential
+
+`tools/effekseer_differential.cc` runs the benchmarks' sprite emitter on the library, on Effekseer's CPU runtime and on a plain loop, each writing the same records, checks each, and prints their instructions and time a particle ([performance.md](../internals/performance.md)). The `linux-differential` preset builds it, fetching Effekseer at the commit `CMakeLists.txt` pins; no CI cell builds it, `tools/check.sh full` does:
+
+```sh
+cmake --preset linux-differential
+cmake --build --preset linux-differential
+out/linux-differential/effekseer_differential      # all three sides
+out/linux-differential/effekseer_differential 1    # Effekseer alone
+```
+
+A side's argument (0 the library, 1 Effekseer, 2 the plain loop) runs it alone, for a profiler or `perf stat`.
 
 ## The GPU part's tests
 

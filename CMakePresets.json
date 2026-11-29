@@ -55,6 +55,17 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "linux-differential",
+      "displayName": "Clang 20, Release, the speed differential against Effekseer (fetches Effekseer)",
+      "inherits": ["linux", "clang"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MAUL_VFX_DIFFERENTIAL": "ON",
+        "MAUL_VFX_BUILD_TESTS": "OFF",
+        "MAUL_VFX_BUILD_SAMPLES": "OFF"
+      }
+    },
+    {
       "name": "linux-clang-20-asan",
       "displayName": "Clang 20, AddressSanitizer and UBSan, assertions on",
       "inherits": ["linux", "clang", "checked"],
@@ -126,6 +137,7 @@
     { "name": "linux-arm64-gcc-14", "configurePreset": "linux-arm64-gcc-14" },
     { "name": "linux-gcc-14-rhi", "configurePreset": "linux-gcc-14-rhi" },
     { "name": "linux-clang-20", "configurePreset": "linux-clang-20" },
+    { "name": "linux-differential", "configurePreset": "linux-differential" },
     { "name": "linux-clang-20-asan", "configurePreset": "linux-clang-20-asan" },
     { "name": "linux-clang-20-tsan", "configurePreset": "linux-clang-20-tsan" },
     { "name": "linux-shared", "configurePreset": "linux-shared" },
