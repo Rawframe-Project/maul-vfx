@@ -319,8 +319,8 @@ static void TestOneLarge(void)
     {
         large = large || a[c] == SMALL || b[c] == SMALL;
     }
-    // How many the broadphase examines is no result; a bench is to
-    // measure it (#23).
+    // How many the broadphase examines is no result; bench_particles
+    // measures its growth over pools like this one.
     CHECK(Stats().live == ALL && pairs > 0 && large, "one large body among a thousand");
     mvfxDestroyContext(s_scene.context);
 }

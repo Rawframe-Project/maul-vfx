@@ -15,7 +15,9 @@
 //   emitter); packing its records (position, size, colour in 8 bits,
 //   angle); a radix sort for a view (the extra over packing unsorted);
 //   ribbon output with two pieces a segment, a point; an emitter with
-//   nothing alive and nothing to spawn; a finished instance; then its
+//   nothing alive and nothing to spawn; a finished instance; a rigid
+//   body's step in pools of a thousand to sixteen thousand spheres of
+//   mixed sizes, which shows the broadphase's growth; then its
 //   memory: bytes a particle, an instance's fixed bytes for its emitter,
 //   and the compiled effect's bytes, through a counting allocator.
 // Beside each time, the instructions it took (Linux's hardware counter,
@@ -541,6 +543,115 @@ static int Idle(void)
     return 0;
 }
 
+// A hash's fraction in [0, 1) of an index.
+static float Fraction(uint32_t i)
+{
+    i ^= i >> 16;
+    i *= 0x7feb352du;
+    i ^= i >> 15;
+    i *= 0x846ca68bu;
+    i ^= i >> 16;
+    return (float)(i >> 8) * 0x1p-24f;
+}
+
+// The rigid broadphase (#23): pools of small spheres of radii 0.03 to 0.09
+// (a hash's) on a lattice 0.2 apart, a cube of them, and one sphere of
+// radius 3 beside them reaching into their first layer; still, without
+// gravity, one substep. A step a body for each pool: a broadphase that
+// turned quadratic in the bodies, or in the large one's reach, would grow
+// with the pool where this one stays about flat.
+static int Broadphase(void)
+{
+    enum
+    {
+        POOLS = 3,
+        MOST = 16000
+    };
+    static const int32_t sides[POOLS] = {10, 16, 25};
+    static double places[3 * (MOST + 1)];
+    static float sizes[3 * (MOST + 1)];
+    static float still[3 * (MOST + 1)];
+    static const Measure none = {0.0, 0.0};
+    Measure each[POOLS];
+    for (int32_t p = 0; p < POOLS; ++p)
+    {
+        int32_t side = sides[p];
+        int32_t small = side * side * side;
+        int32_t all = small + 1;
+        for (int32_t i = 0; i < small; ++i)
+        {
+            places[3 * i] = 0.2 * (double)(i % side);
+            places[3 * i + 1] = 0.2 * (double)(i / side % side);
+            places[3 * i + 2] = 0.2 * (double)(i / (side * side));
+            float diameter = 0.06f + 0.12f * Fraction((uint32_t)i);
+            sizes[3 * i] = sizes[3 * i + 1] = sizes[3 * i + 2] = diameter;
+        }
+        double middle = 0.1 * (double)(side - 1);
+        places[3 * small] = -2.9;
+        places[3 * small + 1] = middle;
+        places[3 * small + 2] = middle;
+        sizes[3 * small] = sizes[3 * small + 1] = sizes[3 * small + 2] = 6.0f;
+        mvfxEmitterDef bodies = mvfxDefaultEmitterDef();
+        bodies.rate = 0.0f;
+        bodies.capacity = all;
+        bodies.hostSpawnCapacity = all;
+        bodies.lifetime = mvfxMakeRangeSource(1000.0f, 1000.0f);
+        bodies.motion.gravity[1] = 0.0f;
+        // Sizes stored, so each body's comes from the spawn.
+        bodies.size =
+            (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {1, 1, 1}, .max = {1, 1, 1}};
+        bodies.rigid = (mvfxRigidDef){.enable = true,
+                                      .shape = mvfx_rigidSphere,
+                                      .density = 1.0f,
+                                      .substeps = 1,
+                                      .bodyContacts = 8};
+        bodies.collision.enable = true;
+        Measure best = {-1.0, -1.0};
+        int32_t live = 0;
+        for (int32_t r = 0; r < RUNS; ++r)
+        {
+            Scene scene;
+            if (!Open(&scene, &bodies, 1))
+            {
+                return 1;
+            }
+            mvfxSpawnRequest request = {
+                .count = all, .positions = places, .velocities = still, .sizes = sizes};
+            // Born in the first step, they meet each other from the second.
+            if (mvfxInstance_Spawn(scene.context, scene.instances[0], 0, &request) !=
+                    mvfx_success ||
+                !Steps(&scene, 2))
+            {
+                return 1;
+            }
+            Measure start = Mark();
+            if (!Steps(&scene, STEPS))
+            {
+                return 1;
+            }
+            best = Best(best, Since(start, STEPS));
+            live = Live(&scene);
+            mvfxDestroyContext(scene.context);
+        }
+        if (live != all)
+        {
+            return 1;
+        }
+        char name[48];
+        snprintf(name, sizeof name, "rigid step, %d bodies", all);
+        each[p] = Per(best, all);
+        Report(name, each[p], none, "ns a body", 2000);
+    }
+    // The growth from the smallest pool to the largest, by instructions
+    // where the counter is (the machine's load moves only the time).
+    bool counted = each[0].instructions > 0.0;
+    double growth = counted ? each[POOLS - 1].instructions / each[0].instructions
+                            : each[POOLS - 1].seconds / each[0].seconds;
+    printf("%-36s %10.2f %-14s (target 1.25)\n", "rigid step's growth, 15 times the bodies", growth,
+           counted ? "x instructions" : "x time");
+    return 0;
+}
+
 // Memory: the bytes the counting allocator holds for an instance of the
 // sprite at two capacities, and for its compiled effect.
 static int Memory(void)
@@ -593,6 +704,7 @@ int main(void)
     failed |= Outputs();
     failed |= Ribbons();
     failed |= Idle();
+    failed |= Broadphase();
     failed |= Memory();
     if (failed)
     {
