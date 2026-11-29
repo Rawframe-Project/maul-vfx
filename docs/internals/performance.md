@@ -48,7 +48,18 @@ On both the library's side and the plain loop's, size and colour over life are m
 | A sprite particle's memory | 90 bytes | 64 bytes | not met ([#360](https://github.com/Rawframe-Project/maul-vfx/issues/360)) |
 | An instance's fixed memory, one emitter | 4,032 bytes | 1,024 bytes | not met ([#361](https://github.com/Rawframe-Project/maul-vfx/issues/361)) |
 | The compiled effect's memory | 13,200 bytes | 16,384 bytes | met |
+| A rigid body's step, growth from 1,001 to 15,626 bodies of mixed sizes | 0.98 times the instructions (18,189.2 to 17,891.9 a body) | 1.25 times | met |
 
 ### The GPU part
 
-The GPU part's step against Effekseer's GPU particles, simulation and drawing a frame at 100,000 and 1,000,000 particles on a discrete GPU, is not measured yet ([#362](https://github.com/Rawframe-Project/maul-vfx/issues/362)).
+`tools/gpu_differential.cc` runs the same emitter at 1,000, 100,000 and 1,000,000 particles on an NVIDIA GeForce RTX 5080 under Windows ([development.md](../operations/development.md#the-gpu-differential)): the library through Maul RHI's Direct3D 12 driver, a planned instance's step and its simulation's passes, then the same with its sprites expanded on the GPU into four vertices of 24 bytes and six indices each, what a host's renderer draws from; and Effekseer 1.8's GPU particles through its Direct3D 11 renderer, its update, its compute and its drawing into a target of 1920 by 1080, its vertex shader building each sprite from the particle buffers. Each figure is a frame from its update to its completion, each frame waited for alone, the fastest of 360, since other programs share the GPU; for Effekseer, also the GPU's time of its compute and of its drawing from timestamps. The figures are the quietest of the program's runs on the day; on a busier GPU both sides slow alike. Maul RHI's timestamps are written at pass boundaries and two passes' times are not ordered, so the library's figure is the whole frame's, the step on the CPU and the submission included. The library draws nothing; a host's drawing of its quads would add to its figure what Effekseer's drawing costs.
+
+The target: the library's simulation and quads at most Effekseer's whole frame, and its frame with next to no particles at most twice Effekseer's.
+
+| Particles | Maul VFX: simulation | Maul VFX: simulation and quads | Effekseer: frame | Effekseer's GPU compute | Effekseer's GPU drawing | Status |
+|---|---|---|---|---|---|---|
+| 1,000 | 0.284 ms | 0.245 ms | 0.038 ms | 0.008 ms | 0.005 ms | not met: 6.4 times ([#366](https://github.com/Rawframe-Project/maul-vfx/issues/366)) |
+| 100,000 | 0.430 ms | 0.523 ms | 0.272 ms | 0.018 ms | 0.154 ms | not met: 1.9 times ([#365](https://github.com/Rawframe-Project/maul-vfx/issues/365)) |
+| 1,000,000 | 2.393 ms | 2.915 ms | 2.227 ms | 0.167 ms | 1.611 ms | not met: 1.3 times ([#365](https://github.com/Rawframe-Project/maul-vfx/issues/365)) |
+
+Over its frame at 1,000 particles, the library's simulation of a million adds about 2.1 ms, some 2.1 ns a particle, where Effekseer's compute takes 0.17 ns; most of Effekseer's frame at a million is drawing a million sprites.
