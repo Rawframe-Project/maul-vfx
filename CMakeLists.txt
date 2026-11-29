@@ -25,6 +25,7 @@ option(MAUL_VFX_TSAN "Instrument with ThreadSanitizer" OFF)
 option(MAUL_VFX_COVERAGE "Instrument for gcov coverage" OFF)
 option(MAUL_VFX_FUZZ "Build the libFuzzer targets (Clang)" OFF)
 option(MAUL_VFX_RHI "Build maul-vfx-rhi, the GPU part on Maul RHI" OFF)
+option(MAUL_VFX_DIFFERENTIAL "Build the speed differential against Effekseer (fetches Effekseer)" OFF)
 
 # Every executable (tests, benchmarks, tools) lands in the top of the
 # build tree, so scripts and CI find them in one place.
@@ -452,6 +453,55 @@ if(MAUL_VFX_FUZZ)
                                                      -fno-sanitize-recover=all)
         target_link_options(fuzz_${area} PRIVATE -fsanitize=fuzzer,address,undefined)
     endforeach()
+endif()
+
+# The Effekseer differential: Effekseer's CPU runtime (its core, without
+# a renderer) at a pinned commit, fetched for the tool alone and never
+# linked into the library. Its sources are compiled as they are, without
+# our warnings; its own project (its tools, editors and renderers) is not
+# built.
+if(MAUL_VFX_DIFFERENTIAL)
+    enable_language(CXX)
+    include(FetchContent)
+    FetchContent_Declare(effekseer
+        URL https://github.com/effekseer/Effekseer/archive/b5700082b49bc5f919610880dafddc90211a9a4e.tar.gz
+        URL_HASH SHA256=fe3d4883389eebf96698f35b303b1672210a9a74cf22b594d81a37fb01aa6a58
+        SOURCE_SUBDIR not-built)
+    FetchContent_MakeAvailable(effekseer)
+    find_package(Threads REQUIRED)
+    set(MVFX_EFFEKSEER_SOURCES
+        Color CoordinateSystem CurveLoader DefaultEffectLoader DefaultFile Effect EffectNode
+        EffectNodeModel EffectNodeRibbon EffectNodeRing EffectNodeRoot EffectNodeSprite
+        EffectNodeTrack FCurves Instance InstanceChunk InstanceContainer InstanceGlobal
+        InstanceGroup InternalScript Manager Matrix43 Matrix44 Random RectF RenderingTransform
+        Resource ResourceManager Setting Vector2D Vector3D WorkerThread
+        Material/Effekseer.MaterialFile Material/Effekseer.CompiledMaterial
+        Material/Effekseer.MaterialCompiler IO/Effekseer.EfkEfcFactory
+        Parameter/Effekseer.Collisions Parameter/Effekseer.Easing Parameter/Effekseer.Parameters
+        Parameter/Effekseer.KillRules Parameter/Effekseer.GpuParticlesParameter
+        Parameter/Effekseer.Rotation Parameter/Effekseer.Trigger
+        Utils/Effekseer.CustomAllocator SIMD/Mat43f SIMD/Mat44f SIMD/Utils
+        Noise/Effekseer.CurlNoise ForceField/Effekseer.ForceFields
+        Model/Effekseer.ProceduralModelGenerator Model/Effekseer.Model Model/Effekseer.ModelLoader
+        Model/Effekseer.SplineGenerator Model/Effekseer.PointCacheGenerator
+        VectorField/Effekseer.VectorField VectorField/Effekseer.VectorFieldLoader)
+    set(MVFX_EFFEKSEER_DIR ${effekseer_SOURCE_DIR}/Dev/Cpp/Effekseer)
+    list(TRANSFORM MVFX_EFFEKSEER_SOURCES REPLACE "^([A-Za-z0-9]+)$" "Effekseer.\\1")
+    list(TRANSFORM MVFX_EFFEKSEER_SOURCES PREPEND ${MVFX_EFFEKSEER_DIR}/Effekseer/)
+    list(TRANSFORM MVFX_EFFEKSEER_SOURCES APPEND .cpp)
+    add_executable(effekseer_differential tools/effekseer_differential.cc
+                                          tools/effekseer_differential_maul.c
+                                          ${MVFX_EFFEKSEER_SOURCES})
+    set_target_properties(effekseer_differential PROPERTIES CXX_STANDARD 17
+                                                            CXX_STANDARD_REQUIRED ON
+                                                            CXX_EXTENSIONS OFF)
+    target_include_directories(effekseer_differential SYSTEM PRIVATE ${MVFX_EFFEKSEER_DIR})
+    target_include_directories(effekseer_differential PRIVATE ${PROJECT_SOURCE_DIR}/bench)
+    target_compile_definitions(effekseer_differential PRIVATE
+        MVFX_EFFEKSEER_EFFECT="${effekseer_SOURCE_DIR}/Examples/Resources/square_r.efkefc")
+    target_link_libraries(effekseer_differential PRIVATE maul-vfx Threads::Threads)
+    maul_apply_flags(effekseer_differential)
+    set_source_files_properties(${MVFX_EFFEKSEER_SOURCES} PROPERTIES COMPILE_OPTIONS -w)
 endif()
 
 if(MAUL_VFX_BUILD_SAMPLES)

@@ -24,6 +24,7 @@ The [documentation site](https://rawframe-project.github.io/maul-vfx/) adds the 
 - [The effect file](internals/effect-file.md), [output](internals/output.md).
 - [Interaction](internals/interaction.md), [fluids](internals/fluids.md), [collision](internals/collision.md).
 - [The GPU part](internals/gpu.md).
+- [Performance](internals/performance.md): the targets, against Effekseer, a plain loop and the library's own.
 - [Maul conventions](internals/maul-conventions.md): the rules every Maul library follows.
 
 ## Working on it

@@ -21,7 +21,10 @@
 #                             built, and a short fuzzing pass.
 #   tools/check.sh full       also ThreadSanitizer, the shared library,
 #                             Clang's Release build, clang-tidy on the
-#                             kernel table and longer fuzzing.
+#                             kernel table, longer fuzzing and the
+#                             Effekseer differential built (the
+#                             linux-differential preset, which fetches
+#                             Effekseer).
 #   tools/check.sh extended   also the GPU part's suites on lavapipe, under
 #                             the validation layer and under the
 #                             sanitizers, as the nightly runs them; up to
@@ -255,6 +258,10 @@ done
 for name in linux-clang-20-tsan linux-shared linux-clang-20; do
     preset "$name"
 done
+
+step "preset linux-differential, built only"
+cmake --preset linux-differential >"$out/linux-differential.log"
+cmake --build --preset linux-differential -j "$jobs" >>"$out/linux-differential.log"
 
 [ "$tier" = extended ] || exit 0
 
