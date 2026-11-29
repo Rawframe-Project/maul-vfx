@@ -56,27 +56,29 @@ enum
     PASS_UNITS = 4,
     PASS_REDUCE = 5,
     PASS_OFFSETS = 6,
-    PASS_SCATTER = 7,
+    // Its kept births spawned, before the scatter places the rest.
+    PASS_SCATTER_BIRTHS = 7,
+    PASS_SCATTER = 8,
     // Its blocks' boxes taken again, when its contacts moved its particles.
-    PASS_REBOX = 8,
+    PASS_REBOX = 9,
     // Its births' ribbons, when it has ribbons.
-    PASS_RIBBONS = 9,
+    PASS_RIBBONS = 10,
     // Its points placed, when it is a beam.
-    PASS_BEAM = 10,
-    PASS_MEASURE = 11,
+    PASS_BEAM = 11,
+    PASS_MEASURE = 12,
     // An emitter's events, when it writes any.
-    PASS_EVENT_COUNT = 12,
-    PASS_EVENT_OFFSETS = 13,
-    PASS_EVENT_WRITE = 14,
-    PASS_EVENT_VALUES = 15,
+    PASS_EVENT_COUNT = 13,
+    PASS_EVENT_OFFSETS = 14,
+    PASS_EVENT_WRITE = 15,
+    PASS_EVENT_VALUES = 16,
     // Its births from events, when it spawns from them, after the plan's
     // bytes: the source's events copied in, then the kernels.
-    PASS_SPAWN_COPY = 16,
-    PASS_SPAWN_COUNT = 17,
-    PASS_SPAWN_SORT = 18,
-    PASS_SPAWN_SCAN = 19,
-    PASS_SPAWN_MERGE = 20,
-    PASS_COUNT = 21
+    PASS_SPAWN_COPY = 17,
+    PASS_SPAWN_COUNT = 18,
+    PASS_SPAWN_SORT = 19,
+    PASS_SPAWN_SCAN = 20,
+    PASS_SPAWN_MERGE = 21,
+    PASS_COUNT = 22
 };
 
 // The passes of an emitter's neighbor grid (sim_grid.c), after its room

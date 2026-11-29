@@ -889,6 +889,7 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
                                                       emitter->unitGroups))) &&
         mvfxRecordSimKernel(sim, emitter, PASS_REDUCE, mvfx_kernelReduce, blocks) &&
         mvfxRecordSimKernel(sim, emitter, PASS_OFFSETS, mvfx_kernelOffsets, 1) &&
+        mvfxRecordSimKernel(sim, emitter, PASS_SCATTER_BIRTHS, mvfx_kernelScatterBirths, blocks) &&
         mvfxRecordSimKernel(sim, emitter, PASS_SCATTER, mvfx_kernelScatter, blocks) &&
         mvfxRecordSimContacts(sim, emitter) &&
         (!emitter->contacts ||

@@ -196,6 +196,7 @@ static const Kernel s_kernels[MVFX_KERNEL_COUNT] = {
     {mvfx_containerSurfaceMesh, "meshVertices"},
     {mvfx_containerSurfaceMesh, "meshRefuse"},
     {mvfx_containerSurfaceMesh, "meshIndices"},
+    {mvfx_containerSim, "scatterBirths"},
 };
 
 struct mvfxGpu

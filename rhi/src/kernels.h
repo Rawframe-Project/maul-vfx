@@ -234,6 +234,9 @@ typedef enum mvfxKernel
     mvfx_kernelMeshVertices = 117,
     mvfx_kernelMeshRefuse = 118,
     mvfx_kernelMeshIndices = 119,
+    // An emitter's kept births spawned, the pass before its scatter
+    // (sim.wgsl).
+    mvfx_kernelScatterBirths = 120,
     MVFX_KERNEL_COUNT
 } mvfxKernel;
 
