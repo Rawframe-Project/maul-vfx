@@ -18,7 +18,7 @@ Every side writes the same record a particle, 24 bytes: position, size, colour i
 
 ## Where the targets stand
 
-Measured by the programs named, on an AMD Ryzen 9 9950X (32 logical CPUs, Linux 6.6 under WSL2) at a load average of about 6, built with Clang 20 in Release. Instructions a particle, nanoseconds in brackets.
+Measured by the programs named, on an AMD Ryzen 9 9950X (32 logical CPUs, Linux 6.6 under WSL2) at load averages of 5 to 15, built with Clang 20 in Release. Instructions a particle, nanoseconds in brackets.
 
 ### Against Effekseer and a plain loop
 
@@ -26,11 +26,11 @@ The targets: at most Effekseer's instructions, and at most twice the plain loop'
 
 | Scene | Maul VFX | Effekseer | Plain loop | Against Effekseer | Against the plain loop |
 |---|---|---|---|---|---|
-| Update | 133.6 (7.2 ns) | 1,294.7 (168.1 ns) | 83.0 (3.8 ns) | met: 0.10 of its instructions | met: 1.6 times |
-| Update and records | 513.9 (22.5 ns) | 1,818.1 (298.6 ns) | 243.0 (9.7 ns) | met: 0.28 | not met: 2.1 times ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
-| Ground collision, update and records | 730.8 (32.6 ns) | 2,097.6 (312.5 ns) | 246.9 (12.5 ns) | met: 0.35 | not met: 3.0 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
+| Update | 133.6 (7.2 ns) | 1,293.5 (168.1 ns) | 46.9 (2.3 ns) | met: 0.10 of its instructions | not met: 2.8 times ([#364](https://github.com/Rawframe-Project/maul-vfx/issues/364)) |
+| Update and records | 513.9 (22.5 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.28 | not met: 2.2 times ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
+| Ground collision, update and records | 730.8 (32.6 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.35 | not met: 3.1 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 
-The records are most of the gap to the plain loop: about 380 instructions a particle against its 160. One ground plane adds 217 instructions a particle where the plain loop's test adds 4; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not.
+On both the library's side and the plain loop's, size and colour over life are made for the records alone. The records take about 380 instructions a particle against the plain loop's 183, and one ground plane adds 217 where the plain loop's test adds 3.5; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not. Instruction counts are steady from run to run; each time is the fastest of the program's runs on the day, at load averages of 5 to 15.
 
 ### The library's own targets
 

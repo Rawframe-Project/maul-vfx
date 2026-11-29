@@ -23,7 +23,8 @@
 // would go on to expand each sprite into four vertices, which the
 // library leaves to a vertex shader. The plain side is a loop a host might
 // write itself: arrays of floats, the same spawn, Euler steps, an age test
-// that swaps the dead out, then a loop writing the records.
+// that swaps the dead out, then a loop writing the records, which makes
+// each particle's size and colour over life as the library's output does.
 //
 // Each side is checked from its records before it is timed: about
 // 100,000 alive, none above the highest a launch reaches and, with the
@@ -457,7 +458,7 @@ struct Rival
 struct Plain
 {
     bool ground = false;
-    std::vector<float> x, y, z, vx, vy, vz, age, life, size, r, g, b, a;
+    std::vector<float> x, y, z, vx, vy, vz, age, life;
     std::vector<Record> records;
     int count = 0;
     int live = 0;
@@ -473,8 +474,7 @@ struct Plain
     bool Open(bool withGround)
     {
         ground = withGround;
-        for (std::vector<float>* v :
-             {&x, &y, &z, &vx, &vy, &vz, &age, &life, &size, &r, &g, &b, &a})
+        for (std::vector<float>* v : {&x, &y, &z, &vx, &vy, &vz, &age, &life})
         {
             v->assign(CAPACITY, 0.0f);
         }
@@ -522,8 +522,7 @@ struct Plain
             if (age[i] >= life[i])
             {
                 int last = --live;
-                for (std::vector<float>* v :
-                     {&x, &y, &z, &vx, &vy, &vz, &age, &life, &size, &r, &g, &b, &a})
+                for (std::vector<float>* v : {&x, &y, &z, &vx, &vy, &vz, &age, &life})
                 {
                     (*v)[i] = (*v)[last];
                 }
@@ -541,27 +540,24 @@ struct Plain
                 y[i] = GROUND;
                 vy[i] = -0.5f * vy[i];
             }
-            float t = age[i] / life[i];
-            size[i] = 0.5f + t;
-            r[i] = 1.0f - 0.2f * t;
-            g[i] = 0.9f - 0.7f * t;
-            b[i] = 0.6f - 0.5f * t;
-            a[i] = 1.0f - t;
             ++i;
         }
+        // Size and colour over life are made for the records alone, as the
+        // library makes them in its output.
         if (write)
         {
             for (int i = 0; i < live; ++i)
             {
+                float t = age[i] / life[i];
                 Record& rec = records[(size_t)i];
                 rec.position[0] = x[i];
                 rec.position[1] = y[i];
                 rec.position[2] = z[i];
-                rec.size = size[i];
-                rec.color[0] = Byte(r[i]);
-                rec.color[1] = Byte(g[i]);
-                rec.color[2] = Byte(b[i]);
-                rec.color[3] = Byte(a[i]);
+                rec.size = 0.5f + t;
+                rec.color[0] = Byte(1.0f - 0.2f * t);
+                rec.color[1] = Byte(0.9f - 0.7f * t);
+                rec.color[2] = Byte(0.6f - 0.5f * t);
+                rec.color[3] = Byte(1.0f - t);
                 rec.angle = 0.0f;
             }
             count = live;
