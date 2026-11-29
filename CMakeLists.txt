@@ -502,6 +502,33 @@ if(MAUL_VFX_DIFFERENTIAL)
     target_link_libraries(effekseer_differential PRIVATE maul-vfx Threads::Threads)
     maul_apply_flags(effekseer_differential)
     set_source_files_properties(${MVFX_EFFEKSEER_SOURCES} PROPERTIES COMPILE_OPTIONS -w)
+    # The GPU differential, on Windows: the GPU part against Effekseer's
+    # GPU particles through its Direct3D 11 renderer, built from the same
+    # archive with its compiled shaders.
+    if(TARGET maul-vfx-rhi AND WIN32)
+        set(MVFX_EFFEKSEER_DX11 ${effekseer_SOURCE_DIR}/Dev/Cpp)
+        file(GLOB MVFX_EFFEKSEER_RENDERER_SOURCES
+            ${MVFX_EFFEKSEER_DX11}/EffekseerRendererCommon/EffekseerRendererCommon/*.cpp
+            ${MVFX_EFFEKSEER_DX11}/EffekseerRendererDX11/EffekseerRendererDX11/*.cpp)
+        list(APPEND MVFX_EFFEKSEER_RENDERER_SOURCES
+            ${MVFX_EFFEKSEER_DX11}/EffekseerMaterialCompiler/DirectX11/EffekseerMaterialCompilerDX11.cpp
+            ${MVFX_EFFEKSEER_DX11}/EffekseerMaterialCompiler/HLSLGenerator/ShaderGenerator.cpp
+            ${MVFX_EFFEKSEER_DX11}/EffekseerMaterialCompiler/Common/ShaderGeneratorCommon.cpp)
+        add_executable(gpu_differential tools/gpu_differential.cc tools/gpu_differential_maul.c
+                                        tools/gpu_differential_effekseer.cc
+                                        ${MVFX_EFFEKSEER_SOURCES} ${MVFX_EFFEKSEER_RENDERER_SOURCES})
+        set_target_properties(gpu_differential PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+                                                          CXX_EXTENSIONS OFF)
+        target_include_directories(gpu_differential PRIVATE ${PROJECT_SOURCE_DIR}/bench)
+        target_include_directories(gpu_differential SYSTEM PRIVATE
+            ${MVFX_EFFEKSEER_DIR} ${MVFX_EFFEKSEER_DX11}/EffekseerRendererCommon
+            ${MVFX_EFFEKSEER_DX11}/EffekseerRendererDX11)
+        target_compile_definitions(gpu_differential PRIVATE
+            MVFX_EFFEKSEER_GPU_EFFECT="${effekseer_SOURCE_DIR}/Examples/Resources/GpuParticles_sprite_simple.efkefc")
+        target_link_libraries(gpu_differential PRIVATE maul-vfx-rhi d3d11 dxgi d3dcompiler)
+        maul_apply_flags(gpu_differential)
+        set_source_files_properties(${MVFX_EFFEKSEER_RENDERER_SOURCES} PROPERTIES COMPILE_OPTIONS -w)
+    endif()
 endif()
 
 if(MAUL_VFX_BUILD_SAMPLES)

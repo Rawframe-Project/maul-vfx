@@ -51,6 +51,18 @@ out/linux-differential/effekseer_differential 1    # Effekseer alone
 
 A side's argument (0 the library, 1 Effekseer, 2 the plain loop) runs it alone, for a profiler or `perf stat`.
 
+## The GPU differential
+
+`tools/gpu_differential.cc` runs the same emitter on the GPU part and on Effekseer's GPU particles through its Direct3D 11 renderer, at 1,000, 100,000 and 1,000,000 particles, and prints each side's fastest frame and Effekseer's GPU times of compute and drawing ([performance.md](../internals/performance.md#the-gpu-part)). It is built on Windows when both `MAUL_VFX_DIFFERENTIAL` and `MAUL_VFX_RHI` are on, with Effekseer's renderer compiled from the same archive and its committed shaders; from a Visual Studio developer shell:
+
+```sh
+cmake -B out/win-gpu -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release -DMAUL_VFX_RHI=ON -DMAUL_VFX_DIFFERENTIAL=ON -DMAUL_VFX_BUILD_TESTS=OFF
+cmake --build out/win-gpu --target gpu_differential
+out/win-gpu/gpu_differential
+```
+
+Both sides take the fastest hardware adapter (Maul RHI's high-performance preference, DXGI's), and refuse software ones. No CI cell builds or runs it.
+
 ## The GPU part's tests
 
 The GPU part's suites need a device. Those that run on Maul RHI's test driver (`rhi_object`, `rhi_uploads`, `rhi_host_calls`, `rhi_mesh_image`) need none, and the `linux-rhi` preset runs them, with the GPU sample (`sample_gpu`) on lavapipe as a smoke test. Those that compare a planned instance with the CPU path on a real device carry the `integration` and `nightly` labels and run in the `linux-rhi-lavapipe` presets, which the nightly check runs:
