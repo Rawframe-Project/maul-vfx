@@ -378,6 +378,9 @@ typedef struct mvfxInstance
     int64_t stopTick;
     // Its parameters, from the effect's defaults until the host sets them.
     float parameters[MVFX_MAX_PARAMETERS][4];
+    // The host's wind as its context's step (or its prewarm's) began, in the
+    // world's space, which its host winds pull toward.
+    float wind[3];
     // What the gas being stepped is driven by, in its block (not on the
     // stack, which is small on some targets): its forces resolved, room for
     // the most forces a gas of its effect has, and the emitters pouring

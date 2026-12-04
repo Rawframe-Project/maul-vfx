@@ -9,7 +9,8 @@
 // and after; the plan's room at one tick and in a plan; finishing at the
 // latest death; clears; the forces, colliders, velocity modules, kill
 // rules and depth image resolved for each step, against binary64 oracles
-// of their meaning in plan.h; a beam's strikes; and the refusals. The
+// of their meaning in plan.h, a host wind as the wind it is each step; a
+// beam's strikes; and the refusals. The
 // CPU twin is read as a host reads it: its births and deaths as events,
 // its particles' birth ticks, serials and inverse lives by a host module
 // after motion (peek.h), its live count from its statistics.
@@ -2028,6 +2029,43 @@ static void TestDepthBounds(void)
     mvfxDestroyContext(context);
 }
 
+static void TestHostWind(void)
+{
+    // A host wind is planned as the wind it is for each step: a wind toward
+    // the host's velocity at the step's start, which the view counts as its
+    // own kind. The instance is unmoved, so the world is the plan's space.
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    const mvfxForce force = {.kind = mvfx_forceHostWind,
+                             .vector = {9, 9, 9},
+                             .strength = {.kind = mvfx_sourceRange, .range = {0.5f, 0.5f}}};
+    mvfxEmitterDef emitter = Emitter(256);
+    emitter.forces = &force;
+    emitter.forceCount = 1;
+    mvfxEffectId effect = Effect(context, &emitter);
+    mvfxInstanceId planned = Instance(context, effect, true);
+    bool followed = true;
+    for (int32_t s = 0; s < 4 && followed; ++s)
+    {
+        const float wind[3] = {1.0f + (float)s, -0.5f * (float)s, 0.25f};
+        CHECK(mvfxContext_SetWind(context, wind) == mvfx_success &&
+                  mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success,
+              "stepped in a wind");
+        static mvfxEmitterPlan plan;
+        CHECK(mvfxInstance_GetEmitterPlan(context, planned, 0, &plan) == mvfx_success, "a plan");
+        const mvfxPlannedForce* f = &plan.forces[0];
+        followed = plan.forceCount == 1 && f->kind == mvfx_forceWind && f->strength == 0.5f &&
+                   f->vector[0] == wind[0] && f->vector[1] == wind[1] && f->vector[2] == wind[2];
+    }
+    CHECK(followed, "planned as a wind toward the host's wind of each step");
+    static mvfxEmitterView view;
+    CHECK(mvfxEffect_GetEmitterView(context, effect, 0, &view) == mvfx_success &&
+              view.forceKinds == 1u << mvfx_forceHostWind,
+          "the view's kind its own");
+    mvfxDestroyContext(context);
+}
+
 int main(void)
 {
     TestBirths();
@@ -2044,6 +2082,7 @@ int main(void)
     TestView();
     TestRibbonView();
     TestForces();
+    TestHostWind();
     TestColliders();
     TestModulesAndKills();
     TestKillAgeOnlyWhereRead();

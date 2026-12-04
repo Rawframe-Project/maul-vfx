@@ -130,6 +130,10 @@ typedef struct Run
     bool tied;
     bool exact;
     const mvfxView* view;
+    // The context's wind (mvfxContext_SetWind) from the first step, turned
+    // a quarter about y at half time, as a gust turns it, and still again
+    // after the run (none for NULL).
+    const float* wind;
     // A mesh made in the run's context for its emitters of a mesh shape
     // and its rigid hulls' (none for NULL); new positions it takes at half time, as a skinned
     // mesh does (none for NULL); a second mesh both instances' first

@@ -845,6 +845,11 @@ void mvfxResolveForces(mvfxInstance* instance, int32_t emitter)
         {
             mvfxGasFollow(instance, force->gas, &state->forces[f]);
         }
+        if (force->kind == mvfx_forceHostWind)
+        {
+            mvfxSpaceMap world = SpaceMapOf(instance, emitter, mvfx_spaceWorld);
+            mvfxFollowHostWind(&state->forces[f], &world, instance->wind);
+        }
     }
 }
 

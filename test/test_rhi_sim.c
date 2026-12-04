@@ -187,6 +187,20 @@ static void TestForces(Gpu* gpu, mvfxGpu* kernels)
     emitter.forceCount = 3;
     Compare(gpu, kernels, &(Run){.emitters = &emitter, .emitterCount = 1},
             "a wind everywhere, falloffs of a tube and a sphere");
+    // The host's wind in the world's space, through a sphere falloff in the
+    // instance's, under a moving, turning, growing instance; a gust turns
+    // it at half time.
+    forces[0] = (mvfxForce){.kind = mvfx_forceHostWind,
+                            .space = mvfx_spaceLocal,
+                            .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
+                            .falloff = {.kind = mvfx_falloffSphere, .radius = 2.0f}};
+    emitter.forceCount = 1;
+    Compare(gpu, kernels,
+            &(Run){.emitters = &emitter,
+                   .emitterCount = 1,
+                   .moving = true,
+                   .wind = (const float[3]){1.5f, 0, 0.5f}},
+            "the host's wind turning under a moving instance");
     // A strong attractor whose kill radius, out of a newborn's first
     // step's reach and smaller than a step, the living fly through: a
     // step can cross it with both ends outside.

@@ -2714,6 +2714,12 @@ static void SetHostColliders(const mvfxCollider* colliders, int32_t count)
           "the instance's colliders");
 }
 
+// Sets the context's wind, which both instances' host winds follow.
+static void SetWind(const float velocity[3])
+{
+    CHECK(mvfxContext_SetWind(s_context, velocity) == mvfx_success, "the host's wind");
+}
+
 // Changes the run's mesh at half time: its new positions, and a second
 // mesh bound to both instances' first emitter, the planned one's through
 // its simulation.
@@ -2904,9 +2910,17 @@ void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
     {
         PlaceFar();
     }
+    if (run->wind != NULL)
+    {
+        SetWind(run->wind);
+    }
     int32_t s = 0;
     for (; same && s < steps; ++s)
     {
+        if (run->wind != NULL && s == steps / 2)
+        {
+            SetWind((const float[3]){run->wind[2], run->wind[1], -run->wind[0]});
+        }
         if (run->moving)
         {
             Move(s, run->pace > 0.0 ? run->pace : 1.0);
@@ -2995,6 +3009,10 @@ void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
     if (!same)
     {
         printf("  differs at step %d\n", s - 1);
+    }
+    if (run->wind != NULL)
+    {
+        SetWind((const float[3]){0, 0, 0});
     }
     s_dropping = false;
     printf("%s: largest relative differences, place %g, velocity %g, bounds %g\n", what,

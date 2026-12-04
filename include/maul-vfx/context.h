@@ -154,6 +154,35 @@ extern "C"
     /// Safe from any thread; the context is used by one thread at a time.
     MVFX_API int64_t mvfxContext_GetParticles(const mvfxContext* context);
 
+    /// Sets the host's wind: the velocity, in the world's space, that the
+    /// host winds (mvfx_forceHostWind) of every instance pull toward. A step
+    /// reads it at its start and holds it over the step, as an instance's
+    /// prewarm does each of its steps, so the same winds set before the same
+    /// steps give the same bits. A context's wind starts at 0.
+    ///
+    /// @param context   The context.
+    /// @param velocity  Three finite values, each at most MVFX_MAX_EXTENT
+    ///                  (shape.h) in size.
+    /// @return `mvfx_success`; `mvfx_errorInvalid` for a NULL argument or a
+    ///         value not finite; `mvfx_errorLimit` for a value past
+    ///         MVFX_MAX_EXTENT in size. Either counts as misuse when the
+    ///         context is given, and leaves the wind as it was.
+    /// @par Thread safety
+    /// Safe from any thread; the context is used by one thread at a time.
+    MVFX_NODISCARD MVFX_API mvfxResult mvfxContext_SetWind(mvfxContext* context,
+                                                           const float velocity[3]);
+
+    /// Reads the host's wind (mvfxContext_SetWind).
+    ///
+    /// @param context      The context.
+    /// @param velocityOut  Receives three floats; zeroed on failure.
+    /// @return `mvfx_success`; `mvfx_errorInvalid` for a NULL argument,
+    ///         which counts as misuse when the context is given.
+    /// @par Thread safety
+    /// Safe from any thread; the context is used by one thread at a time.
+    MVFX_NODISCARD MVFX_API mvfxResult mvfxContext_GetWind(const mvfxContext* context,
+                                                           float velocityOut[3]);
+
     /// Advances every instance of the context by a span of time: each
     /// emitter spawns what it owes by the new time, each particle ages from
     /// its birth, and particles whose life has ended are removed. The span is

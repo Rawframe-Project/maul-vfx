@@ -185,6 +185,8 @@ static void TestConstCallsRunNoHostCode(void)
     mvfxInstanceId p = s.planned;
     ANSWERS(mvfxContext_GetMisuse(c) == 0, "mvfxContext_GetMisuse");
     ANSWERS(mvfxContext_GetParticles(c) == 128, "mvfxContext_GetParticles");
+    float wind[3];
+    ANSWERS(mvfxContext_GetWind(c, wind) == mvfx_success, "mvfxContext_GetWind");
     ANSWERS(mvfxEffect_IsValid(c, s.effect), "mvfxEffect_IsValid");
     ANSWERS(mvfxInstance_IsValid(c, i), "mvfxInstance_IsValid");
     ANSWERS(mvfxMesh_IsValid(c, s.mesh), "mvfxMesh_IsValid");

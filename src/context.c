@@ -13,6 +13,9 @@
 #include "layout.h"
 #include "mesh.h"
 
+#include "maul-vfx/shape.h"
+
+#include <math.h>
 #include <stdatomic.h>
 
 // The context's allocator: the host's, each call counted as host code.
@@ -167,6 +170,64 @@ void mvfxDestroyContext(mvfxContext* context)
 int64_t mvfxContext_GetParticles(const mvfxContext* context)
 {
     return context != nullptr ? context->particlesHeld : 0;
+}
+
+mvfxResult mvfxContext_SetWind(mvfxContext* context, const float velocity[3])
+{
+    if (mvfxRefusesHostCall(context))
+    {
+        return mvfx_errorBusy;
+    }
+    if (context == nullptr || velocity == nullptr)
+    {
+        if (context != nullptr)
+        {
+            mvfxCountMisuse(context);
+        }
+        return mvfx_errorInvalid;
+    }
+    mvfxResult result = mvfx_success;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        if (!isfinite(velocity[k]))
+        {
+            result = mvfx_errorInvalid;
+        }
+        else if (fabsf(velocity[k]) > MVFX_MAX_EXTENT && result == mvfx_success)
+        {
+            result = mvfx_errorLimit;
+        }
+    }
+    if (result != mvfx_success)
+    {
+        mvfxCountMisuse(context);
+        return result;
+    }
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        context->wind[k] = velocity[k];
+    }
+    return mvfx_success;
+}
+
+mvfxResult mvfxContext_GetWind(const mvfxContext* context, float velocityOut[3])
+{
+    if (velocityOut != nullptr)
+    {
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            velocityOut[k] = context != nullptr ? context->wind[k] : 0.0f;
+        }
+    }
+    if (context == nullptr || velocityOut == nullptr)
+    {
+        if (context != nullptr)
+        {
+            mvfxCountMisuse((mvfxContext*)context);
+        }
+        return mvfx_errorInvalid;
+    }
+    return mvfx_success;
 }
 
 uint64_t mvfxContext_GetMisuse(const mvfxContext* context)

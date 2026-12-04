@@ -36,7 +36,8 @@ mvfxGpuSimDef mvfxDefaultGpuSimDef(void)
 // The features the part runs (values over life are applied where
 // particles are read, but for the rotation's speed, which it runs), the
 // kinds of force (constant, wind, attractor, vortex, turbulence, vector
-// field, gas) and of collider (plane, sphere, box, heightfield, distance grid).
+// field, gas, and the host's wind, which its plans hand over as a wind) and
+// of collider (plane, sphere, box, heightfield, distance grid).
 #define RUN_FEATURES                                                                               \
     (MVFX_FEATURE_INHERIT_VELOCITY | MVFX_FEATURE_FORCES | MVFX_FEATURE_COLLISION |                \
      MVFX_FEATURE_SIZE | MVFX_FEATURE_COLOR | MVFX_FEATURE_CUSTOM | MVFX_FEATURE_FRAME |           \
@@ -48,7 +49,7 @@ mvfxGpuSimDef mvfxDefaultGpuSimDef(void)
      MVFX_FEATURE_NEIGHBORS | MVFX_FEATURE_STEERING | MVFX_FEATURE_PAIR_FORCE |                    \
      MVFX_FEATURE_CONTACTS | MVFX_FEATURE_PLEXUS | MVFX_FEATURE_UNITS | MVFX_FEATURE_RIGID |       \
      MVFX_FEATURE_GAS_SPLAT | MVFX_FEATURE_LIQUID | MVFX_FEATURE_WATER)
-#define RUN_FORCES    0x7Fu
+#define RUN_FORCES    0xFFu
 #define RUN_COLLIDERS 0x1Fu
 
 // Whether an emitter's rigid bodies meet each other: they collide and

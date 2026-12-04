@@ -175,6 +175,13 @@ extern "C"
         // Z without end). Its space is the gas's box. Only an emitter's
         // particles follow a gas.
         mvfx_forceGas = 6,
+        // A wind whose velocity is the host's (mvfxContext_SetWind), in the
+        // world's space whatever the force's: a drag toward it as a wind's,
+        // its strength a wind's. Its vector is not read; its falloff is in
+        // the force's space. Every effect's host winds follow the one wind
+        // as each step's start finds it, so a host setting it each step
+        // gusts them all alike.
+        mvfx_forceHostWind = 7,
     };
 
     // Where a vector field reads past its box.
