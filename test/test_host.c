@@ -458,8 +458,7 @@ static void TestStopAt(void)
     StepSecond(&tenths, 104858);
     // The same stop placed by hand: a step to the moment, a stop there.
     CHECK(mvfxContext_StepTicks(exact.context, at) == mvfx_success &&
-              mvfxInstance_Stop(exact.context, exact.instance, mvfx_stopEmitting) ==
-                  mvfx_success &&
+              mvfxInstance_Stop(exact.context, exact.instance, mvfx_stopEmitting) == mvfx_success &&
               mvfxContext_StepTicks(exact.context, MVFX_TICKS_PER_SECOND - at) == mvfx_success,
           "stepped to the moment and stopped");
     CHECK(SameParticles(&sixteenths, &exact) && SameParticles(&tenths, &exact),
@@ -544,8 +543,7 @@ static void TestStopAt(void)
           "an unknown mode, no out-parameter");
     CHECK(mvfxContext_GetMisuse(later.context) == misuse + 3, "each counted");
     CHECK(mvfxInstance_StopAt(later.context, stale, mvfx_stopEmitting, at) == mvfx_errorStale &&
-              mvfxInstance_GetClock(later.context, stale, &clock) == mvfx_errorStale &&
-              clock == 0,
+              mvfxInstance_GetClock(later.context, stale, &clock) == mvfx_errorStale && clock == 0,
           "stale, the clock zeroed");
     clock = 7;
     CHECK(mvfxInstance_StopAt(NULL, later.instance, mvfx_stopEmitting, at) == mvfx_errorInvalid &&
