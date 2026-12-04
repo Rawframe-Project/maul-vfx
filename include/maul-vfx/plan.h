@@ -123,12 +123,15 @@ extern "C"
         float killRadius;
         float pull;
         // The falloff's center, axis, radius, the cosine of its cone's
-        // half angle and its exponent.
+        // half angle and its exponent; a box's turn into the particles'
+        // space and half extents there.
         float center[3];
         float axis[3];
         float radius;
         float cosine;
         float exponent;
+        float falloffTurn[4];
+        float halfExtents[3];
         float tightness;
         // A field's map from its own space into the particles': a turn (a
         // unit quaternion) after a scale; a place maps back by their

@@ -26,36 +26,6 @@ static mvfxResult CheckAxis(const mvfxFieldPath* at, uint32_t tag, const float v
                                   : mvfxRefuseField(at, tag, mvfxRequire(mvfxNormalize(copy)));
 }
 
-static mvfxResult CheckFalloff(const mvfxFieldPath* at, const mvfxFalloff* falloff)
-{
-    if (falloff->kind == mvfx_falloffNone)
-    {
-        return mvfx_success;
-    }
-    if (!mvfxIsKind(falloff->kind, mvfx_falloffCone))
-    {
-        return mvfxRefuseField(at, MVFX_TAG_FALLOFF_KIND, mvfx_errorInvalid);
-    }
-    mvfxResult checked =
-        mvfxRefuseVector(at, MVFX_TAG_FALLOFF_CENTER, falloff->center, MVFX_MAX_EXTENT);
-    checked = checked != mvfx_success
-                  ? checked
-                  : mvfxRefuseField(at, MVFX_TAG_FALLOFF_RADIUS,
-                                    mvfxPositiveUpTo(falloff->radius, MVFX_MAX_EXTENT));
-    checked =
-        checked != mvfx_success
-            ? checked
-            : mvfxRefuseField(at, MVFX_TAG_FALLOFF_EXPONENT,
-                              mvfxUpToBound(falloff->exponent, 0.0f, MVFX_MAX_FALLOFF_EXPONENT));
-    checked = checked != mvfx_success || falloff->kind == mvfx_falloffSphere
-                  ? checked
-                  : CheckAxis(at, MVFX_TAG_FALLOFF_AXIS, falloff->axis);
-    return checked != mvfx_success || falloff->kind != mvfx_falloffCone
-               ? checked
-               : mvfxRefuseField(at, MVFX_TAG_FALLOFF_ANGLE,
-                                 mvfxPositiveUpTo(falloff->angle, MVFX_MAX_CONE_ANGLE));
-}
-
 // Whether a unit quaternion within 0.001, finite.
 MVFX_NODISCARD static bool IsRotation(const float q[4])
 {
@@ -69,6 +39,45 @@ MVFX_NODISCARD static bool IsRotation(const float q[4])
         square += (double)q[k] * (double)q[k];
     }
     return fabs(sqrt(square) - 1.0) <= 0.001;
+}
+
+static mvfxResult CheckFalloff(const mvfxFieldPath* at, const mvfxFalloff* falloff)
+{
+    if (falloff->kind == mvfx_falloffNone)
+    {
+        return mvfx_success;
+    }
+    if (!mvfxIsKind(falloff->kind, mvfx_falloffBox))
+    {
+        return mvfxRefuseField(at, MVFX_TAG_FALLOFF_KIND, mvfx_errorInvalid);
+    }
+    mvfxResult checked =
+        mvfxRefuseVector(at, MVFX_TAG_FALLOFF_CENTER, falloff->center, MVFX_MAX_EXTENT);
+    checked = checked != mvfx_success || falloff->kind == mvfx_falloffBox
+                  ? checked
+                  : mvfxRefuseField(at, MVFX_TAG_FALLOFF_RADIUS,
+                                    mvfxPositiveUpTo(falloff->radius, MVFX_MAX_EXTENT));
+    checked =
+        checked != mvfx_success
+            ? checked
+            : mvfxRefuseField(at, MVFX_TAG_FALLOFF_EXPONENT,
+                              mvfxUpToBound(falloff->exponent, 0.0f, MVFX_MAX_FALLOFF_EXPONENT));
+    if (checked != mvfx_success || falloff->kind == mvfx_falloffSphere)
+    {
+        return checked;
+    }
+    if (falloff->kind == mvfx_falloffBox)
+    {
+        return IsRotation(falloff->rotation)
+                   ? mvfxRefuseSizes(at, MVFX_TAG_FALLOFF_HALF_EXTENTS, falloff->halfExtents,
+                                     MVFX_MAX_EXTENT)
+                   : mvfxRefuseField(at, MVFX_TAG_FALLOFF_ROTATION, mvfx_errorInvalid);
+    }
+    checked = CheckAxis(at, MVFX_TAG_FALLOFF_AXIS, falloff->axis);
+    return checked != mvfx_success || falloff->kind != mvfx_falloffCone
+               ? checked
+               : mvfxRefuseField(at, MVFX_TAG_FALLOFF_ANGLE,
+                                 mvfxPositiveUpTo(falloff->angle, MVFX_MAX_CONE_ANGLE));
 }
 
 static mvfxResult CheckBox(const mvfxFieldPath* at, const mvfxForce* force)
@@ -206,6 +215,21 @@ mvfxResult mvfxCheckForce(const mvfxFieldPath* at, const mvfxForce* force, int32
     }
 }
 
+// Makes a checked rotation unit, in binary64.
+static void NormalizeRotation(float q[4])
+{
+    double square = 0.0;
+    for (int32_t k = 0; k < 4; ++k)
+    {
+        square += (double)q[k] * (double)q[k];
+    }
+    double inverse = 1.0 / sqrt(square);
+    for (int32_t k = 0; k < 4; ++k)
+    {
+        q[k] = (float)((double)q[k] * inverse);
+    }
+}
+
 mvfxForce mvfxCompileForce(const mvfxForce* force)
 {
     mvfxForce out = *force;
@@ -217,18 +241,13 @@ mvfxForce mvfxCompileForce(const mvfxForce* force)
     {
         (void)mvfxNormalize(out.falloff.axis);
     }
+    if (out.falloff.kind == mvfx_falloffBox)
+    {
+        NormalizeRotation(out.falloff.rotation);
+    }
     if (out.kind == mvfx_forceVectorField)
     {
-        double square = 0.0;
-        for (int32_t k = 0; k < 4; ++k)
-        {
-            square += (double)out.boxRotation[k] * (double)out.boxRotation[k];
-        }
-        double inverse = 1.0 / sqrt(square);
-        for (int32_t k = 0; k < 4; ++k)
-        {
-            out.boxRotation[k] = (float)((double)out.boxRotation[k] * inverse);
-        }
+        NormalizeRotation(out.boxRotation);
     }
     return out;
 }
@@ -324,6 +343,14 @@ mvfxResolvedForce mvfxResolveForce(const mvfxForce* force, float strength, const
         float sine = 0.0f;
         mvfxSinCos(force->falloff.angle, &sine, &out.cosine);
     }
+    if (force->falloff.kind == mvfx_falloffBox)
+    {
+        mvfxMultiplyRotations(map->rotation, force->falloff.rotation, out.turn);
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            out.halfExtents[k] = force->falloff.halfExtents[k] * sigma;
+        }
+    }
     return out;
 }
 
@@ -356,6 +383,29 @@ static float FalloffAt(const mvfxResolvedForce* force, const float x[3])
         return 1.0f;
     }
     float d[3] = {x[0] - force->center[0], x[1] - force->center[1], x[2] - force->center[2]};
+    if (force->falloff == mvfx_falloffBox)
+    {
+        // The largest share along the box's own axes.
+        const float* q = force->turn;
+        const float inverse[4] = {-q[0], -q[1], -q[2], q[3]};
+        float local[3];
+        mvfxRotate(inverse, d, local);
+        float share = 0.0f;
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            float along = fabsf(local[k]) / force->halfExtents[k];
+            if (!(along <= share))
+            {
+                // Past the others, or NaN, which weighs nothing.
+                share = along;
+                if (share != share)
+                {
+                    return 0.0f;
+                }
+            }
+        }
+        return Weight(share, force->exponent);
+    }
     float distance = sqrtf(Dot(d, d));
     float along = Dot(d, force->axis);
     if (force->falloff == mvfx_falloffTube)
@@ -719,6 +769,11 @@ mvfxPlannedForce mvfxPlannedForceOf(const mvfxResolvedForce* force, double time)
     for (int32_t k = 0; k < 4; ++k)
     {
         out.rotation[k] = force->map.rotation[k];
+        out.falloffTurn[k] = force->turn[k];
+    }
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        out.halfExtents[k] = force->halfExtents[k];
     }
     if (force->kind == mvfx_forceTurbulence)
     {

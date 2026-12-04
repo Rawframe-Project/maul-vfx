@@ -15,6 +15,10 @@ struct Force {
     axis: vec4<f32>,
     // its kill radius, pull, falloff exponent and tightness
     extra: vec4<f32>,
+    // a box falloff's turn into the particles' space and its half extents
+    // there
+    turn: vec4<f32>,
+    halfExtents: vec4<f32>,
 }
 
 // A force's field, as resolved for the plan: its map's turn into the

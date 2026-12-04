@@ -133,8 +133,10 @@ static const mvfxFileField s_fields_mvfxFalloff[] = {
     {5, offsetof(mvfxFalloff, angle), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "angle"},
     {6, offsetof(mvfxFalloff, exponent), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "exponent"},
     {7, offsetof(mvfxFalloff, kind), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "kind"},
+    {8, offsetof(mvfxFalloff, halfExtents), mvfx_fieldF32, 0, 3, nullptr, 0, 0, "halfExtents"},
+    {9, offsetof(mvfxFalloff, rotation), mvfx_fieldF32, 0, 4, nullptr, 0, 0, "rotation"},
 };
-static const mvfxFileType s_mvfxFalloff = MVFX_FILE_TYPE(mvfxFalloff, 6, MVFX_FILE_NO_DEFAULT);
+static const mvfxFileType s_mvfxFalloff = MVFX_FILE_TYPE(mvfxFalloff, 8, MVFX_FILE_NO_DEFAULT);
 
 static const mvfxFileField s_fields_mvfxNoise[] = {
     {1, offsetof(mvfxNoise, frequency), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "frequency"},

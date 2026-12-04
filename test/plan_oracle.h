@@ -112,7 +112,8 @@ static inline void Normalized(const float v[3], double out[3])
 // Whether a planned force is a def's resolved by a frame with the given
 // parameter's x: its lengths scaled, its points and vectors mapped (the
 // vortex's axis and a falloff's axis turned, not scaled), an attractor's
-// and a vortex's strength scaled as accelerations, the strength from its
+// and a vortex's strength scaled as accelerations, a box falloff's turn
+// after the frame's (the def's a unit one), the strength from its
 // parameter held as effect.h says (a range of one value, or a parameter
 // times one).
 static inline bool SameForce(const mvfxPlannedForce* p, const mvfxForce* def, const Frame* f,
@@ -138,6 +139,16 @@ static inline bool SameForce(const mvfxPlannedForce* p, const mvfxForce* def, co
     if (def->falloff.kind == mvfx_falloffCone)
     {
         same = same && Near(p->cosine, cos((double)def->falloff.angle));
+    }
+    if (def->falloff.kind == mvfx_falloffBox)
+    {
+        // Its turn (a unit one) after the frame's, its half extents scaled.
+        double turn[4];
+        FrameTurn(f, def->falloff.rotation, turn);
+        const double half[3] = {(double)def->falloff.halfExtents[0] * sigma,
+                                (double)def->falloff.halfExtents[1] * sigma,
+                                (double)def->falloff.halfExtents[2] * sigma};
+        same = same && Near4(p->falloffTurn, turn) && Near3(p->halfExtents, half);
     }
     double vector[3];
     if (def->kind == mvfx_forceVortex)

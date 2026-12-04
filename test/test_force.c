@@ -229,6 +229,28 @@ static void TestFalloffs(void)
     CHECK(Is(a, 0, 0, 0), "behind it");
     AccelerationAt(&emitter, 0, 0, 0, a);
     CHECK(Is(a, 0, 1, 0), "all at its apex");
+
+    // A box of half extents (2, 1, 4) about (1, 0, 0), a quarter turn about
+    // Z (its X along the world's Y), exponent 1: by the largest share
+    // along its own axes. At (1, 1, 0), half way along its X (the world's
+    // Y), half; at (1.5, 0, 3), its Y at 0.5 and Z at 0.75 of the way out,
+    // a quarter; at (1, 0, 4), its face, none; at the center, all.
+    force.falloff = (mvfxFalloff){.kind = mvfx_falloffBox,
+                                  .center = {1, 0, 0},
+                                  .halfExtents = {2, 1, 4},
+                                  .rotation = {0, 0, 0.70710678f, 0.70710678f},
+                                  .exponent = 1.0f};
+    emitter = Held(&force, 1);
+    AccelerationAt(&emitter, 1, 1, 0, a);
+    CHECK(Is(a, 0, 0.5f, 0), "a box's weight along its turned X");
+    AccelerationAt(&emitter, 1.5, 0, 3, a);
+    CHECK(Is(a, 0, 0.25f, 0), "by its largest share");
+    AccelerationAt(&emitter, 1, 0, 4, a);
+    CHECK(Is(a, 0, 0, 0), "nothing on its face");
+    AccelerationAt(&emitter, 2.5, 0, 0, a);
+    CHECK(Is(a, 0, 0, 0), "nothing past its turned Y");
+    AccelerationAt(&emitter, 1, 0, 0, a);
+    CHECK(Is(a, 0, 1, 0), "all at its center");
 }
 
 static void TestSpaces(void)
@@ -809,13 +831,13 @@ static void TestRefusals(void)
     mvfxContextDef contextDef = mvfxDefaultContextDef();
     mvfxContext* context = NULL;
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
-    for (int32_t field = 0; field < 33; ++field)
+    for (int32_t field = 0; field < 36; ++field)
     {
         // Past a named bound: mvfx_errorLimit, data a correct program may
         // pass, so no misuse.
         mvfxResult want = field == 3 || field == 4 || field == 5 || field == 12 || field == 14 ||
                                   field == 15 || field == 18 || field == 21 || field == 23 ||
-                                  field == 29
+                                  field == 29 || field == 35
                               ? mvfx_errorLimit
                               : mvfx_errorInvalid;
         mvfxForce force = {.kind = mvfx_forceAttractor, .softening = 1.0f};
@@ -854,7 +876,7 @@ static void TestRefusals(void)
             force.strength.kind = mvfx_sourceParameter;
             break;
         case 10:
-            force.falloff = (mvfxFalloff){.kind = 4, .radius = 1.0f};
+            force.falloff = (mvfxFalloff){.kind = 5, .radius = 1.0f};
             break;
         case 11:
             force.falloff = (mvfxFalloff){.kind = mvfx_falloffSphere};
@@ -910,6 +932,18 @@ static void TestRefusals(void)
             break;
         case 32:
             force.kind = 6;
+            break;
+        case 33:
+        case 34:
+        case 35:
+            // A box falloff: its turn not unit, a half extent of 0, one past
+            // the bound.
+            force.falloff = (mvfxFalloff){.kind = mvfx_falloffBox,
+                                          .halfExtents = {1, 1, 1},
+                                          .rotation = {0, 0, 0, field == 33 ? 0.5f : 1.0f}};
+            force.falloff.halfExtents[1] = field == 34   ? 0.0f
+                                           : field == 35 ? 2.0f * MVFX_MAX_EXTENT
+                                                         : 1.0f;
             break;
         default:
         {

@@ -202,9 +202,13 @@ static const FileLayoutField s_layoutFalloffFields[] = {
      fileFieldScalar, NULL, 0, 1, 0},
     {7, "kind", offsetof(mvfxFalloff, kind), sizeof(((mvfxFalloff*)0)->kind), fileFieldScalar, NULL,
      0, 1, 0},
+    {8, "halfExtents", offsetof(mvfxFalloff, halfExtents), sizeof(((mvfxFalloff*)0)->halfExtents),
+     fileFieldScalar, NULL, 0, 1, 0},
+    {9, "rotation", offsetof(mvfxFalloff, rotation), sizeof(((mvfxFalloff*)0)->rotation),
+     fileFieldScalar, NULL, 0, 1, 0},
 };
 static const FileLayout s_layoutFalloff = {"mvfxFalloff", sizeof(mvfxFalloff), alignof(mvfxFalloff),
-                                           6, s_layoutFalloffFields};
+                                           8, s_layoutFalloffFields};
 
 static const FileLayoutField s_layoutNoiseFields[] = {
     {1, "frequency", offsetof(mvfxNoise, frequency), sizeof(((mvfxNoise*)0)->frequency),
