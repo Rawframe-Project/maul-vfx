@@ -106,6 +106,7 @@ gas_splat: elementary force gas gas_lattice
 gas_step: elementary force gas gas_forces gas_lattice gas_pressure gas_solid gas_splat tasks
 gas_api: box collide context direction force fpenv gas instance instance_api refusal
 instance_api: collide context depth effect_api fpenv gas grid_api instance mesh plan_resolved refusal rigid_wake slots spawn
+instance_stop: context fpenv gas instance instance_api water
 instance_inputs: context fpenv instance instance_api mesh_api refusal rigid_wake spawn
 step: context effect emitter_step event fpenv force gas_api gas_liquid gas_plan gas_splat gas_step gas_surface instance instance_api planner tasks water_shallow water_step
 curve: field_path refusal

@@ -54,6 +54,15 @@ static void TestMoving(Gpu* gpu, mvfxGpu* kernels)
     Compare(gpu, kernels,
             &(Run){.emitters = emitters, .emitterCount = 2, .moving = true, .clearing = true},
             "two emitters under a moving instance, cleared");
+    // The second alone, stopped inside its eleventh step: births before
+    // the moment alone, the most it holds about 54.
+    Compare(gpu, kernels,
+            &(Run){.emitters = &emitters[1],
+                   .emitterCount = 1,
+                   .moving = true,
+                   .least = 40,
+                   .stopAt = 10 * STEP_TICKS + 5000},
+            "a stop inside a step under a moving instance");
     // Fixed bounds, a box in the instance's space, under the same motion.
     emitters[0].fixedBounds = true;
     emitters[0].boundsMin[0] = -1.0f;

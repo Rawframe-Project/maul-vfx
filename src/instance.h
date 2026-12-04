@@ -376,6 +376,9 @@ typedef struct mvfxInstance
     bool planCleared;
     // No birth past this tick; INT64_MAX until the instance is stopped.
     int64_t stopTick;
+    // A stop's clear (mvfxInstance_StopAt) at the end of the step that
+    // reaches this tick; INT64_MAX for none.
+    int64_t clearTick;
     // Its parameters, from the effect's defaults until the host sets them.
     float parameters[MVFX_MAX_PARAMETERS][4];
     // The host's wind as its context's step (or its prewarm's) began, in the

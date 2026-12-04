@@ -130,6 +130,9 @@ typedef struct Run
     bool tied;
     bool exact;
     const mvfxView* view;
+    // A stop of both instances' spawning at this tick of their clocks
+    // (mvfxInstance_StopAt), set before the first step (none for 0).
+    int64_t stopAt;
     // The context's wind (mvfxContext_SetWind) from the first step, turned
     // a quarter about y at half time, as a gust turns it, and still again
     // after the run (none for NULL).

@@ -26,6 +26,7 @@ reports a stored count, tick, flag, identity, name or the version, computing no 
     mvfxMesh_IsValid
     mvfxInstance_IsFinished
     mvfxInstance_GetQuality
+    mvfxInstance_GetClock
     mvfxInstance_GetPlanSteps
     mvfxInstance_GetSortScratchBytes
     mvfxInstance_GetSurfaceMeshScratchBytes

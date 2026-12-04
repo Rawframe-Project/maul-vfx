@@ -137,6 +137,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/instance.c
     src/instance_api.c
     src/instance_inputs.c
+    src/instance_stop.c
     src/mesh.c
     src/mesh_api.c
     src/noise.c

@@ -724,6 +724,7 @@ void mvfxResetInstance(mvfxInstance* instance)
     instance->heldTicks = 0;
     instance->unseenSteps = 0;
     instance->stopTick = INT64_MAX;
+    instance->clearTick = INT64_MAX;
     instance->planStart = 0;
     instance->planFrom = instance->to;
     instance->clearPending = true;

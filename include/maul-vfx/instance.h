@@ -749,6 +749,55 @@ extern "C"
                                                          mvfxInstanceId instance,
                                                          mvfxStopMode mode);
 
+    /// Stops every emitter of an instance from spawning past a moment of its
+    /// clock, exactly, within whatever step reaches it: nothing is born
+    /// after the moment, so the same steps of any lengths give the same
+    /// particles. A moment its last step has passed stops it at once, as
+    /// mvfxInstance_Stop does. An off-screen throttle's held ticks count in
+    /// its clock before a step takes them, and a moment among them is
+    /// placed exactly as one ahead is: births go on to it, and a clear waits
+    /// for the step that takes them, where mvfxInstance_Stop would stop it
+    /// where its last step ended. With mvfx_stopAndClear, its particles, gases
+    /// and water surfaces are removed at the end of the context's step (or
+    /// the prewarm step) that reaches the moment, so the state after any
+    /// step past it is the same whatever the steps' lengths; the events of
+    /// that step stay as it wrote them. A later stop never lifts an earlier
+    /// one, and a stop that clears stays when a stop that does not comes
+    /// before it.
+    ///
+    /// @param context   The context that owns the instance.
+    /// @param instance  The instance.
+    /// @param mode      What becomes of its particles.
+    /// @param tick      The moment, in ticks (MVFX_TICKS_PER_SECOND) of its
+    ///                  clock (mvfxInstance_GetClock); any value.
+    /// @return `mvfx_success`; `mvfx_errorStale` for an id that names no live
+    ///         instance; `mvfx_errorInvalid` for a NULL context or an unknown
+    ///         mode, which counts as misuse when the context is given.
+    ///         `mvfx_errorBusy` from the context's host code, counted as
+    ///         misuse.
+    /// @par Thread safety
+    /// Safe from any thread; the context is used by one thread at a time.
+    MVFX_NODISCARD MVFX_API mvfxResult mvfxInstance_StopAt(mvfxContext* context,
+                                                           mvfxInstanceId instance,
+                                                           mvfxStopMode mode, int64_t tick);
+
+    /// Reads an instance's clock: the ticks it has been given since it was
+    /// made or restarted, those it has stepped and those an off-screen
+    /// throttle holds for its next step (not those a pause let go).
+    ///
+    /// @param context   The context that owns the instance.
+    /// @param instance  The instance.
+    /// @param ticksOut  Receives its clock in ticks (MVFX_TICKS_PER_SECOND);
+    ///                  0 on failure.
+    /// @return `mvfx_success`; `mvfx_errorStale` for an id that names no live
+    ///         instance; `mvfx_errorInvalid` for a NULL argument, which counts
+    ///         as misuse when the context is given.
+    /// @par Thread safety
+    /// Safe from any thread; the context is used by one thread at a time.
+    MVFX_NODISCARD MVFX_API mvfxResult mvfxInstance_GetClock(const mvfxContext* context,
+                                                             mvfxInstanceId instance,
+                                                             int64_t* ticksOut);
+
     /// Plays an instance again from its start: its particles are removed,
     /// its clock and counts return to 0 and a stop is lifted. Its seed is
     /// kept, so the same steps play the same particles again.
