@@ -6,6 +6,32 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.16.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.15.0...v0.16.0) (2026-12-04)
+
+This release lets a host stop an instance at a moment of its clock,
+exactly, within whatever step reaches it, and read that clock. The
+simulation's results, the golden hashes, the effect file format and the
+GPU part's tolerances are unchanged.
+
+### Added
+
+- **An instance can stop at a moment of its clock.**
+  `mvfxInstance_StopAt` stops every emitter of an instance from spawning
+  past a moment, in ticks of its clock, within whatever step reaches it:
+  nothing is born after the moment, so steps of any lengths give the same
+  particles, and an effect that lasts while something exists ends at the
+  same tick on every machine whatever its frame lengths. With
+  `mvfx_stopAndClear` its particles, gases and water surfaces go at the
+  end of the step that reaches the moment. A moment its last step has
+  passed stops it at once, as `mvfxInstance_Stop` does; one among the
+  ticks an off-screen throttle holds is placed exactly too. A later stop
+  never lifts an earlier one, and `mvfxInstance_Restart` lifts a stop
+  and its clear.
+  `mvfxInstance_GetClock` reads the instance's clock: the ticks it has
+  been given since it was made or restarted, those a throttle holds
+  included. Both work on the CPU path and the GPU part
+  ([#376](https://github.com/Rawframe-Project/maul-vfx/pull/376)).
+
 ## [0.15.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.2...v0.15.0) (2026-12-04)
 
 This release lets effects follow one wind the host drives and adds a
