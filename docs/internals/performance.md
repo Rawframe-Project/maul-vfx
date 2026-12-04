@@ -26,9 +26,9 @@ The targets: at most Effekseer's instructions, and at most twice the plain loop'
 
 | Scene | Maul VFX | Effekseer | Plain loop | Against Effekseer | Against the plain loop |
 |---|---|---|---|---|---|
-| Update | 133.6 (7.2 ns) | 1,293.5 (168.1 ns) | 46.9 (2.3 ns) | met: 0.10 of its instructions | not met: 2.8 times ([#364](https://github.com/Rawframe-Project/maul-vfx/issues/364)) |
-| Update and records | 513.9 (22.5 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.28 | not met: 2.2 times ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
-| Ground collision, update and records | 730.8 (32.6 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.35 | not met: 3.1 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
+| Update | 111.8 (5.7 ns) | 1,293.5 (168.1 ns) | 46.9 (2.3 ns) | met: 0.09 of its instructions | not met: 2.4 times ([#364](https://github.com/Rawframe-Project/maul-vfx/issues/364)) |
+| Update and records | 491.2 (20.9 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.27 | not met: 2.1 times ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
+| Ground collision, update and records | 708.0 (30.9 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.34 | not met: 3.0 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 
 On both the library's side and the plain loop's, size and colour over life are made for the records alone. The records take about 380 instructions a particle against the plain loop's 183, and one ground plane adds 217 where the plain loop's test adds 3.5; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not. Instruction counts are steady from run to run; each time is the fastest of the program's runs on the day, at load averages of 5 to 15.
 

@@ -113,8 +113,30 @@ float mvfxLargestStored(const mvfxInstance* instance, int32_t emitter, mvfxAttri
         return 1.0f;
     }
     const float* values = Floats(instance, emitter, attribute);
+    int32_t n = instance->emitters[emitter].count;
+    // Eight lanes at a time, which the compiler can vectorize: a magnitude
+    // has no zero of the other sign and a NaN is passed over, so the
+    // largest is the same in any order.
+    enum
+    {
+        LANES = 8
+    };
+    float lanes[LANES] = {0};
+    int32_t i = 0;
+    for (; i + LANES <= n; i += LANES)
+    {
+        for (int32_t j = 0; j < LANES; ++j)
+        {
+            float size = fabsf(values[i + j]);
+            lanes[j] = size > lanes[j] ? size : lanes[j];
+        }
+    }
     float largest = 0.0f;
-    for (int32_t i = 0; i < instance->emitters[emitter].count; ++i)
+    for (int32_t j = 0; j < LANES; ++j)
+    {
+        largest = lanes[j] > largest ? lanes[j] : largest;
+    }
+    for (; i < n; ++i)
     {
         float size = fabsf(values[i]);
         largest = size > largest ? size : largest;

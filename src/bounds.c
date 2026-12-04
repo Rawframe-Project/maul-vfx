@@ -10,6 +10,74 @@
 
 #include <math.h>
 
+enum
+{
+    // The lanes LeastMost keeps apart.
+    BOUNDS_LANES = 8
+};
+
+// Runs each lane's least and most over the whole blocks of n values,
+// lane j taking every value j past a block's start, and gives the index
+// after the last whole block.
+static int32_t InLanes(const float* x, int32_t n, float low[BOUNDS_LANES], float high[BOUNDS_LANES])
+{
+    int32_t i = 0;
+    for (; i + BOUNDS_LANES <= n; i += BOUNDS_LANES)
+    {
+        for (int32_t j = 0; j < BOUNDS_LANES; ++j)
+        {
+            float v = x[i + j];
+            low[j] = v < low[j] ? v : low[j];
+            high[j] = v > high[j] ? v : high[j];
+        }
+    }
+    return i;
+}
+
+// The first zero of values that hold one, of either sign.
+static float FirstZero(const float* x)
+{
+    int32_t first = 0;
+    while (x[first] != 0.0f)
+    {
+        ++first;
+    }
+    return x[first];
+}
+
+// The least and the most of n values, each as the loop in order
+// low = x < low ? x : low (and its mirror) finds them: a NaN passed over,
+// the first seen of equal values kept. Eight lanes at a time, which the
+// compiler can vectorize, as the loop's order it cannot change. Equal
+// values have equal bits but for a zero's sign, so only a zero result can
+// differ from the loop's: the loop keeps the first zero it meets, whose
+// sign is then taken.
+static void LeastMost(const float* x, int32_t n, float* lowOut, float* highOut)
+{
+    float low[BOUNDS_LANES];
+    float high[BOUNDS_LANES];
+    for (int32_t j = 0; j < BOUNDS_LANES; ++j)
+    {
+        low[j] = *lowOut;
+        high[j] = *highOut;
+    }
+    int32_t i = InLanes(x, n, low, high);
+    float least = low[0];
+    float most = high[0];
+    for (int32_t j = 1; j < BOUNDS_LANES; ++j)
+    {
+        least = low[j] < least ? low[j] : least;
+        most = high[j] > most ? high[j] : most;
+    }
+    for (; i < n; ++i)
+    {
+        least = x[i] < least ? x[i] : least;
+        most = x[i] > most ? x[i] : most;
+    }
+    *lowOut = least == 0.0f ? FirstZero(x) : least;
+    *highOut = most == 0.0f ? FirstZero(x) : most;
+}
+
 void mvfxMeasureBounds(mvfxInstance* instance, int32_t emitter)
 {
     const mvfxCompiledEmitter* compiled = &instance->effect->emitters[emitter];
@@ -26,20 +94,10 @@ void mvfxMeasureBounds(mvfxInstance* instance, int32_t emitter)
         state->boundsMin[k] = INFINITY;
         state->boundsMax[k] = -INFINITY;
     }
-    // An axis at a time, by comparisons the compiler can vectorize (a NaN
-    // place is passed over, as fminf would).
+    // An axis at a time (a NaN place is passed over, as fminf would).
     for (int32_t k = 0; k < 3; ++k)
     {
-        float low = state->boundsMin[k];
-        float high = state->boundsMax[k];
-        const float* x = p[k];
-        for (int32_t i = 0; i < state->count; ++i)
-        {
-            low = x[i] < low ? x[i] : low;
-            high = x[i] > high ? x[i] : high;
-        }
-        state->boundsMin[k] = low;
-        state->boundsMax[k] = high;
+        LeastMost(p[k], state->count, &state->boundsMin[k], &state->boundsMax[k]);
     }
     // Grown by the largest size any particle can have: its largest stored
     // size component times the most its size over life scales that axis,

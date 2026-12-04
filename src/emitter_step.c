@@ -275,6 +275,27 @@ static void StrikeBeam(mvfxInstance* instance, int32_t emitter)
     }
 }
 
+// The first particle the step killed, from particle from; count when none
+// is. Eight marks at a time, as most steps kill none.
+static int32_t FirstKilled(const uint8_t* killed, int32_t from, int32_t count)
+{
+    int32_t i = from;
+    for (; i + 8 <= count; i += 8)
+    {
+        uint64_t marks = 0;
+        memcpy(&marks, killed + i, sizeof marks);
+        if (marks != 0)
+        {
+            break;
+        }
+    }
+    while (i < count && killed[i] == 0)
+    {
+        ++i;
+    }
+    return i;
+}
+
 // Takes out the particles the step killed, keeping the others' order,
 // and counts them.
 static void RemoveKilled(mvfxInstance* instance, int32_t emitter)
@@ -296,8 +317,9 @@ static void RemoveKilled(mvfxInstance* instance, int32_t emitter)
         }
     }
     const mvfxAttributePlan* plan = &instance->effect->emitters[emitter].plan;
-    int32_t kept = 0;
-    for (int32_t i = 0; i < state->count; ++i)
+    // Before the first killed nothing moves.
+    int32_t kept = FirstKilled(killed, 0, state->count);
+    for (int32_t i = kept; i < state->count; ++i)
     {
         if (killed[i] != 0)
         {
