@@ -33,14 +33,15 @@ the GPU part's tolerances are unchanged.
   distance from its center along the axis over the half extent there,
   through the falloff's exponent: full at the center, none on the faces
   and past them. Its `halfExtents` and `rotation` are new `mvfxFalloff`
-  fields, in the force's space, so a box turns and grows with the
-  instance. It suits regions such as a water volume's current or a
-  doorway's draught
+  fields, in the force's space, so a box of a force in the instance's
+  space turns and grows with it, and one in the world's space stays put.
+  It suits regions such as a water volume's current or a doorway's
+  draught
   ([#374](https://github.com/Rawframe-Project/maul-vfx/pull/374)).
 
 ### Changed
 
-- **Stepping sprites costs less.** A step no longer moves the particles
+- **Stepping sprites costs less.** A step no longer walks the particles
   ahead of the first one it killed, and finds an emitter's bounds and
   its largest size eight values at a time. The sprite update of the
   Effekseer differential takes 111.8 instructions a particle, down from
