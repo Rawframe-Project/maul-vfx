@@ -43,6 +43,7 @@ hands over stored or compiled values as they are, copying them, computing no flo
     mvfxInstance_GetEvents
     mvfxInstance_GetSceneQueries
     mvfxInstance_GetParameter
+    mvfxContext_GetWind
 
 hashes or draws integers, computing no float:
     mvfxHash64
@@ -67,6 +68,7 @@ makes, frees or changes objects from integers, pointers, flags and ticks, comput
 stores a caller's floats as given after checking them finite and within bounds of at least 1, which no setting changes, computing no float:
     mvfxInstance_SetParameter
     mvfxInstance_Spawn
+    mvfxContext_SetWind
 
 checks a caller's floats against bounds by their size and stores them, as given or as binary16 rounded by their bits, computing no float:
     mvfxCreateGrid

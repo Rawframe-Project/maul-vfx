@@ -11,7 +11,8 @@
 // the expansion's divergence (less its mean in a sealed box); MacCormack's
 // advection sharper than semi-Lagrangian, making no new extremes, and
 // nearer a moved Gaussian; faces held within the speed bound at the
-// forces' limits, and buoyancy held under an unbounded density; the def's refusals. A gas's faces
+// forces' limits, and buoyancy held under an unbounded density; the def's refusals; a host wind as
+// the world's wind of the host's velocity. A gas's faces
 // are read and written, and its scalars written, through the test hooks; confinement is seen
 // through a step of 1/64 s in cells of at least 4e5, which carries nothing, without a projection.
 
@@ -810,6 +811,53 @@ static void TestRefusals(void)
     mvfxDestroyContext(s_context);
 }
 
+static void TestHostWind(void)
+{
+    // A gas's host wind is the world's wind of the host's velocity, bit for
+    // bit: a quarter-turned box at scale 2 under a wind of (0, 2, 0) pulling
+    // at 3 a second over two steps, from a gas at rest.
+    static const float quarter[4] = {0.0f, 0.0f, 0.70710678f, 0.70710678f};
+    static float plain[2][MOST];
+    bool same = true;
+    for (int32_t run = 0; run < 2; ++run)
+    {
+        const mvfxForce wind = {.kind = run == 0 ? mvfx_forceWind : mvfx_forceHostWind,
+                                .vector = {0, run == 0 ? 2.0f : -5.0f, 0},
+                                .strength = {.kind = mvfx_sourceRange, .range = {3.0f, 3.0f}}};
+        mvfxGasDef def = mvfxDefaultGasDef();
+        def.size[0] = 16;
+        def.size[1] = 16;
+        def.pressureCycles = 0;
+        def.forces = &wind;
+        def.forceCount = 1;
+        Open(&def, quarter, 2.0f);
+        static const float north[3] = {0, 2, 0};
+        CHECK(mvfxContext_SetWind(s_context, run == 0 ? s_unturned : north) == mvfx_success,
+              "the host's wind");
+        Steps(2);
+        Read(def.size);
+        for (int32_t k = 0; k < 2; ++k)
+        {
+            int64_t count = FaceCount(def.size, k);
+            if (run == 0)
+            {
+                memcpy(plain[k], s_faces[k], (size_t)count * sizeof(float));
+            }
+            else
+            {
+                same = same && memcmp(plain[k], s_faces[k], (size_t)count * sizeof(float)) == 0;
+            }
+        }
+        mvfxDestroyContext(s_context);
+    }
+    bool moved = false;
+    for (int64_t f = 0; f < FaceCount((const int32_t[3]){16, 16, 1}, 0); ++f)
+    {
+        moved = moved || plain[0][f] != 0.0f;
+    }
+    CHECK(moved && same, "a gas's host wind as the world's wind of its velocity");
+}
+
 int main(void)
 {
     TestBuoyancy();
@@ -825,5 +873,6 @@ int main(void)
     TestMacCormack();
     TestMacCormackAccuracy();
     TestRefusals();
+    TestHostWind();
     return s_failures;
 }

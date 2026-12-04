@@ -32,6 +32,8 @@ typedef struct StepWork
 {
     mvfxSlots* instances;
     int64_t ticks;
+    // The context's wind, which each instance takes before it steps.
+    const float* wind;
 } StepWork;
 
 // Moves a world-space emitter's anchor to the instance when the instance
@@ -340,6 +342,15 @@ static void StepByPolicy(mvfxInstance* instance, int64_t ticks)
     }
 }
 
+// Gives an instance the host's wind for its steps to come.
+static void TakeWind(mvfxInstance* instance, const float wind[3])
+{
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        instance->wind[k] = wind[k];
+    }
+}
+
 static void StepRange(int32_t startIndex, int32_t endIndex, void* taskContext)
 {
     const StepWork* work = taskContext;
@@ -348,6 +359,7 @@ static void StepRange(int32_t startIndex, int32_t endIndex, void* taskContext)
         mvfxInstance* instance = work->instances->slots[i].object;
         if (instance != nullptr)
         {
+            TakeWind(instance, work->wind);
             StepByPolicy(instance, work->ticks);
         }
     }
@@ -356,7 +368,7 @@ static void StepRange(int32_t startIndex, int32_t endIndex, void* taskContext)
 void mvfxStepInstances(mvfxContext* context, int64_t ticks)
 {
     context->steps += 1;
-    StepWork work = {&context->instances, ticks};
+    StepWork work = {&context->instances, ticks, context->wind};
     // The step's tasks and host modules are the host's code.
     mvfxEnterHost(context);
     mvfxRunTasks(&context->tasks, StepRange, (int32_t)context->instances.capacity, STEP_MIN_RANGE,
@@ -477,6 +489,7 @@ static MVFX_NOINLINE mvfxResult mvfxInstance_PrewarmWork(mvfxContext* context,
         return valid && !within ? mvfx_errorLimit : mvfx_errorInvalid;
     }
     mvfxEnterHost(context);
+    TakeWind(live, context->wind);
     for (int32_t i = 0; i < maxSteps && left > 0; ++i)
     {
         int64_t ticks = left < step ? left : step;

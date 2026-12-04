@@ -7,7 +7,8 @@
 // strength from a parameter and its hold, a strength drawn once per
 // instance and force or read from a curve at each step, the order of
 // several forces, an unturned box under a moved, scaled, unturned instance,
-// and the refusals.
+// the refusals, and the host's wind: a wind of its velocity in the world's
+// space, read at each step's start, and its refusals.
 
 #include "peek.h"
 #include "test_harness.h"
@@ -882,7 +883,7 @@ static void TestRefusals(void)
             force.tightness = 2.0f * MVFX_MAX_DRAG;
             break;
         case 19:
-            force.kind = 7;
+            force.kind = 8;
             break;
         case 28:
         case 29:
@@ -961,6 +962,120 @@ static void TestRefusals(void)
     mvfxDestroyContext(context);
 }
 
+// One host wind and a step of it from a particle thrown at -3 along X: its
+// velocity and place after the step, as bits.
+static void HostWindStep(const mvfxForce* force, const float wind[3], uint32_t out[2])
+{
+    mvfxEmitterDef emitter = Held(force, 1);
+    emitter.motion.drag = 0.5f;
+    Scene scene = NewScene(&emitter, 0);
+    CHECK(mvfxContext_SetWind(scene.context, wind) == mvfx_success, "the wind set");
+    static const double place[3] = {0, 0, 0};
+    static const float thrown[3] = {-3, 0, 0};
+    mvfxSpawnRequest request = {.count = 1, .positions = place, .velocities = thrown};
+    CHECK(mvfxInstance_Spawn(scene.context, scene.instance, 0, &request) == mvfx_success, "placed");
+    CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 4) == mvfx_success, "step");
+    memcpy(&out[0], &s_peeked.velocity[0][0], sizeof out[0]);
+    memcpy(&out[1], &s_peeked.position[0][0], sizeof out[1]);
+    mvfxDestroyContext(scene.context);
+}
+
+static void TestHostWind(void)
+{
+    // A host wind of (5, 0, 0) is the wind of that velocity, bit for bit,
+    // whatever its own vector holds.
+    mvfxForce force = {.kind = mvfx_forceWind,
+                       .vector = {5, 0, 0},
+                       .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}}};
+    static const float none[3] = {0, 0, 0};
+    uint32_t plain[2];
+    HostWindStep(&force, none, plain);
+    force.kind = mvfx_forceHostWind;
+    force.vector[0] = -7.0f;
+    force.vector[1] = 9.0f;
+    static const float east[3] = {5, 0, 0};
+    uint32_t host[2];
+    HostWindStep(&force, east, host);
+    CHECK(memcmp(plain, host, sizeof plain) == 0, "the host's wind as a wind of its velocity");
+
+    // In the world's space whatever the force's: a host wind of (0, 6, 0),
+    // strength 1, in the emitter's space on a local emitter under a quarter
+    // turn about Z and scale 2 pulls toward (3, 0, 0), as a world wind does
+    // in TestSpaces.
+    static const double origin[3] = {100.0, 0.0, 0.0};
+    static const float quarter[4] = {0.0f, 0.0f, 0.70710678f, 0.70710678f};
+    force = (mvfxForce){.kind = mvfx_forceHostWind,
+                        .space = mvfx_spaceLocal,
+                        .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}}};
+    mvfxEmitterDef emitter = Held(&force, 1);
+    emitter.space = mvfx_spaceLocal;
+    Scene scene = NewScene(&emitter, 0);
+    static const float north[3] = {0, 6, 0};
+    CHECK(mvfxInstance_SetTransform(scene.context, scene.instance, origin, quarter, 2.0f, true) ==
+                  mvfx_success &&
+              mvfxContext_SetWind(scene.context, north) == mvfx_success,
+          "placed, the wind set");
+    static const double home[3] = {0.0, 0.0, 0.0};
+    float a[3];
+    AccelerationIn(&scene, home, a);
+    float carry = (float)((1.0 - exp(-1.0 / 1024.0)) * 1024.0);
+    CHECK(Is(a, 3.0f * carry, 0, 0), "the world's wind turned back and unscaled");
+    mvfxDestroyContext(scene.context);
+
+    // A gust: each step reads the wind at its start. Still air leaves a
+    // particle at rest; the next step, after the wind rises, moves it.
+    force = (mvfxForce){.kind = mvfx_forceHostWind,
+                        .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}}};
+    emitter = Held(&force, 1);
+    scene = NewScene(&emitter, 0);
+    AccelerationIn(&scene, home, a);
+    CHECK(Is(a, 0, 0, 0), "no wind, no pull");
+    static const float up[3] = {0, 0, 4};
+    CHECK(mvfxContext_SetWind(scene.context, up) == mvfx_success, "gust");
+    CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 1024) == mvfx_success,
+          "step");
+    CHECK(s_peeked.count == 1 && s_peeked.velocity[2][0] > 0.0f &&
+              s_peeked.velocity[0][0] == 0.0f && s_peeked.velocity[1][0] == 0.0f,
+          "the next step pulled toward the gust");
+    mvfxDestroyContext(scene.context);
+}
+
+static void TestWindRefusals(void)
+{
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    float wind[3] = {1, 2, 3};
+    CHECK(mvfxContext_GetWind(context, wind) == mvfx_success && wind[0] == 0.0f &&
+              wind[1] == 0.0f && wind[2] == 0.0f,
+          "still at first");
+    static const float set[3] = {1, -2, MVFX_MAX_EXTENT};
+    CHECK(mvfxContext_SetWind(context, set) == mvfx_success, "set");
+    uint64_t misuse = mvfxContext_GetMisuse(context);
+    const float bad[4][3] = {{NAN, 0, 0},
+                             {0, INFINITY, 0},
+                             {0, 0, -2.0f * MVFX_MAX_EXTENT},
+                             {2.0f * MVFX_MAX_EXTENT, 0, NAN}};
+    const mvfxResult want[4] = {mvfx_errorInvalid, mvfx_errorInvalid, mvfx_errorLimit,
+                                mvfx_errorInvalid};
+    bool refused = mvfxContext_SetWind(context, NULL) == mvfx_errorInvalid &&
+                   mvfxContext_SetWind(NULL, set) == mvfx_errorInvalid &&
+                   mvfxContext_GetWind(context, NULL) == mvfx_errorInvalid;
+    for (int32_t b = 0; b < 4; ++b)
+    {
+        refused = refused && mvfxContext_SetWind(context, bad[b]) == want[b];
+    }
+    CHECK(refused, "a missing, non-finite or too large wind refused");
+    CHECK(mvfxContext_GetMisuse(context) == misuse + 6, "each counted as misuse");
+    CHECK(mvfxContext_GetWind(context, wind) == mvfx_success && wind[0] == 1.0f &&
+              wind[1] == -2.0f && wind[2] == MVFX_MAX_EXTENT,
+          "the wind as it was");
+    wind[0] = 5.0f;
+    CHECK(mvfxContext_GetWind(NULL, wind) == mvfx_errorInvalid && wind[0] == 0.0f,
+          "no context: zeroed");
+    mvfxDestroyContext(context);
+}
+
 int main(void)
 {
     TestKinds();
@@ -973,5 +1088,7 @@ int main(void)
     TestParameters();
     TestStrengthSources();
     TestRefusals();
+    TestHostWind();
+    TestWindRefusals();
     return s_failures == 0 ? 0 : 1;
 }

@@ -89,7 +89,7 @@ static mvfxResult CheckBox(const mvfxFieldPath* at, const mvfxForce* force)
 static uint32_t RefusedChoice(const mvfxForce* force)
 {
     // A gas past MVFX_MAX_GASES is an index naming no gas, not a count.
-    if (!mvfxIsKind(force->kind, mvfx_forceGas))
+    if (!mvfxIsKind(force->kind, mvfx_forceHostWind))
     {
         return MVFX_TAG_FORCE_KIND;
     }
@@ -135,7 +135,7 @@ static mvfxResult CheckWindCurve(const mvfxFieldPath* strength, const mvfxScalar
 static mvfxResult CheckStrength(const mvfxFieldPath* at, const mvfxForce* force,
                                 int32_t parameterCount, bool hasDuration)
 {
-    bool wind = force->kind == mvfx_forceWind;
+    bool wind = mvfxIsWind(force->kind);
     mvfxFieldPath strength = mvfxFieldIn(at, MVFX_TAG_FORCE_STRENGTH, -1);
     if (wind && force->strength.kind != mvfx_sourceNone && !(force->strength.range.min >= 0.0f))
     {
@@ -273,7 +273,7 @@ mvfxWords4 mvfxForceDraw(uint32_t instanceSeed, int32_t owner, bool gas, int32_t
 float mvfxForceStrength(const mvfxForce* force, const mvfxCompiledScalar* strength, float age,
                         const float (*parameters)[4], mvfxWords4 draw)
 {
-    bool wind = force->kind == mvfx_forceWind;
+    bool wind = mvfxIsWind(force->kind);
     return Hold(mvfxDrawScalar(strength, age, parameters, draw), wind ? 0.0f : -MVFX_MAX_EXTENT,
                 wind ? MVFX_MAX_DRAG : MVFX_MAX_EXTENT);
 }
@@ -325,6 +325,12 @@ mvfxResolvedForce mvfxResolveForce(const mvfxForce* force, float strength, const
         mvfxSinCos(force->falloff.angle, &sine, &out.cosine);
     }
     return out;
+}
+
+void mvfxFollowHostWind(mvfxResolvedForce* force, const mvfxSpaceMap* world, const float wind[3])
+{
+    force->kind = mvfx_forceWind;
+    mvfxMapVector(world, wind, world->sigma, force->vector);
 }
 
 static float Dot(const float a[3], const float b[3])

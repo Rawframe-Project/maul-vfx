@@ -466,6 +466,12 @@ static mvfxResult StepTicks(mvfxContext* context)
     return mvfxContext_StepTicks(context, 1);
 }
 
+static mvfxResult SetWind(mvfxContext* context)
+{
+    static const float wind[3];
+    return mvfxContext_SetWind(context, wind);
+}
+
 static mvfxResult CreateEffect(mvfxContext* context)
 {
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
@@ -789,6 +795,7 @@ static const struct
 } s_changes[] = {
     {Step, "mvfxContext_Step"},
     {StepTicks, "mvfxContext_StepTicks"},
+    {SetWind, "mvfxContext_SetWind"},
     {CreateEffect, "mvfxCreateEffect"},
     {DestroyEffect, "mvfxDestroyEffect"},
     {CreateEffectFromBytes, "mvfxCreateEffectFromBytes"},

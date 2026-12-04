@@ -127,6 +127,19 @@ float mvfxForceStrength(const mvfxForce* force, const mvfxCompiledScalar* streng
 mvfxResolvedForce mvfxResolveForce(const mvfxForce* force, float strength, const mvfxSpaceMap* map,
                                    uint32_t instanceSeed, const struct mvfxGrid* grid);
 
+// Whether a force's kind is a wind's: a wind or a host wind, whose
+// strength is a rate.
+MVFX_NODISCARD static inline bool mvfxIsWind(mvfxForceKind kind)
+{
+    return kind == mvfx_forceWind || kind == mvfx_forceHostWind;
+}
+
+// Makes a resolved host wind the wind it is for the step: a wind toward the
+// host's wind, given in the world's space, which world maps into the
+// force's simulation space. Every path that resolves forces calls it for a
+// host wind, so nothing past the resolve sees that kind.
+void mvfxFollowHostWind(mvfxResolvedForce* force, const mvfxSpaceMap* world, const float wind[3]);
+
 // A resolved force as a plan starting at time seconds hands it over.
 mvfxPlannedForce mvfxPlannedForceOf(const mvfxResolvedForce* force, double time);
 

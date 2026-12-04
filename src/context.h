@@ -35,6 +35,9 @@ struct mvfxContext
     // budget).
     int64_t particlesHeld;
     int64_t particleBudget;
+    // The host's wind (mvfxContext_SetWind), in the world's space, which
+    // each instance takes at its step's start.
+    float wind[3];
     // Atomic: outputs for several views may count it at once.
     _Atomic uint64_t misuse;
     // The host's allocator, which allocator's functions call; and how many

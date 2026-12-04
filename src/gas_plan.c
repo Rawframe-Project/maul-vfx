@@ -66,7 +66,14 @@ mvfxResolvedForce mvfxResolveGasForce(const mvfxInstance* instance, int32_t g, i
     float strength =
         mvfxForceStrength(&gas->forces[f], &gas->forceStrengths[f], age, instance->parameters,
                           mvfxForceDraw(instance->seed, g, true, f));
-    return mvfxResolveForce(&gas->forces[f], strength, &map, instance->seed, gas->forceGrids[f]);
+    mvfxResolvedForce out =
+        mvfxResolveForce(&gas->forces[f], strength, &map, instance->seed, gas->forceGrids[f]);
+    if (gas->forces[f].kind == mvfx_forceHostWind)
+    {
+        mvfxSpaceMap world = mvfxGasMap(instance, g, mvfx_spaceWorld);
+        mvfxFollowHostWind(&out, &world, instance->wind);
+    }
+    return out;
 }
 
 void mvfxPlanGases(mvfxInstance* instance)
