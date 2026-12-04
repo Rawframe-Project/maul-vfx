@@ -532,6 +532,64 @@ static void TestStopAt(void)
     }
     CHECK(counted, "held ticks counted");
 
+    // A moment among the ticks a throttle holds is placed exactly: births
+    // go on to it and a clear waits for the step that takes them, where a
+    // stop then stops it where its last step ended. Seed 5 under a throttle
+    // of 4 holds two steps before the third is due.
+    const int64_t sixteenth = MVFX_TICKS_PER_SECOND / 16;
+    const int64_t among = 5 * sixteenth + 5000;
+    Scene held = NewScene(&emitter);
+    Scene heldStop = NewScene(&emitter);
+    Scene heldClear = NewScene(&emitter);
+    Scene* throttled[] = {&held, &heldStop, &heldClear};
+    for (int32_t s = 0; s < 3; ++s)
+    {
+        const Scene* scene = throttled[s];
+        CHECK(mvfxContext_StepTicks(scene->context, 4 * sixteenth) == mvfx_success &&
+                  mvfxInstance_SetOffscreen(scene->context, scene->instance, mvfx_offscreenThrottle,
+                                            4) == mvfx_success &&
+                  mvfxInstance_SetVisible(scene->context, scene->instance, false) == mvfx_success &&
+                  mvfxContext_StepTicks(scene->context, sixteenth) == mvfx_success &&
+                  mvfxContext_StepTicks(scene->context, sixteenth) == mvfx_success &&
+                  mvfxInstance_GetClock(scene->context, scene->instance, &clock) == mvfx_success &&
+                  clock == 6 * sixteenth,
+              "throttled, two steps held");
+    }
+    CHECK(mvfxInstance_StopAt(heldClear.context, heldClear.instance, mvfx_stopAndClear, among) ==
+                  mvfx_success &&
+              Read(&heldClear) > 0,
+          "a clear among the held ticks waits");
+    CHECK(mvfxInstance_SetVisible(heldClear.context, heldClear.instance, true) == mvfx_success &&
+              mvfxContext_StepTicks(heldClear.context, sixteenth) == mvfx_success &&
+              Read(&heldClear) == 0,
+          "cleared by the step that takes them");
+    CHECK(mvfxInstance_StopAt(held.context, held.instance, mvfx_stopEmitting, among) ==
+                  mvfx_success &&
+              mvfxInstance_Stop(heldStop.context, heldStop.instance, mvfx_stopEmitting) ==
+                  mvfx_success,
+          "stopped among the held ticks");
+    for (int32_t s = 0; s < 2; ++s)
+    {
+        const Scene* scene = s == 0 ? &held : &heldStop;
+        for (int32_t k = 6; k < 15; ++k)
+        {
+            CHECK(mvfxContext_StepTicks(scene->context, sixteenth) == mvfx_success,
+                  "a throttled step");
+        }
+        CHECK(mvfxInstance_SetVisible(scene->context, scene->instance, true) == mvfx_success &&
+                  mvfxContext_StepTicks(scene->context, sixteenth) == mvfx_success,
+              "the held ticks taken");
+    }
+    Scene heldExact = NewScene(&emitter);
+    CHECK(mvfxContext_StepTicks(heldExact.context, among) == mvfx_success &&
+              mvfxInstance_Stop(heldExact.context, heldExact.instance, mvfx_stopEmitting) ==
+                  mvfx_success &&
+              mvfxContext_StepTicks(heldExact.context, MVFX_TICKS_PER_SECOND - among) ==
+                  mvfx_success,
+          "stepped to the moment and stopped");
+    CHECK(SameParticles(&held, &heldExact), "births go on to the moment");
+    CHECK(!SameParticles(&heldStop, &heldExact), "a stop ends them where the last step ended");
+
     // Refusals.
     uint64_t misuse = mvfxContext_GetMisuse(later.context);
     mvfxInstanceId stale = later.instance;
@@ -551,8 +609,9 @@ static void TestStopAt(void)
               clock == 0,
           "no context");
     CHECK(mvfxContext_GetMisuse(later.context) == misuse + 3, "a stale id is no misuse");
-    Scene* scenes[] = {&sixteenths, &tenths, &exact, &later, &passed, &now, &cleared, &warmed};
-    for (int32_t s = 0; s < 8; ++s)
+    Scene* scenes[] = {&sixteenths, &tenths, &exact, &later,    &passed,    &now,
+                       &cleared,    &warmed, &held,  &heldStop, &heldClear, &heldExact};
+    for (int32_t s = 0; s < 12; ++s)
     {
         mvfxDestroyContext(scenes[s]->context);
     }

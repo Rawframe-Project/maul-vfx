@@ -752,8 +752,12 @@ extern "C"
     /// Stops every emitter of an instance from spawning past a moment of its
     /// clock, exactly, within whatever step reaches it: nothing is born
     /// after the moment, so the same steps of any lengths give the same
-    /// particles. A moment its clock has passed stops it at once, as
-    /// mvfxInstance_Stop does. With mvfx_stopAndClear, its particles, gases
+    /// particles. A moment its last step has passed stops it at once, as
+    /// mvfxInstance_Stop does. An off-screen throttle's held ticks count in
+    /// its clock before a step takes them, and a moment among them is
+    /// placed exactly as one ahead is: births go on to it, and a clear waits
+    /// for the step that takes them, where mvfxInstance_Stop would stop it
+    /// where its last step ended. With mvfx_stopAndClear, its particles, gases
     /// and water surfaces are removed at the end of the context's step (or
     /// the prewarm step) that reaches the moment, so the state after any
     /// step past it is the same whatever the steps' lengths; the events of
