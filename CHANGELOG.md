@@ -6,6 +6,60 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.15.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.2...v0.15.0) (2026-12-04)
+
+This release lets effects follow one wind the host drives and adds a
+turned box among a force's falloffs. The effect file format's version
+rises to 5 (the JSON form's to 6) for the box's two new fields: a file
+of version 4 is refused with `mvfx_errorVersion`, and is written again
+from its JSON form (`tools/effect_json.py`). A planned emitter uploads
+256 bytes more a frame. The simulation's results, the golden hashes and
+the GPU part's tolerances are unchanged.
+
+### Added
+
+- **Effects can follow the host's wind.** `mvfxContext_SetWind` sets one
+  wind on the context, in the world's space, and `mvfxContext_GetWind`
+  reads it back. A force of the new kind `mvfx_forceHostWind` pulls
+  toward that wind as a wind force pulls toward its own velocity, with
+  its own strength and falloff. Particles, ribbons, ropes and cloth
+  (whose points are particles) and gases follow it, on the CPU path and
+  the GPU part. Each step reads the wind at its start, so a game that
+  sets its wind once a step, gusts included, moves every effect with it,
+  and the same winds before the same steps give the same bits
+  ([#371](https://github.com/Rawframe-Project/maul-vfx/pull/371)).
+- **A force can fall off within a turned box.** `mvfx_falloffBox` weighs
+  a force by the largest share, over the box's axes, of a particle's
+  distance from its center along the axis over the half extent there,
+  through the falloff's exponent: full at the center, none on the faces
+  and past them. Its `halfExtents` and `rotation` are new `mvfxFalloff`
+  fields, in the force's space, so a box of a force in the instance's
+  space turns and grows with it, and one in the world's space stays put.
+  It suits regions such as a water volume's current or a doorway's
+  draught
+  ([#374](https://github.com/Rawframe-Project/maul-vfx/pull/374)).
+
+### Changed
+
+- **Stepping sprites costs less.** A step no longer walks the particles
+  ahead of the first one it killed, and finds an emitter's bounds and
+  its largest size eight values at a time. The sprite update of the
+  Effekseer differential takes 111.8 instructions a particle, down from
+  133.6, with the same bits
+  ([#370](https://github.com/Rawframe-Project/maul-vfx/pull/370)).
+
+### Fixed
+
+- **The host's particles queued into an emitter a quality level leaves
+  out are dropped and counted.** When every emitter of an instance that
+  was not stopped was left out, the instance counted as finished at
+  once, so its host queue was never taken: the particles were neither
+  dropped nor counted, and once the queue was full `mvfxInstance_Spawn`
+  refused more with `mvfx_errorCapacity`. An instance is now unfinished
+  while a host queue holds particles, and its next step drops and counts
+  them in `mvfxEmitterStats.birthsDropped`
+  ([#350](https://github.com/Rawframe-Project/maul-vfx/pull/350)).
+
 ## [0.14.2](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.1...v0.14.2) (2026-11-28)
 
 This release makes rigid hulls meet large colliders as they meet small
