@@ -579,8 +579,29 @@ bool mvfxInstance_IsFinished(const mvfxContext* context, mvfxInstanceId instance
     return live != nullptr && mvfxIsInstanceFinished(live);
 }
 
+void mvfxClearInstance(mvfxInstance* instance)
+{
+    for (int32_t e = 0; e < instance->effect->emitterCount; ++e)
+    {
+        instance->emitters[e].count = 0;
+        instance->emitters[e].lastDeath = 0;
+    }
+    instance->clearPending = true;
+    instance->clearTick = INT64_MAX;
+    for (int32_t g = 0; g < instance->effect->gasCount; ++g)
+    {
+        mvfxClearGas(&instance->gases[g], &instance->effect->gases[g]);
+    }
+    for (int32_t w = 0; w < instance->effect->waterCount; ++w)
+    {
+        mvfxClearWater(&instance->waters[w], &instance->effect->waters[w]);
+        // A planned surface's reports of the steps before count no more.
+        instance->waters[w].countedTick = instance->clock;
+    }
+}
+
 static MVFX_NOINLINE mvfxResult mvfxInstance_StopWork(mvfxContext* context, mvfxInstanceId instance,
-                                                      mvfxStopMode mode)
+                                                      mvfxStopMode mode, const int64_t* tick)
 {
     if (context == nullptr)
     {
@@ -600,25 +621,16 @@ static MVFX_NOINLINE mvfxResult mvfxInstance_StopWork(mvfxContext* context, mvfx
     {
         return mvfx_errorStale;
     }
-    live->stopTick = live->clock < live->stopTick ? live->clock : live->stopTick;
-    if (mode == mvfx_stopAndClear)
+    // A moment passed is now; a later stop lifts no earlier one.
+    int64_t at = tick == nullptr || *tick < live->clock ? live->clock : *tick;
+    live->stopTick = at < live->stopTick ? at : live->stopTick;
+    if (mode == mvfx_stopAndClear && at == live->clock)
     {
-        for (int32_t e = 0; e < live->effect->emitterCount; ++e)
-        {
-            live->emitters[e].count = 0;
-            live->emitters[e].lastDeath = 0;
-        }
-        live->clearPending = true;
-        for (int32_t g = 0; g < live->effect->gasCount; ++g)
-        {
-            mvfxClearGas(&live->gases[g], &live->effect->gases[g]);
-        }
-        for (int32_t w = 0; w < live->effect->waterCount; ++w)
-        {
-            mvfxClearWater(&live->waters[w], &live->effect->waters[w]);
-            // A planned surface's reports of the steps before count no more.
-            live->waters[w].countedTick = live->clock;
-        }
+        mvfxClearInstance(live);
+    }
+    else if (mode == mvfx_stopAndClear)
+    {
+        live->clearTick = at < live->clearTick ? at : live->clearTick;
     }
     return mvfx_success;
 }
@@ -626,9 +638,42 @@ static MVFX_NOINLINE mvfxResult mvfxInstance_StopWork(mvfxContext* context, mvfx
 mvfxResult mvfxInstance_Stop(mvfxContext* context, mvfxInstanceId instance, mvfxStopMode mode)
 {
     uint64_t env = mvfxFloatEnvEnter();
-    mvfxResult result = mvfxInstance_StopWork(context, instance, mode);
+    mvfxResult result = mvfxInstance_StopWork(context, instance, mode, nullptr);
     mvfxFloatEnvLeave(env);
     return result;
+}
+
+mvfxResult mvfxInstance_StopAt(mvfxContext* context, mvfxInstanceId instance, mvfxStopMode mode,
+                               int64_t tick)
+{
+    uint64_t env = mvfxFloatEnvEnter();
+    mvfxResult result = mvfxInstance_StopWork(context, instance, mode, &tick);
+    mvfxFloatEnvLeave(env);
+    return result;
+}
+
+mvfxResult mvfxInstance_GetClock(const mvfxContext* context, mvfxInstanceId instance,
+                                 int64_t* ticksOut)
+{
+    if (ticksOut != nullptr)
+    {
+        *ticksOut = 0;
+    }
+    if (context == nullptr || ticksOut == nullptr)
+    {
+        if (context != nullptr)
+        {
+            mvfxCountMisuse((mvfxContext*)context);
+        }
+        return mvfx_errorInvalid;
+    }
+    const mvfxInstance* live = mvfxContextInstance(context, instance);
+    if (live == nullptr)
+    {
+        return mvfx_errorStale;
+    }
+    *ticksOut = live->clock + live->heldTicks;
+    return mvfx_success;
 }
 
 static MVFX_NOINLINE mvfxResult mvfxInstance_RestartWork(mvfxContext* context,

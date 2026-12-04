@@ -291,6 +291,23 @@ static void StepSplit(mvfxInstance* instance, int64_t ticks)
     }
 }
 
+// Clears an instance whose clock has reached a stop's clear, as a stop
+// that clears between steps would: a CPU instance's gases take their
+// step first, in this task (a planned instance's are planned after).
+static void ClearIfDue(mvfxInstance* instance)
+{
+    if (instance->clock < instance->clearTick)
+    {
+        return;
+    }
+    if (instance->gasesDue && !instance->planned)
+    {
+        static const mvfxTasks serial = {0};
+        StepGases(instance, &serial);
+    }
+    mvfxClearInstance(instance);
+}
+
 // Steps an instance by its policy: due, it steps the ticks it holds and
 // these; otherwise it holds them (a throttle) or lets them go (a pause).
 // A sum past the longest step steps what it holds first.
@@ -340,6 +357,7 @@ static void StepByPolicy(mvfxInstance* instance, int64_t ticks)
         instance->heldTicks = 0;
         StepSplit(instance, held);
     }
+    ClearIfDue(instance);
 }
 
 // Gives an instance the host's wind for its steps to come.
@@ -499,6 +517,7 @@ static MVFX_NOINLINE mvfxResult mvfxInstance_PrewarmWork(mvfxContext* context,
             mvfxClearEvents(live, e);
         }
         StepSplit(live, ticks);
+        ClearIfDue(live);
         left -= ticks;
     }
     if (live->gasesDue)

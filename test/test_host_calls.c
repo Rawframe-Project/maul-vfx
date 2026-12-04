@@ -628,6 +628,11 @@ static mvfxResult Stop(mvfxContext* context)
     return mvfxInstance_Stop(context, s_instance, mvfx_stopAndClear);
 }
 
+static mvfxResult StopAt(mvfxContext* context)
+{
+    return mvfxInstance_StopAt(context, s_instance, mvfx_stopAndClear, 1);
+}
+
 static mvfxResult Restart(mvfxContext* context)
 {
     return mvfxInstance_Restart(context, s_instance);
@@ -821,6 +826,7 @@ static const struct
     {SetParameter, "mvfxInstance_SetParameter"},
     {GetEmitterStats, "mvfxInstance_GetEmitterStats"},
     {Stop, "mvfxInstance_Stop"},
+    {StopAt, "mvfxInstance_StopAt"},
     {Restart, "mvfxInstance_Restart"},
     {BreakRibbons, "mvfxInstance_BreakRibbons"},
     {PushWater, "mvfxInstance_PushWater"},

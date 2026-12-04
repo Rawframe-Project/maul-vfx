@@ -5,7 +5,8 @@
 // start with their given values and drawn ones, in world and local space,
 // the queue's limit, a full emitter, a stopped instance, restart, the
 // refusals; prewarm spread over calls reaching the particles of the same
-// steps taken at once, and its refusals.
+// steps taken at once, and its refusals; a stop at a moment, exact
+// whatever the steps' lengths, its clear, the clock, and their refusals.
 
 #include "particles.h"
 #include "test_harness.h"
@@ -425,6 +426,140 @@ static void TestPrewarm(void)
     mvfxDestroyContext(stepped.context);
 }
 
+// A second's ticks in steps of the given length, the last the rest.
+static void StepSecond(const Scene* scene, int64_t step)
+{
+    for (int64_t done = 0; done < MVFX_TICKS_PER_SECOND; done += step)
+    {
+        int64_t left = MVFX_TICKS_PER_SECOND - done;
+        CHECK(mvfxContext_StepTicks(scene->context, left < step ? left : step) == mvfx_success,
+              "step");
+    }
+}
+
+static void TestStopAt(void)
+{
+    // A rate of 30 a second, lives of 0.6 to 1.6 seconds, stopped at tick
+    // 530,000: inside a step of sixteenths and of tenths alike.
+    mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
+    emitter.capacity = 60;
+    emitter.rate = 30.0f;
+    emitter.lifetime = mvfxMakeRangeSource(0.6f, 1.6f);
+    const int64_t at = 530000;
+    Scene sixteenths = NewScene(&emitter);
+    Scene tenths = NewScene(&emitter);
+    Scene exact = NewScene(&emitter);
+    CHECK(mvfxInstance_StopAt(sixteenths.context, sixteenths.instance, mvfx_stopEmitting, at) ==
+                  mvfx_success &&
+              mvfxInstance_StopAt(tenths.context, tenths.instance, mvfx_stopEmitting, at) ==
+                  mvfx_success,
+          "stopped ahead");
+    StepSecond(&sixteenths, MVFX_TICKS_PER_SECOND / 16);
+    StepSecond(&tenths, 104858);
+    // The same stop placed by hand: a step to the moment, a stop there.
+    CHECK(mvfxContext_StepTicks(exact.context, at) == mvfx_success &&
+              mvfxInstance_Stop(exact.context, exact.instance, mvfx_stopEmitting) ==
+                  mvfx_success &&
+              mvfxContext_StepTicks(exact.context, MVFX_TICKS_PER_SECOND - at) == mvfx_success,
+          "stepped to the moment and stopped");
+    CHECK(SameParticles(&sixteenths, &exact) && SameParticles(&tenths, &exact),
+          "the same particles whatever the steps' lengths");
+    int64_t clock = -1;
+    CHECK(mvfxInstance_GetClock(tenths.context, tenths.instance, &clock) == mvfx_success &&
+              clock == MVFX_TICKS_PER_SECOND,
+          "the clock a second");
+
+    // A later stop lifts no earlier one; a moment passed stops it at once.
+    Scene later = NewScene(&emitter);
+    CHECK(mvfxInstance_StopAt(later.context, later.instance, mvfx_stopEmitting, at) ==
+                  mvfx_success &&
+              mvfxInstance_StopAt(later.context, later.instance, mvfx_stopEmitting, 2 * at) ==
+                  mvfx_success,
+          "a later stop");
+    StepSecond(&later, MVFX_TICKS_PER_SECOND / 8);
+    CHECK(SameParticles(&later, &exact), "the earlier one holds");
+    Scene passed = NewScene(&emitter);
+    Scene now = NewScene(&emitter);
+    CHECK(mvfxContext_StepTicks(passed.context, at) == mvfx_success &&
+              mvfxContext_StepTicks(now.context, at) == mvfx_success &&
+              mvfxInstance_StopAt(passed.context, passed.instance, mvfx_stopEmitting, INT64_MIN) ==
+                  mvfx_success &&
+              mvfxInstance_Stop(now.context, now.instance, mvfx_stopEmitting) == mvfx_success &&
+              mvfxContext_StepTicks(passed.context, MVFX_TICKS_PER_SECOND - at) == mvfx_success &&
+              mvfxContext_StepTicks(now.context, MVFX_TICKS_PER_SECOND - at) == mvfx_success,
+          "a moment passed");
+    CHECK(SameParticles(&passed, &now) && SameParticles(&passed, &exact), "stopped at once");
+
+    // A clear goes at the end of the step that reaches it, the stop's
+    // births exact; prewarm steps clear as the context's do.
+    Scene cleared = NewScene(&emitter);
+    CHECK(mvfxInstance_StopAt(cleared.context, cleared.instance, mvfx_stopAndClear, at) ==
+              mvfx_success,
+          "a clear ahead");
+    CHECK(mvfxContext_StepTicks(cleared.context, 500000) == mvfx_success && Read(&cleared) > 0,
+          "alive before the moment");
+    CHECK(mvfxContext_StepTicks(cleared.context, 50000) == mvfx_success && Read(&cleared) == 0 &&
+              mvfxInstance_IsFinished(cleared.context, cleared.instance),
+          "cleared at the end of the step past it, and finished");
+    Scene warmed = NewScene(&emitter);
+    double left = -1.0;
+    CHECK(mvfxInstance_StopAt(warmed.context, warmed.instance, mvfx_stopAndClear, at) ==
+                  mvfx_success &&
+              mvfxInstance_Prewarm(warmed.context, warmed.instance, 0.75, 0.25, 4, &left) ==
+                  mvfx_success &&
+              left == 0.0 && Read(&warmed) == 0,
+          "cleared by a prewarm step");
+    // A restart lifts a stop and its clear.
+    CHECK(mvfxInstance_Restart(warmed.context, warmed.instance) == mvfx_success &&
+              mvfxInstance_GetClock(warmed.context, warmed.instance, &clock) == mvfx_success &&
+              clock == 0,
+          "restarted, its clock 0");
+    // A clear still due would take them at the moment.
+    CHECK(mvfxContext_StepTicks(warmed.context, at) == mvfx_success && Read(&warmed) > 0,
+          "the stop and its clear lifted");
+
+    // The clock counts the ticks a throttle holds.
+    CHECK(mvfxInstance_SetOffscreen(later.context, later.instance, mvfx_offscreenThrottle, 4) ==
+                  mvfx_success &&
+              mvfxInstance_SetVisible(later.context, later.instance, false) == mvfx_success,
+          "throttled");
+    bool counted = true;
+    for (int64_t s = 1; s <= 6; ++s)
+    {
+        CHECK(mvfxContext_StepTicks(later.context, 1000) == mvfx_success, "a throttled step");
+        counted = counted &&
+                  mvfxInstance_GetClock(later.context, later.instance, &clock) == mvfx_success &&
+                  clock == MVFX_TICKS_PER_SECOND + 1000 * s;
+    }
+    CHECK(counted, "held ticks counted");
+
+    // Refusals.
+    uint64_t misuse = mvfxContext_GetMisuse(later.context);
+    mvfxInstanceId stale = later.instance;
+    stale.generation += 1;
+    clock = 7;
+    CHECK(mvfxInstance_StopAt(later.context, later.instance, 2, at) == mvfx_errorInvalid &&
+              mvfxInstance_StopAt(later.context, later.instance, -1, at) == mvfx_errorInvalid &&
+              mvfxInstance_GetClock(later.context, later.instance, NULL) == mvfx_errorInvalid,
+          "an unknown mode, no out-parameter");
+    CHECK(mvfxContext_GetMisuse(later.context) == misuse + 3, "each counted");
+    CHECK(mvfxInstance_StopAt(later.context, stale, mvfx_stopEmitting, at) == mvfx_errorStale &&
+              mvfxInstance_GetClock(later.context, stale, &clock) == mvfx_errorStale &&
+              clock == 0,
+          "stale, the clock zeroed");
+    clock = 7;
+    CHECK(mvfxInstance_StopAt(NULL, later.instance, mvfx_stopEmitting, at) == mvfx_errorInvalid &&
+              mvfxInstance_GetClock(NULL, later.instance, &clock) == mvfx_errorInvalid &&
+              clock == 0,
+          "no context");
+    CHECK(mvfxContext_GetMisuse(later.context) == misuse + 3, "a stale id is no misuse");
+    Scene* scenes[] = {&sixteenths, &tenths, &exact, &later, &passed, &now, &cleared, &warmed};
+    for (int32_t s = 0; s < 8; ++s)
+    {
+        mvfxDestroyContext(scenes[s]->context);
+    }
+}
+
 int main(void)
 {
     TestWorldSpawns();
@@ -432,5 +567,6 @@ int main(void)
     TestEdges();
     TestQueueAndRoom();
     TestPrewarm();
+    TestStopAt();
     return s_failures == 0 ? 0 : 1;
 }

@@ -212,6 +212,9 @@ static void TestConstCallsRunNoHostCode(void)
     int32_t level = -1;
     ANSWERS(mvfxInstance_GetQuality(c, i, &level) == mvfx_success && level == 0,
             "mvfxInstance_GetQuality");
+    int64_t clock = -1;
+    ANSWERS(mvfxInstance_GetClock(c, i, &clock) == mvfx_success && clock >= 0,
+            "mvfxInstance_GetClock");
     int64_t bytes = -1;
     ANSWERS(mvfxInstance_GetSortScratchBytes(c, i, 0, &bytes) == mvfx_success,
             "mvfxInstance_GetSortScratchBytes");

@@ -63,6 +63,7 @@ Every random draw depends on the instance's seed, the emitter and the particle's
 ## Starting and stopping
 
 - `mvfxInstance_Stop` stops spawning, either letting the particles alive live out their lives (`mvfx_stopEmitting`) or removing them at once (`mvfx_stopAndClear`).
+- `mvfxInstance_StopAt` stops spawning at a moment of the instance's clock (`mvfxInstance_GetClock`, in ticks), exactly, within whatever step reaches it, so an effect that lasts while something exists ends at the same tick on every machine whatever its frame lengths. Nothing is born after the moment; with `mvfx_stopAndClear` the particles go at the end of the step that reaches it. A moment already passed stops the instance at once.
 - `mvfxInstance_IsFinished` is true once nothing will spawn, nothing is alive and none of the host's particles waits in an emitter's queue (an emitter the quality level leaves out drops and counts them at the next step); a finished instance costs nothing to step, and the program may destroy it.
 - `mvfxInstance_Restart` plays it again from its start with the same seed, so the same steps give the same particles.
 - `mvfxInstance_Prewarm` advances one instance alone toward a span in steps of a given length, a bounded number a call, so a long prewarm (a fire already burning when a level loads) can be spread over frames.
