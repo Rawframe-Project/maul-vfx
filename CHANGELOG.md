@@ -6,6 +6,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.16.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.15.0...v0.16.0) (2026-12-04)
+
+
+### Added
+
+* **api:** stop an instance at a moment of its clock ([#376](https://github.com/Rawframe-Project/maul-vfx/issues/376)) ([6b678d1](https://github.com/Rawframe-Project/maul-vfx/commit/6b678d126dcc518fd43dd7c3f23f057f3ee2ad86))
+
 ## [0.15.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.2...v0.15.0) (2026-12-04)
 
 This release lets effects follow one wind the host drives and adds a
