@@ -6,6 +6,24 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.15.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.2...v0.15.0) (2026-12-04)
+
+
+### Added
+
+* **forces:** add a turned box falloff ([#374](https://github.com/Rawframe-Project/maul-vfx/issues/374)) ([2ad45c2](https://github.com/Rawframe-Project/maul-vfx/commit/2ad45c2bc310e5c3afe0b5bc47efe6137c549df0))
+* **forces:** let winds follow the host's wind ([#371](https://github.com/Rawframe-Project/maul-vfx/issues/371)) ([e5f8d06](https://github.com/Rawframe-Project/maul-vfx/commit/e5f8d0664196f22dfeafc8317bb8eb15b0c92201))
+
+
+### Fixed
+
+* **spawn:** finish an instance only once its host queues are taken ([#350](https://github.com/Rawframe-Project/maul-vfx/issues/350)) ([cd9bd11](https://github.com/Rawframe-Project/maul-vfx/commit/cd9bd11a343ba8783ad426daa05b61d37fb6ab29))
+
+
+### Changed
+
+* **step:** skip unkilled particles and vectorize the bounds' extremes ([#370](https://github.com/Rawframe-Project/maul-vfx/issues/370)) ([b14393b](https://github.com/Rawframe-Project/maul-vfx/commit/b14393b7c556b5599c19c0f8c814bd1eefeb8974))
+
 ## [0.14.2](https://github.com/Rawframe-Project/maul-vfx/compare/v0.14.1...v0.14.2) (2026-11-28)
 
 This release makes rigid hulls meet large colliders as they meet small
