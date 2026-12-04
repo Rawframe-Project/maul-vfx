@@ -2914,6 +2914,14 @@ void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
     {
         SetWind(run->wind);
     }
+    if (run->stopAt > 0)
+    {
+        CHECK(mvfxInstance_StopAt(s_context, s_cpu, mvfx_stopEmitting, run->stopAt) ==
+                      mvfx_success &&
+                  mvfxInstance_StopAt(s_context, s_planned, mvfx_stopEmitting, run->stopAt) ==
+                      mvfx_success,
+              "stopped ahead");
+    }
     int32_t s = 0;
     for (; same && s < steps; ++s)
     {
