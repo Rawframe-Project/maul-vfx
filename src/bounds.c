@@ -10,6 +10,41 @@
 
 #include <math.h>
 
+enum
+{
+    // The lanes LeastMost keeps apart.
+    BOUNDS_LANES = 8
+};
+
+// Runs each lane's least and most over the whole blocks of n values,
+// lane j taking every value j past a block's start, and gives the index
+// after the last whole block.
+static int32_t InLanes(const float* x, int32_t n, float low[BOUNDS_LANES], float high[BOUNDS_LANES])
+{
+    int32_t i = 0;
+    for (; i + BOUNDS_LANES <= n; i += BOUNDS_LANES)
+    {
+        for (int32_t j = 0; j < BOUNDS_LANES; ++j)
+        {
+            float v = x[i + j];
+            low[j] = v < low[j] ? v : low[j];
+            high[j] = v > high[j] ? v : high[j];
+        }
+    }
+    return i;
+}
+
+// The first zero of values that hold one, of either sign.
+static float FirstZero(const float* x)
+{
+    int32_t first = 0;
+    while (x[first] != 0.0f)
+    {
+        ++first;
+    }
+    return x[first];
+}
+
 // The least and the most of n values, each as the loop in order
 // low = x < low ? x : low (and its mirror) finds them: a NaN passed over,
 // the first seen of equal values kept. Eight lanes at a time, which the
@@ -19,30 +54,17 @@
 // sign is then taken.
 static void LeastMost(const float* x, int32_t n, float* lowOut, float* highOut)
 {
-    enum
-    {
-        LANES = 8
-    };
-    float low[LANES];
-    float high[LANES];
-    for (int32_t j = 0; j < LANES; ++j)
+    float low[BOUNDS_LANES];
+    float high[BOUNDS_LANES];
+    for (int32_t j = 0; j < BOUNDS_LANES; ++j)
     {
         low[j] = *lowOut;
         high[j] = *highOut;
     }
-    int32_t i = 0;
-    for (; i + LANES <= n; i += LANES)
-    {
-        for (int32_t j = 0; j < LANES; ++j)
-        {
-            float v = x[i + j];
-            low[j] = v < low[j] ? v : low[j];
-            high[j] = v > high[j] ? v : high[j];
-        }
-    }
+    int32_t i = InLanes(x, n, low, high);
     float least = low[0];
     float most = high[0];
-    for (int32_t j = 1; j < LANES; ++j)
+    for (int32_t j = 1; j < BOUNDS_LANES; ++j)
     {
         least = low[j] < least ? low[j] : least;
         most = high[j] > most ? high[j] : most;
@@ -52,18 +74,8 @@ static void LeastMost(const float* x, int32_t n, float* lowOut, float* highOut)
         least = x[i] < least ? x[i] : least;
         most = x[i] > most ? x[i] : most;
     }
-    if (least == 0.0f || most == 0.0f)
-    {
-        int32_t first = 0;
-        while (x[first] != 0.0f)
-        {
-            ++first;
-        }
-        least = least == 0.0f ? x[first] : least;
-        most = most == 0.0f ? x[first] : most;
-    }
-    *lowOut = least;
-    *highOut = most;
+    *lowOut = least == 0.0f ? FirstZero(x) : least;
+    *highOut = most == 0.0f ? FirstZero(x) : most;
 }
 
 void mvfxMeasureBounds(mvfxInstance* instance, int32_t emitter)
