@@ -201,6 +201,20 @@ static void TestForces(Gpu* gpu, mvfxGpu* kernels)
                    .moving = true,
                    .wind = (const float[3]){1.5f, 0, 0.5f}},
             "the host's wind turning under a moving instance");
+    // A constant force in a turned box of the instance's space, under a
+    // moving, turning, growing instance.
+    forces[0] = (mvfxForce){.kind = mvfx_forceConstant,
+                            .space = mvfx_spaceLocal,
+                            .vector = {0, 2, 1},
+                            .strength = {.kind = mvfx_sourceRange, .range = {3.0f, 3.0f}},
+                            .falloff = {.kind = mvfx_falloffBox,
+                                        .center = {0.2f, 0.5f, 0},
+                                        .halfExtents = {0.6f, 0.4f, 0.8f},
+                                        .rotation = {0, 0.6f, 0, 0.8f},
+                                        .exponent = 1.5f}};
+    emitter.forceCount = 1;
+    Compare(gpu, kernels, &(Run){.emitters = &emitter, .emitterCount = 1, .moving = true},
+            "a box's falloff under a moving instance");
     // A strong attractor whose kill radius, out of a newborn's first
     // step's reach and smaller than a step, the living fly through: a
     // step can cross it with both ends outside.

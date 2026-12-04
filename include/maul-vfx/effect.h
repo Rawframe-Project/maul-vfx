@@ -126,6 +126,11 @@ extern "C"
         // weighting: the angle's by its cosine, from 1 on the axis to 0 at
         // angle.
         mvfx_falloffCone = 3,
+        // Within the box of halfExtents about center turned by rotation, the
+        // share the largest over its axes of a particle's distance from
+        // center along the axis over the half extent there: 1 on the box's
+        // faces, so the weight falls toward them alike from its heart.
+        mvfx_falloffBox = 4,
     };
 
     // A force's falloff, in the force's space; fields its kind does not
@@ -136,12 +141,18 @@ extern "C"
         float center[3];
         // The tube's or the cone's axis, not of length 0; normalized.
         float axis[3];
-        // Above 0 and at most MVFX_MAX_EXTENT.
+        // The sphere's, the tube's or the cone's, above 0 and at most
+        // MVFX_MAX_EXTENT.
         float radius;
         // The cone's half angle, above 0 and at most MVFX_MAX_CONE_ANGLE.
         float angle;
         // From 0 (a hard edge) to MVFX_MAX_FALLOFF_EXPONENT.
         float exponent;
+        // The box's half extents, each above 0 and at most MVFX_MAX_EXTENT,
+        // and how it is turned (a unit quaternion, its length within 0.001
+        // of 1; normalized).
+        float halfExtents[3];
+        float rotation[4];
     } mvfxFalloff;
 
     // What a force does. Each acceleration is held over a step, taken where

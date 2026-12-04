@@ -17,6 +17,7 @@ const FIELD_VELOCITY: u32 = 1u;
 const FALLOFF_NONE: u32 = 0u;
 const FALLOFF_TUBE: u32 = 2u;
 const FALLOFF_CONE: u32 = 3u;
+const FALLOFF_BOX: u32 = 4u;
 
 // The weight (1 - share)^exponent, 0 at or past the edge.
 fn weightOf(share: f32, exponent: f32) -> f32 {
@@ -33,6 +34,15 @@ fn falloffAt(f: Force, x: vec3<f32>) -> f32 {
         return 1.0;
     }
     let d = x - f.center.xyz;
+    if (kind == FALLOFF_BOX) {
+        // The largest share along the box's own axes; NaN weighs nothing.
+        let local = rotate(vec4<f32>(-f.turn.xyz, f.turn.w), d);
+        let shares = abs(local) / f.halfExtents.xyz;
+        if (any(areNan(shares))) {
+            return 0.0;
+        }
+        return weightOf(max(max(shares.x, shares.y), shares.z), f.extra.z);
+    }
     let distance = sqrt(dot(d, d));
     let along = dot(d, f.axis.xyz);
     if (kind == FALLOFF_TUBE) {

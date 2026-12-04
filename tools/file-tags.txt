@@ -87,6 +87,8 @@ mvfxFalloff
     5   angle     f32     = 00000000
     6   exponent  f32     = 00000000
     7   kind  i32  = 00000000
+    8   halfExtents  f32[3]  = 000000000000000000000000
+    9   rotation     f32[4]  = 00000000000000000000000000000000
 
 mvfxNoise
     1   frequency        f32     = 00000000

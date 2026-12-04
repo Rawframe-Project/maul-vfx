@@ -1374,7 +1374,12 @@ static void TestForces(void)
     mvfxForce forces[7] = {
         {.kind = mvfx_forceConstant,
          .vector = {1, 0, 0},
-         .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}}},
+         .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
+         .falloff = {.kind = mvfx_falloffBox,
+                     .center = {0.5f, 0, 0},
+                     .halfExtents = {3, 1, 2},
+                     .rotation = {0, 0.6f, 0, 0.8f},
+                     .exponent = 1.0f}},
         {.kind = mvfx_forceWind,
          .space = mvfx_spaceLocal,
          .vector = {0, 0, 3},

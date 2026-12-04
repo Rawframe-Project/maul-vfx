@@ -88,6 +88,9 @@ typedef struct mvfxResolvedForce
     float radius;
     float cosine;
     float exponent;
+    // A box falloff's turn into the particles' space and half extents there.
+    float turn[4];
+    float halfExtents[3];
     // A field's mode and tightness, the map back to its space for sampling,
     // and the turbulence's noise and seed.
     mvfxFieldMode fieldMode;

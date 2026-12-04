@@ -20,7 +20,7 @@
 // (rhi/src/numbers.h's MVFX_FORCE_WORDS), its burn's and modes, then its
 // obstacles' head and its obstacles now and before.
 #define MVFX_GAS_WORDS                                                                             \
-    (416u + 4u + 132u * MVFX_MAX_FORCES + 8u + 4u + 4u * MVFX_MAX_COLLIDERS * MVFX_COLLIDER_WORDS)
+    (416u + MVFX_FORCE_WORDS + 8u + 4u + 4u * MVFX_MAX_COLLIDERS * MVFX_COLLIDER_WORDS)
 
 // A gas's buffers: its numbers, its fields (each buffer's faces then its
 // scalars), its solve's levels (pressures, right-hand sides, scratches,

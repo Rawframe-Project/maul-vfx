@@ -1408,10 +1408,10 @@ extern "C"
     /// Records the passes mvfxGpuSim_AddPasses added, after the frame is
     /// compiled: the plans' bytes written, the kernels dispatched. Nothing
     /// when it added none. The bytes are the frame's uploads
-    /// (mvfxGpuSim_GetUploadBytes counts them): 1,960 an emitter (its
-    /// numbers' 1,888 and its record map's 72; 28 more for one whose
+    /// (mvfxGpuSim_GetUploadBytes counts them): 2,216 an emitter (its
+    /// numbers' 2,144 and its record map's 72; 28 more for one whose
     /// ribbons pin a head), 432 a force, 128 a collider
-    /// and 80 a kill rule it has (8,104 at most), 104 more for one that
+    /// and 80 a kill rule it has (8,360 at most), 104 more for one that
     /// writes events (its events' values over life: the clock and the
     /// map, all 1,952 at the first step; its counts written and dropped
     /// emptied at the frame's first step), 96 more for a beam (its

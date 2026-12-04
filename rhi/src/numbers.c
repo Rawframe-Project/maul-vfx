@@ -147,7 +147,7 @@ void mvfxForceWords(const mvfxPlannedForce* forces, int32_t count, float sharedD
     for (int32_t f = 0; f < count; ++f)
     {
         const mvfxPlannedForce* force = &forces[f];
-        uint32_t* at = words + 4 + 24 * f;
+        uint32_t* at = words + 4 + MVFX_FORCE_HEAD_WORDS * f;
         at[0] = force->kind;
         at[1] = force->falloff;
         at[2] = force->fieldMode;
@@ -158,8 +158,11 @@ void mvfxForceWords(const mvfxPlannedForce* forces, int32_t count, float sharedD
                        force->radius);
         mvfxFloatWords(at + 16, force->axis[0], force->axis[1], force->axis[2], force->cosine);
         mvfxFloatWords(at + 20, force->killRadius, force->pull, force->exponent, force->tightness);
+        memcpy(at + 24, force->falloffTurn, 4 * sizeof(float));
+        mvfxFloatWords(at + 28, force->halfExtents[0], force->halfExtents[1], force->halfExtents[2],
+                       0.0f);
         kills = kills || (force->kind == mvfx_forceAttractor && force->killRadius > 0.0f);
-        Field(force, gridWords[f], words + 4 + 24 * MVFX_MAX_FORCES + 108 * f);
+        Field(force, gridWords[f], words + 4 + MVFX_FORCE_HEAD_WORDS * MVFX_MAX_FORCES + 108 * f);
     }
     words[0] = (uint32_t)count;
     words[1] = kills ? 1u : 0u;
@@ -204,8 +207,8 @@ static void Colliders(const mvfxEmitterPlan* plan, const uint32_t (*grids)[5], b
 mvfxStepSpans mvfxStepSpansOf(const mvfxEmitterPlan* plan, bool beam)
 {
     return (mvfxStepSpans){
-        .first = {0, 84 + 132 * MVFX_MAX_FORCES, MVFX_VALUES_FIRST, MVFX_KILLS_FIRST},
-        .count = {84 + 24 * MVFX_MAX_FORCES + 108 * (uint32_t)plan->forceCount,
+        .first = {0, 80 + MVFX_FORCE_WORDS, MVFX_VALUES_FIRST, MVFX_KILLS_FIRST},
+        .count = {84 + MVFX_FORCE_HEAD_WORDS * MVFX_MAX_FORCES + 108 * (uint32_t)plan->forceCount,
                   56 + 32 * (uint32_t)plan->colliderCount,
                   MVFX_VALUES_WORDS - (beam ? 0u : MVFX_BEAM_WORDS),
                   24 + 20 * (uint32_t)plan->killRuleCount},
@@ -954,7 +957,7 @@ void mvfxStepNumbers(const mvfxEmitterView* view, const mvfxEmitterPlan* plan, i
     Place(words + 68, &plan->to, after);
     mvfxFloatWords(words + 76, plan->velocity[0], plan->velocity[1], plan->velocity[2], 0.0f);
     mvfxForceWords(plan->forces, plan->forceCount, sharedDrag, forceGrids, words + 80);
-    Colliders(plan, colliderGrids, normals, words + 84 + 132 * MVFX_MAX_FORCES);
+    Colliders(plan, colliderGrids, normals, words + 80 + MVFX_FORCE_WORDS);
     uint32_t* at = words + MVFX_VALUES_FIRST;
     Words(&view->arrays, at);
     memcpy(at + 32, plan->parameters, sizeof plan->parameters);

@@ -27,10 +27,11 @@ void mvfxColliderWords(const mvfxPlannedCollider* collider, const uint32_t grid[
                        uint32_t words[MVFX_COLLIDER_WORDS]);
 
 // The forces' words as the kernels read them (shared/forces.wgsl): a head
-// (their count, whether any kills, the drag every point has), 24 words
-// each, then each one's field of 108 at 4 + 24 MVFX_MAX_FORCES; each
+// (their count, whether any kills, the drag every point has), 32 words
+// each, then each one's field of 108 at 4 + 32 MVFX_MAX_FORCES; each
 // force's grid as mvfxForceGridWords gives it.
-#define MVFX_FORCE_WORDS (4 + 132 * MVFX_MAX_FORCES)
+#define MVFX_FORCE_HEAD_WORDS 32
+#define MVFX_FORCE_WORDS      (4 + (MVFX_FORCE_HEAD_WORDS + 108) * MVFX_MAX_FORCES)
 void mvfxForceWords(const mvfxPlannedForce* forces, int32_t count, float sharedDrag,
                     const uint32_t (*gridWords)[5], uint32_t* words);
 
@@ -84,7 +85,7 @@ static inline uint32_t mvfxWordOf(int16_t array)
 // The layout plan budgets them at 16 KiB:
 // they grow only for what the sim kernel's own entries read, a solver
 // with kernels of its own carrying its own numbers.
-#define MVFX_VALUES_FIRST     (84 + 132 * MVFX_MAX_FORCES + 56 + 64 * MVFX_MAX_COLLIDERS)
+#define MVFX_VALUES_FIRST     (80 + MVFX_FORCE_WORDS + 56 + 64 * MVFX_MAX_COLLIDERS)
 #define MVFX_VALUES_WORDS     140
 #define MVFX_BEAM_WORDS       24
 #define MVFX_KILLS_FIRST      (MVFX_VALUES_FIRST + MVFX_VALUES_WORDS)
