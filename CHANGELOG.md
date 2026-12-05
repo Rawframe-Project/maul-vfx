@@ -6,6 +6,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.16.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.0...v0.16.1) (2026-12-05)
+
+
+### Changed
+
+* **gpu:** spawn births in their own pass before the scatter ([#369](https://github.com/Rawframe-Project/maul-vfx/issues/369)) ([49fb451](https://github.com/Rawframe-Project/maul-vfx/commit/49fb451f3712ceb24f0d97d75a4e7d994f04a601))
+
 ## [0.16.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.15.0...v0.16.0) (2026-12-04)
 
 This release lets a host stop an instance at a moment of its clock,
