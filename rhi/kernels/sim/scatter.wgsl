@@ -37,9 +37,46 @@ fn reduceBox(local: u32, low: vec3<f32>, high: vec3<f32>, growth: f32) {
 // The empty box: min at the largest binary32, max at the least.
 const EMPTY_LOW: f32 = 3.40282347e38;
 
+// Scatter's births, the pass before it: each kept birth spawned at its
+// place in the other buffer, found as scatter finds it. A birth's spawn
+// is long; kept out of scatter, it leaves scatter few registers, so that
+// many of its workgroups run at once over the live particles. A workgroup
+// whose block holds no birth leaves at once.
+@compute @workgroup_size(256, 1, 1)
+fn scatterBirths(@builtin(local_invocation_index) local: u32,
+                 @builtin(workgroup_id) group: vec3<u32>) {
+    let c = params.counts.x;
+    if (local == 0u) {
+        liveCount = counts[1];
+        taken = birthCount();
+    }
+    let live = workgroupUniformLoad(&liveCount);
+    let count = workgroupUniformLoad(&taken);
+    let start = group.x * BLOCK;
+    if (start + BLOCK <= live || start >= live + count) {
+        return;
+    }
+    let first = start + local * ITEMS;
+    var keep: array<u32, ITEMS>;
+    var kept = 0u;
+    for (var k = 0u; k < ITEMS; k++) {
+        keep[k] = keepAt(first + k, live);
+        kept += keep[k];
+    }
+    var at = blocks[group.x] + exclusiveScan(local, kept);
+    for (var k = 0u; k < ITEMS; k++) {
+        let i = first + k;
+        if (keep[k] == 1u && at < c && i >= live) {
+            _ = spawnAt(i - live, at);
+        }
+        at += keep[k];
+    }
+}
+
 // Scatter: each kept element to its place in the other buffer, its block's
 // first place and those kept before it in the block; a live particle
-// moved, a birth spawned; none past the capacity.
+// moved, a birth's place read back from where scatterBirths spawned it;
+// none past the capacity.
 @compute @workgroup_size(256, 1, 1)
 fn scatter(@builtin(local_invocation_index) local: u32,
            @builtin(workgroup_id) group: vec3<u32>) {
@@ -66,7 +103,7 @@ fn scatter(@builtin(local_invocation_index) local: u32,
                 }
                 p = readVector(0u, i, params.words.place);
             } else {
-                p = spawnAt(i - live, at);
+                p = readVector(1u, at, params.words.place);
             }
             low = lowerOf(low, p);
             high = higherOf(high, p);

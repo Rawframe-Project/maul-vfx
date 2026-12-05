@@ -349,14 +349,14 @@ static void TestFastest(Gpu* gpu, mvfxGpu* kernels)
 static void TestPasses(mvfxGpu* kernels)
 {
     // A liquid's passes a step, for a host to size its device by: the
-    // emitter's own 21, the liquid's write, then each of its 4 substeps
+    // emitter's own 22, the liquid's write, then each of its 4 substeps
     // 11, 3 for each of 3 iterations, 2 for viscosity and 3 for
     // confinement; one without them 1 + 4 (11 + 9); none for an emitter
     // out of range.
     mvfxEmitterDef emitter = Poured();
     mvfxEffectId effect = {0};
     mvfxGpuSim* sim = OpenRun(kernels, &(Run){.emitters = &emitter, .emitterCount = 1}, &effect);
-    CHECK(mvfxGpuSim_GetEmitterPasses(sim, 0) == 21 + 1 + 4 * (11 + 9 + 2 + 3) &&
+    CHECK(mvfxGpuSim_GetEmitterPasses(sim, 0) == 22 + 1 + 4 * (11 + 9 + 2 + 3) &&
               mvfxGpuSim_GetEmitterPasses(sim, 1) == 0 && mvfxGpuSim_GetEmitterPasses(NULL, 0) == 0,
           "a liquid's passes");
     mvfxDestroyGpuSim(sim);
@@ -364,7 +364,7 @@ static void TestPasses(mvfxGpu* kernels)
     emitter.liquid.viscosity = 0.0f;
     emitter.liquid.vorticity = 0.0f;
     sim = OpenRun(kernels, &(Run){.emitters = &emitter, .emitterCount = 1}, &effect);
-    CHECK(mvfxGpuSim_GetEmitterPasses(sim, 0) == 21 + 1 + 4 * (11 + 9),
+    CHECK(mvfxGpuSim_GetEmitterPasses(sim, 0) == 22 + 1 + 4 * (11 + 9),
           "a liquid's passes without viscosity or confinement");
     mvfxDestroyGpuSim(sim);
     mvfxDestroyContext(RunContext());

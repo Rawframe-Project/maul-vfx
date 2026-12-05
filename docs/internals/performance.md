@@ -58,8 +58,8 @@ The target: the library's simulation and quads at most Effekseer's whole frame, 
 
 | Particles | Maul VFX: simulation | Maul VFX: simulation and quads | Effekseer: frame | Effekseer's GPU compute | Effekseer's GPU drawing | Status |
 |---|---|---|---|---|---|---|
-| 1,000 | 0.166 ms | 0.178 ms | 0.036 ms | 0.008 ms | 0.005 ms | not met: 4.9 times ([#366](https://github.com/Rawframe-Project/maul-vfx/issues/366)) |
-| 100,000 | 0.275 ms | 0.364 ms | 0.202 ms | 0.017 ms | 0.153 ms | not met: 1.8 times ([#365](https://github.com/Rawframe-Project/maul-vfx/issues/365)) |
-| 1,000,000 | 1.678 ms | 2.322 ms | 1.912 ms | 0.166 ms | 1.587 ms | not met: 1.2 times ([#365](https://github.com/Rawframe-Project/maul-vfx/issues/365)) |
+| 1,000 | 0.166 ms | 0.196 ms | 0.037 ms | 0.010 ms | 0.006 ms | not met: 5.3 times ([#366](https://github.com/Rawframe-Project/maul-vfx/issues/366)) |
+| 100,000 | 0.221 ms | 0.309 ms | 0.233 ms | 0.021 ms | 0.179 ms | not met: 1.3 times ([#365](https://github.com/Rawframe-Project/maul-vfx/issues/365)) |
+| 1,000,000 | 0.850 ms | 1.637 ms | 2.200 ms | 0.172 ms | 1.906 ms | met: 0.74 |
 
-The library's frame is a wall-clock interval and Effekseer's compute a GPU interval, so the two compare by what each particle adds: from 1,000 particles to a million the library's simulation adds 1.51 ms, about 1.5 ns a particle, and Effekseer's compute 0.158 ms, about 0.16 ns, some ten times less. Most of Effekseer's frame at a million is drawing a million sprites.
+The library's frame is a wall-clock interval and Effekseer's compute a GPU interval, so the two compare by what each particle adds: from 1,000 particles to a million the library's simulation adds 0.684 ms, about 0.68 ns a particle, and Effekseer's compute 0.162 ms, about 0.16 ns, some four times less. Most of Effekseer's frame at a million is drawing a million sprites.

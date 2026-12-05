@@ -10,6 +10,8 @@
      "workgroup_storage_bytes": 1028},
     {"name": "scatter", "stage": "compute", "workgroup": [256, 1, 1],
      "workgroup_storage_bytes": 9216},
+    {"name": "scatterBirths", "stage": "compute", "workgroup": [256, 1, 1],
+     "workgroup_storage_bytes": 1032},
     {"name": "measure", "stage": "compute", "workgroup": [256, 1, 1],
      "workgroup_storage_bytes": 8192},
     {"name": "rebox", "stage": "compute", "workgroup": [256, 1, 1],
