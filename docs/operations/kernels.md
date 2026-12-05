@@ -20,8 +20,8 @@ A container cooked again with a stale Maul RHI tree, or edited by hand, fails it
 Needs, on the path:
 
 - `naga` (the WGSL compiler of the wgpu project; the committed containers were built with naga 30.0.1),
-- `spirv-val` and `spirv-cross` (the Vulkan SDK's, or Ubuntu's `spirv-tools` and `spirv-cross` packages; SPIRV-Cross 2021.01.15 as Ubuntu 24.04 ships it),
-- `dxc` (DirectX Shader Compiler); with its validator `libdxil` beside it the DXIL is signed,
+- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.36.1, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
+- `spirv-val` from Ubuntu 24.04's `spirv-tools` (SPIRV-Tools 2025.1). The Vulkan SDK 1.4.341.1's SPIRV-Tools 2026.1 refuses naga's SPIR-V: naga 30 and 31 give workgroup arrays an `ArrayStride`, which that release refuses (`VUID-StandaloneSpirv-None-10684`) and which drivers ignore. Put Ubuntu's `spirv-val` ahead of the SDK's on the path,
 
 and a source tree of Maul RHI at the version the build uses (`MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`), for its container tools (`tools/mrhi_container.py`, `mrhi_dxil.py`, `mrhi_msl.py`).
 
