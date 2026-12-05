@@ -30,6 +30,6 @@ So a run that failed after attaching some files is re-run only after a maintaine
 - **The ABI version** (`MVFX_ABI_VERSION`) follows the library version by itself; nothing is bumped by hand.
 - **The effect file format** (`MVFX_FILE_VERSION` in `include/maul-vfx/file.h`) rises with any change to a file's bytes, in the change that makes it, together with the fixtures (`tools/effect_json.py --write test/fixtures`).
 - **The golden hashes** in `test/test_golden.c` change with any change to results, in the change that makes it.
-- **Maul RHI** is pinned by version in `cmake/Rhi.cmake` (`MAUL_VFX_RHI_VERSION`); a new Maul RHI release is taken in a pull request of its own, with the kernel containers rebuilt by its tools when their format changed.
+- **Maul RHI** is pinned by version and by its source archive's SHA-256 in `cmake/Rhi.cmake` (`MAUL_VFX_RHI_VERSION`, `MAUL_VFX_RHI_SHA256`, the digest the release's `SHA256SUMS` gives for `maul-rhi-VERSION.tar.gz`, checked against the downloaded archive). A new Maul RHI release is taken in a `build!` pull request of its own, with every kernel container cooked again by its tools, since the stamps name the release.
 
 Each of these is part of the change that needs it, not of the release pull request.

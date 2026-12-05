@@ -1,7 +1,7 @@
 # Written by tools/gen_kernels.py and read by its --check: the Maul RHI
 # release whose tools cooked these containers, the flags its DXC
 # compiles passed, and each container's SHA-256.
-maul-rhi 0.36.1
+maul-rhi 0.38.1
 dxc-flags -Gis -Qstrip_reflect -Qstrip_debug
 container depth_fill a1eda73d793cc22e8362b1bf38a645418df128bb0c45835394dbd068c3fe7cb2
 container exact_check 7abb5c7ec2ec1506a0887b7503e97e55f8a2b29abb521c7cbbbf7b1c540577c7
