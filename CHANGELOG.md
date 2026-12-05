@@ -6,6 +6,24 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.17.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.1...v0.17.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* a host of the GPU part builds it with Maul RHI 0.38.1 and hands it devices of that release. A host that installs Maul RHI 0.36.1 or 0.38.0 no longer has it found: before 1.0 Maul RHI's package accepts only its exact version, so `find_package(maul-rhi 0.38.1)` passes over them and the build fetches 0.38.1 instead.
+* a host of the GPU part builds it with Maul RHI 0.36.1 and hands it devices of that release.
+
+### Fixed
+
+* **gpu:** make the kernels compile and round alike on Metal ([#394](https://github.com/Rawframe-Project/maul-vfx/issues/394)) ([76e9500](https://github.com/Rawframe-Project/maul-vfx/commit/76e9500535b2d8c3fae5e3c059ec3faac4f7f699))
+
+
+### Build
+
+* take Maul RHI 0.36.1 ([#390](https://github.com/Rawframe-Project/maul-vfx/issues/390)) ([e28317e](https://github.com/Rawframe-Project/maul-vfx/commit/e28317e14237064a1202230b3f33b5fc99b8d15e))
+* take Maul RHI 0.38.1 by its archive's digest ([#392](https://github.com/Rawframe-Project/maul-vfx/issues/392)) ([ce9bbc3](https://github.com/Rawframe-Project/maul-vfx/commit/ce9bbc3b2f72c282a340bdc0377d20cbfa71f198))
+
 ## [0.16.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.0...v0.16.1) (2026-12-05)
 
 This release makes the GPU part's step of many particles cheaper. The
