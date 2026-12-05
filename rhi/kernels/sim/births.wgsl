@@ -543,7 +543,7 @@ fn storeValues(j: u32, at: u32) {
         moved[w.drag * c + at] = bitcast<u32>(dragScaleOf(j));
     }
     for (var i = 0u; i < 8u; i++) {
-        let first = w.custom[i / 4u][i % 4u];
+        let first = params.words.custom[i / 4u][i % 4u];
         if (first != NONE) {
             let s = SOURCE_CUSTOM + i;
             let value = drawVector(s, age, draw(CUSTOM_SALT + i, k.x, k.y));

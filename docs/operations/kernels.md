@@ -4,7 +4,7 @@ The GPU part's kernels are WGSL sources under `rhi/kernels/` (and the test-only 
 
 ## What CI checks
 
-CI has none of the shader tools, so it cannot rebuild a container. `python3 tools/gen_kernels.py --check` needs none of them: each committed container must carry, byte for byte, a fresh splice of its kernel's WGSL sources (the container keeps the WGSL beside the compiled forms). A kernel part edited without a rebuild fails the check. The check also refuses `atomicStore`, which the pinned SPIRV-Cross crosses into HLSL that DXC refuses; kernels write `_ = atomicExchange(&a, v);` instead.
+CI has none of the shader tools, so it cannot rebuild a container. `python3 tools/gen_kernels.py --check` needs none of them: each committed container must carry, byte for byte, a fresh splice of its kernel's WGSL sources (the container keeps the WGSL beside the compiled forms). A kernel part edited without a rebuild fails the check. The check also refuses `atomicStore`, which the pinned SPIRV-Cross crosses into HLSL that DXC refuses; kernels write `_ = atomicExchange(&a, v);` instead. And it refuses a container with an entry whose MSL does not start by turning contraction off (`#pragma clang fp contract(off)`, which the script puts after the MSL's first include): Metal's compiler otherwise fuses a multiply and an add into one rounding, even in the safe math mode Maul RHI compiles in, where SPIR-V, DXIL and the core round each.
 
 Each directory of containers has a stamp, `containers.stamp`: the Maul RHI release whose tools cooked them, the flags their DXIL was compiled with, and each container's SHA-256. The container format has no place for these, and nothing in DXIL's bytes tells whether DXC compiled it with `-Gis`. Without it, DXC marks every float operation fast and folds the math, so a kernel on D3D12 would compute other than its source and the other APIs. The check refuses:
 
@@ -14,6 +14,8 @@ Each directory of containers has a stamp, `containers.stamp`: the Maul RHI relea
 - a stamped name that no kernel gives.
 
 A container cooked again with a stale Maul RHI tree, or edited by hand, fails it even where its WGSL is current.
+
+Maul RHI's container tools check the Metal code's text only, and no build cell makes the GPU part on macOS, so the `msl` job compiles each container's MSL with Xcode's `metal` on a macOS runner: `python3 tools/check_msl.py` (or `tools/check_msl.py sim splat` for some), which needs Xcode and no device. Run it on a Mac after cooking. A container whose MSL Metal refuses is refused by `mvfxCreateGpu` on Metal with `mvfx_errorPlatform`.
 
 ## Rebuilding
 
@@ -42,6 +44,16 @@ Commit the sources, the containers and the stamps together, then run the GPU par
 ## Splicing
 
 A line `// include: PATH.wgsl` in a kernel is replaced by `rhi/kernels/PATH.wgsl` before naga reads it, each file once. `shared/` holds what several kernels splice (functions with no bindings); a kernel's own directory (`sim/`, `gas/`) holds the parts only it splices, cut at their top-level declarations so no file passes the family's length limit. `rhi/kernels/shared/marching_words.wgsl` is written by `tools/gen_marching_cubes.py`, not by hand.
+
+## WGSL that crosses to Metal
+
+naga gives every struct explicit offsets, and spirv-cross then writes a struct's array members as C arrays but every other array as its own `spvUnsafeArray`, with no conversion between them. Where SPIR-V takes an array member of a struct value whole, the MSL assigns one to the other and Metal refuses it. A kernel never takes an array member of a struct value (a `let`, a parameter, a call's result) whole:
+
+- to index it with a variable, hold the struct in a `var` or pass it by pointer: `var near = nearest(...)` then `near.at[c]`, not `let near`;
+- to hand its entries to a function, pass the struct and read them there by constant indices, not the array;
+- to read an array of a uniform with a variable index, index through the uniform (`params.words.custom[i / 4u]`), not a `let` copy of it.
+
+`tools/check_msl.py` catches what this misses.
 
 ## Size
 

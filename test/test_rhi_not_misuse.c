@@ -176,6 +176,11 @@ int main(void)
     def.device = gpu.device;
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && AwaitReady(&gpu, kernels), "kernels");
+    if (kernels == NULL)
+    {
+        Close(&gpu);
+        return 1;
+    }
     TestNullContext(kernels);
     mvfxDestroyGpu(kernels);
     Close(&gpu);

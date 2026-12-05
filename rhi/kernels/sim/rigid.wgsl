@@ -321,10 +321,17 @@ fn rigidMass(size: vec3<f32>) -> Mass {
     return out;
 }
 
-// A symmetric matrix (xx, yy, zz, xy, xz, yz) times v.
-fn symmetricTimes(m: array<f32, 6>, v: vec3<f32>) -> vec3<f32> {
-    return vec3<f32>(m[0] * v.x + m[3] * v.y + m[4] * v.z, m[3] * v.x + m[1] * v.y + m[5] * v.z,
-                     m[4] * v.x + m[5] * v.y + m[2] * v.z);
+// The inverse inertia (xx, yy, zz, xy, xz, yz) times v, in the body's
+// frame.
+fn inverseTimes(b: Solid, v: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(b.inverse[0] * v.x + b.inverse[3] * v.y + b.inverse[4] * v.z,
+                     b.inverse[3] * v.x + b.inverse[1] * v.y + b.inverse[5] * v.z,
+                     b.inverse[4] * v.x + b.inverse[5] * v.y + b.inverse[2] * v.z);
+}
+
+// The inverse inertia times v, in the world.
+fn inverseInertiaTimes(b: Solid, v: vec3<f32>) -> vec3<f32> {
+    return rotate(b.q, inverseTimes(b, rotate(conjugate(b.q), v)));
 }
 
 fn isAsleep(b: Body) -> bool {
@@ -342,7 +349,7 @@ fn rigidMove(b: ptr<function, Body>, since: u32, ticks: u32, q0: vec4<f32>) {
     (*b).moving = moving;
     if (!isAsleep(*b)) {
         let scale = lifeAt(LIFE_ROTATION, spanAge(planTick(since), moving.birth, moving.inverseLife));
-        flowBody(b, rigidMass(rigidSizeOf(*b)).inertia, q0, secondsOf(vec2<u32>(ticks, 0u)) * scale);
+        flowBody(b, rigidMass(rigidSizeOf(*b)), q0, secondsOf(vec2<u32>(ticks, 0u)) * scale);
     }
 }
 

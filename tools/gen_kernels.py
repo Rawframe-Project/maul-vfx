@@ -37,11 +37,19 @@
 # container that is missing, not in its stamp or not the bytes stamped,
 # and a stamped name no kernel gives.
 #
+# Metal's compiler fuses a multiply and an add into one rounding unless it
+# is told not to, even with fast math off (Maul RHI compiles the MSL in
+# Metal's safe math mode), where SPIR-V, DXIL (with -Gis) and the core
+# round each. Every entry's MSL therefore starts by turning contraction
+# off, a line this script puts after its first include, and --check
+# refuses a container with an entry whose MSL lacks it.
+#
 # usage: gen_kernels.py <a Maul RHI source tree, for its tools/> [NAME ...]
 #        gen_kernels.py --check
 
 import ast
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -53,6 +61,8 @@ KERNELS = os.path.join(ROOT, "rhi", "kernels")
 TEST_KERNELS = os.path.join(ROOT, "test", "kernels")
 INCLUDE = "// include: "
 STAMP = "containers.stamp"
+METAL_INCLUDE = "#include <metal_stdlib>\n"
+NO_CONTRACTION = "#pragma clang fp contract(off)\n"
 
 
 def folder(name):
@@ -98,6 +108,15 @@ def build(work, tools, name):
     msl = os.path.join(work, "msl")
     run(sys.executable, os.path.join(tools, "mrhi_dxil.py"), module, reflection, dxil)
     run(sys.executable, os.path.join(tools, "mrhi_msl.py"), module, reflection, msl)
+    for entry in os.listdir(msl):
+        path = os.path.join(msl, entry)
+        with open(path, encoding="utf-8", newline="") as file:
+            code = file.read()
+        if METAL_INCLUDE not in code:
+            sys.exit(f"{name}: {entry} does not include metal_stdlib")
+        code = code.replace(METAL_INCLUDE, METAL_INCLUDE + NO_CONTRACTION, 1)
+        with open(path, "w", encoding="utf-8", newline="") as file:
+            file.write(code)
     container = os.path.join(work, f"{name}.mrsc")
     run(sys.executable, os.path.join(tools, "mrhi_container.py"), "--dxil", dxil, "--msl", msl,
         module, source, reflection, container)
@@ -249,6 +268,11 @@ def check():
                 sys.exit(f"{name}.wgsl uses {word}: {instead}")
         if data is None or text.encode("utf-8") not in data:
             stale.append(name)
+            continue
+        with open(os.path.join(folder(name), f"{name}.json"), encoding="utf-8") as file:
+            entries = len(json.load(file)["entries"])
+        if data.count((METAL_INCLUDE + NO_CONTRACTION).encode("utf-8")) != entries:
+            sys.exit(f"{name}.container: an entry's MSL leaves contraction on (run gen_kernels.py)")
     if stale:
         sys.exit(f"stale kernel containers (run gen_kernels.py): {' '.join(stale)}")
     found = stamp_problems()

@@ -233,6 +233,10 @@ static void TestPcg4d(Gpu* gpu)
     def.allocator = (mvfxAllocator){.alloc = Allocate, .free = Free};
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "the object");
+    if (kernels == NULL)
+    {
+        return;
+    }
     CHECK(AwaitReady(gpu, kernels), "its pipelines built");
     uint32_t* words = calloc(WORDS * 4, sizeof *words);
     CHECK(words != NULL && Hash(gpu, kernels, words), "pcg4d dispatched and read back");

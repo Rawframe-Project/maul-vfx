@@ -331,29 +331,29 @@ fn gjk(a: Poly, b: Poly, s: ptr<function, Simplex>, v: ptr<function, vec3<f32>>,
 }
 
 // The witnesses of a simplex's weighted point: a's and b's.
-fn witnesses(a: Poly, b: Poly, s: Simplex, onA: ptr<function, vec3<f32>>,
+fn witnesses(a: Poly, b: Poly, s: ptr<function, Simplex>, onA: ptr<function, vec3<f32>>,
              onB: ptr<function, vec3<f32>>) {
     *onA = vec3<f32>(0.0);
     *onB = vec3<f32>(0.0);
-    for (var i = 0u; i < s.count; i++) {
-        *onA += s.weight[i] * polyVertex(a, s.p[i].a);
-        *onB += s.weight[i] * polyVertex(b, s.p[i].b);
+    for (var i = 0u; i < (*s).count; i++) {
+        *onA += (*s).weight[i] * polyVertex(a, (*s).p[i].a);
+        *onB += (*s).weight[i] * polyVertex(b, (*s).p[i].b);
     }
 }
 
 // How far w is from the simplex's span: its point, line or plane.
-fn offSpan(s: Simplex, w: vec3<f32>) -> f32 {
-    let d = w - s.p[0].w;
-    if (s.count == 1u) {
+fn offSpan(s: ptr<function, Simplex>, w: vec3<f32>) -> f32 {
+    let d = w - (*s).p[0].w;
+    if ((*s).count == 1u) {
         return sqrt(dot3(d, d));
     }
-    let ab = s.p[1].w - s.p[0].w;
-    if (s.count == 2u) {
+    let ab = (*s).p[1].w - (*s).p[0].w;
+    if ((*s).count == 2u) {
         let n = cross(ab, d);
         let length = dot3(ab, ab);
         return select(0.0, sqrt(dot3(n, n) / length), length > 0.0);
     }
-    let n = cross(ab, s.p[2].w - s.p[0].w);
+    let n = cross(ab, (*s).p[2].w - (*s).p[0].w);
     let area = sqrt(dot3(n, n));
     return select(0.0, abs(dot3(d, n)) / area, area > 0.0);
 }
@@ -382,7 +382,7 @@ fn blow(a: Poly, b: Poly, s: ptr<function, Simplex>) -> bool {
             for (var i = 0u; i < (*s).count; i++) {
                 reach = max(reach, sqrt(dot3((*s).p[i].w, (*s).p[i].w)));
             }
-            if (offSpan(*s, p.w) > 1e-6 * reach) {
+            if (offSpan(s, p.w) > 1e-6 * reach) {
                 (*s).p[(*s).count] = p;
                 (*s).count += 1u;
                 grown = true;
@@ -437,15 +437,15 @@ fn addTriangle(e: ptr<function, Epa>, i: u32, j: u32, k: u32) -> bool {
 }
 
 // Starts EPA's polytope from a tetrahedron, its faces turned outward.
-fn startEpa(e: ptr<function, Epa>, s: Simplex) -> bool {
+fn startEpa(e: ptr<function, Epa>, s: ptr<function, Simplex>) -> bool {
     (*e).pointCount = 4u;
     (*e).faceCount = 0u;
     for (var i = 0u; i < 4u; i++) {
-        (*e).w[i] = s.p[i].w;
-        (*e).vertices[i] = s.p[i].a | (s.p[i].b << 8u);
+        (*e).w[i] = (*s).p[i].w;
+        (*e).vertices[i] = (*s).p[i].a | ((*s).p[i].b << 8u);
     }
-    let n = cross(s.p[1].w - s.p[0].w, s.p[2].w - s.p[0].w);
-    let flip = dot3(n, s.p[3].w - s.p[0].w) > 0.0;
+    let n = cross((*s).p[1].w - (*s).p[0].w, (*s).p[2].w - (*s).p[0].w);
+    let flip = dot3(n, (*s).p[3].w - (*s).p[0].w) > 0.0;
     let b = select(1u, 2u, flip);
     let c = select(2u, 1u, flip);
     return addTriangle(e, 0u, b, c) && addTriangle(e, 0u, 3u, b) && addTriangle(e, b, 3u, c) &&
@@ -612,11 +612,11 @@ fn penetration(a: Poly, b: Poly, s: ptr<function, Simplex>) -> Meet {
     var out = Meet(vec3<f32>(0.0, 1.0, 0.0), 0.0, vec3<f32>(0.0), vec3<f32>(0.0), false);
     var onA = vec3<f32>(0.0);
     var onB = vec3<f32>(0.0);
-    witnesses(a, b, *s, &onA, &onB);
+    witnesses(a, b, s, &onA, &onB);
     out.onA = onA;
     out.onB = onB;
     var e: Epa;
-    if (!blow(a, b, s) || !startEpa(&e, *s)) {
+    if (!blow(a, b, s) || !startEpa(&e, s)) {
         return out;
     }
     // The gain's floor: a millionth of the difference's reach (the core's
@@ -645,7 +645,7 @@ fn penetration(a: Poly, b: Poly, s: ptr<function, Simplex>) -> Meet {
     }
     var v = vec3<f32>(0.0);
     _ = nearestOf(&face, &v);
-    witnesses(a, b, face, &onA, &onB);
+    witnesses(a, b, &face, &onA, &onB);
     out.onA = onA;
     out.onB = onB;
     out.normal = -e.normals[f];
@@ -675,7 +675,7 @@ fn convexSearch(a: Poly, b: Poly, margin: f32, deep: bool, out: ptr<function, Me
     }
     var onA = vec3<f32>(0.0);
     var onB = vec3<f32>(0.0);
-    witnesses(a, b, s, &onA, &onB);
+    witnesses(a, b, &s, &onA, &onB);
     let normal = select(vec3<f32>(0.0, 1.0, 0.0), v / distance, distance > 0.0);
     *out = Meet(normal, distance, onA, onB, capped);
     return true;

@@ -22,12 +22,12 @@ struct Principal {
     rotation: vec4<f32>,
 }
 
-// The principal frame of an inertia (xx, yy, zz, xy, xz, yz), as the
-// core's mvfxPrincipalOf in binary32.
-fn principalOf(inertia: array<f32, 6>) -> Principal {
-    var a = array<vec3<f32>, 3>(vec3<f32>(inertia[0], inertia[3], inertia[4]),
-                                vec3<f32>(inertia[3], inertia[1], inertia[5]),
-                                vec3<f32>(inertia[4], inertia[5], inertia[2]));
+// The principal frame of a mass's inertia (xx, yy, zz, xy, xz, yz), as
+// the core's mvfxPrincipalOf in binary32.
+fn principalOf(m: Mass) -> Principal {
+    var a = array<vec3<f32>, 3>(vec3<f32>(m.inertia[0], m.inertia[3], m.inertia[4]),
+                                vec3<f32>(m.inertia[3], m.inertia[1], m.inertia[5]),
+                                vec3<f32>(m.inertia[4], m.inertia[5], m.inertia[2]));
     var v = array<vec3<f32>, 3>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0),
                                 vec3<f32>(0.0, 0.0, 1.0));
     for (var sweep = 0u; sweep < MOST_SWEEPS; sweep++) {
@@ -202,10 +202,10 @@ fn residualTurn(i: u32, inv: f32, invMid: f32, tau: f32, t: ptr<function, vec4<f
 // flowTurned, or about its angular velocity (turnBy) for a body of one
 // moment about every axis, or one the flow does not apply to (one of no
 // volume).
-fn flowBody(b: ptr<function, Body>, inertia: array<f32, 6>, q: vec4<f32>, t: f32) {
+fn flowBody(b: ptr<function, Body>, mass: Mass, q: vec4<f32>, t: f32) {
     let w = (*b).moving.turning.angular;
     var turned = Turning();
-    if (flowTurned(principalOf(inertia), t, q, w, &turned)) {
+    if (flowTurned(principalOf(mass), t, q, w, &turned)) {
         (*b).moving.turning.orientation = turned.orientation;
         (*b).moving.turning.angular = turned.angular;
     } else {

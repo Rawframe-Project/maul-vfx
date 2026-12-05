@@ -301,7 +301,7 @@ fn splatCells(@builtin(global_invocation_id) id: vec3<u32>) {
         values[f] = fields[gas.cells[root.now][f] + point];
     }
     for (var i = nextOf(&walk); i != NONE; i = nextOf(&walk)) {
-        let near = nearest(3u, keptPlace(i));
+        var near = nearest(3u, keptPlace(i));
         for (var c = 0u; c < 8u; c++) {
             if (near.at[c] == point) {
                 for (var f = 0u; f < 3u; f++) {
@@ -349,7 +349,7 @@ fn splatFaces(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = gas.faces[root.now][k] + point;
     var face = fields[i];
     for (var p = nextOf(&walk); p != NONE; p = nextOf(&walk)) {
-        let near = nearest(k, keptPlace(p));
+        var near = nearest(k, keptPlace(p));
         let v = keptVelocity(p)[k];
         for (var c = 0u; c < 8u; c++) {
             if (near.at[c] == point) {
