@@ -73,6 +73,7 @@ The one internal header a public suite may include is `src/test_hooks.h`. Its fu
 | `package` | The installed shared library used by `samples/minimal`, and the static library's size. | code changes |
 | `gcc-rhi` | The `linux-gcc-14-rhi` preset built, not run: the GPU part and its tests under GCC 14 with warnings as errors, since every cell that runs the GPU part is Clang and GCC warns where Clang does not. | code changes |
 | `msvc-headers` | The public headers under MSVC's `cl` as C17 and C++17 (`cmake/HeaderCheck`). | code changes |
+| `msl` | Every kernel container's MSL compiled by Xcode's `metal` on a macOS runner (`tools/check_msl.py`), since no cell builds the GPU part on macOS. | code changes |
 | `web-emscripten` | The suites under Node, and the library's size. | code changes |
 | `fuzz` | Both fuzz targets, 30 seconds each on a pull request and 300 elsewhere; the fixtures written again by the library. | code changes |
 | `extended` | The GPU part's suites on lavapipe, `linux-rhi-lavapipe` and `linux-rhi-lavapipe-asan`, up to two hours. | nightly and by hand |

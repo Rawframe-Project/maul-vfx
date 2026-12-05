@@ -274,7 +274,8 @@ fn eigenvalue(m: array<f32, 6>, axes: u32, low: f32) -> f32 {
 
 // The distance at a point from its sums, a particle within its reach, in
 // cells (DistanceOf).
-fn distanceOf(sums: Sums) -> f32 {
+fn distanceOf(gathered: Sums) -> f32 {
+    var sums = gathered;
     let mean = sums.offset / sums.weight;
     let low = surface.shape.z;
     let high = surface.shape.w;

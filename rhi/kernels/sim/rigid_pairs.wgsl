@@ -106,7 +106,8 @@ fn storeMoved(i: u32, b: Solid) {
 
 // Body i's solve, its units' exponents in its last word, the mass's in
 // the low 16 bits and the length's in the high 16.
-fn storeSolid(i: u32, b: Solid) {
+fn storeSolid(i: u32, solid: Solid) {
+    var b = solid;
     let at = solidAt(i);
     storeMoved(i, b);
     blocks[at + 20u] = bitcast<u32>(b.inverseMass);
@@ -325,7 +326,7 @@ fn pairEnd(i: u32, tick: u32, still: f32, found: vec3<u32>) {
     }
     var b = loadBody(i);
     let body = loadSolid(i);
-    let list = loadWorld(i);
+    var list = loadWorld(i);
     b.moving.place = body.x;
     b.moving.velocity = body.v;
     b.moving.turning.angular = body.w;

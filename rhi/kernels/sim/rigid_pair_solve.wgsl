@@ -149,10 +149,11 @@ fn leverOf(b: Solid, on: vec3<f32>, n: vec3<f32>, balance: f32, impulse: f32) ->
 }
 
 // How far a body's spread reaches along unit u times sign, 0 at least.
-fn spreadReach(spread: array<vec3<f32>, 8>, count: u32, u: vec3<f32>, sign: f32) -> f32 {
+fn spreadReach(held: PairPatch, ofA: bool, u: vec3<f32>, sign: f32) -> f32 {
+    var p = held;
     var reach = 0.0;
-    for (var i = 0u; i < count; i++) {
-        reach = max(reach, sign * dot3(spread[i], u));
+    for (var i = 0u; i < p.count; i++) {
+        reach = max(reach, sign * dot3(select(p.spreadB[i], p.spreadA[i], ofA), u));
     }
     return reach;
 }
@@ -173,8 +174,8 @@ fn rubPair(a: ptr<function, Solid>, b: ptr<function, Solid>, p: PairPatch,
         return;
     }
     *rubbed += holding;
-    let la = leverOf(*a, p.onA, p.n, p.load * spreadReach(p.spreadA, p.count, u, 1.0), *rubbed);
-    let lb = leverOf(*b, p.onB, p.n, p.load * spreadReach(p.spreadB, p.count, u, -1.0), *rubbed);
+    let la = leverOf(*a, p.onA, p.n, p.load * spreadReach(p, true, u, 1.0), *rubbed);
+    let lb = leverOf(*b, p.onB, p.n, p.load * spreadReach(p, false, u, -1.0), *rubbed);
     let lambda = slid / (bodyWeight(*a, (*a).q, la, u) + bodyWeight(*b, (*b).q, lb, u));
     bodyPush(a, (*a).q, la, -lambda * u, false);
     bodyPush(b, (*b).q, lb, lambda * u, false);
@@ -191,8 +192,8 @@ fn slowPair(a: ptr<function, Solid>, b: ptr<function, Solid>, p: PairPatch,
     }
     let u = v / speed;
     let limit = params.rigidContact.z * p.pressed;
-    let la = leverOf(*a, p.onA, p.n, p.pressed * spreadReach(p.spreadA, p.count, u, 1.0), limit);
-    let lb = leverOf(*b, p.onB, p.n, p.pressed * spreadReach(p.spreadB, p.count, u, -1.0), limit);
+    let la = leverOf(*a, p.onA, p.n, p.pressed * spreadReach(p, true, u, 1.0), limit);
+    let lb = leverOf(*b, p.onB, p.n, p.pressed * spreadReach(p, false, u, -1.0), limit);
     let stop = speed / (bodyWeight(*a, (*a).q, la, u) + bodyWeight(*b, (*b).q, lb, u));
     let j = min(stop, max(limit - *slowed, 0.0));
     *slowed += j;

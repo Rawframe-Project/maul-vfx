@@ -250,6 +250,23 @@ jobs:
           cmake -S cmake/HeaderCheck -B out/headers
           cmake --build out/headers --config Release
 
+  # Every kernel container's MSL compiled by Xcode's metal, as Maul RHI's
+  # Metal driver compiles it: no cell builds the GPU part on macOS, and the
+  # container tools check the MSL's text only.
+  msl:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The containers' MSL under metal
+        run: python3 tools/check_msl.py
+
   # The library under Emscripten, the suites in Node, and the static
   # library's size, reported, not gated. The CI image has no Emscripten, so
   # this job uses the runner and the emsdk action.
@@ -442,8 +459,8 @@ jobs:
   # ruleset.
   required:
     if: always()
-    needs: [changes, docs, zizmor, checks, build, package, gcc-rhi, msvc-headers, web-emscripten, fuzz,
-            extended, windows-d3d12, prune-caches]
+    needs: [changes, docs, zizmor, checks, build, package, gcc-rhi, msvc-headers, msl, web-emscripten,
+            fuzz, extended, windows-d3d12, prune-caches]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

@@ -619,11 +619,6 @@ fn gatherContacts(x: vec3<f32>, q: vec4<f32>, x0: vec3<f32>, q0: vec4<f32>, s: S
     return list;
 }
 
-// The inverse inertia times v, in the world.
-fn inverseInertiaTimes(b: Solid, v: vec3<f32>) -> vec3<f32> {
-    return rotate(b.q, symmetricTimes(b.inverse, rotate(conjugate(b.q), v)));
-}
-
 // v in the body's length unit.
 fn inLength(b: Solid, v: vec3<f32>) -> vec3<f32> {
     return ldexp(v, vec3<i32>(-b.lengthUnit));
@@ -657,7 +652,7 @@ fn bodyAcross(b: Solid, d: vec3<f32>, n: vec3<f32>) -> f32 {
 
 fn bodyWeight(b: Solid, q: vec4<f32>, on: vec3<f32>, n: vec3<f32>) -> f32 {
     let c = cross(inLength(b, on), rotate(conjugate(q), n));
-    return b.inverseMass + dot3(c, symmetricTimes(b.inverse, c));
+    return b.inverseMass + dot3(c, inverseTimes(b, c));
 }
 
 // The most a patch's friction against turning takes, as the core's
@@ -679,7 +674,7 @@ const MOST_TURN: i32 = 60;
 // The turn an impulse u at the body's point on (pose q) gives it, in its
 // frame, in its units, held at 2^MOST_TURN a component, as the core's TurnOf.
 fn turnOf(b: Solid, q: vec4<f32>, on: vec3<f32>, u: vec3<f32>) -> vec3<f32> {
-    let turned = rotate(q, symmetricTimes(b.inverse, cross(inLength(b, on), rotate(conjugate(q), u))));
+    let turned = rotate(q, inverseTimes(b, cross(inLength(b, on), rotate(conjugate(q), u))));
     let exponent = frexp(max(abs(turned.x), max(abs(turned.y), abs(turned.z)))).exp;
     let shift = select(-b.lengthUnit, MOST_TURN - exponent, exponent - b.lengthUnit > MOST_TURN);
     return ldexp(turned, vec3<i32>(shift));
@@ -718,7 +713,8 @@ fn lever(r: vec3<f32>, n: vec3<f32>, balance: f32, impulse: f32) -> vec3<f32> {
 }
 
 // How far a patch reaches from its center along unit u, 0 at least.
-fn patchReach(p: Patch, u: vec3<f32>) -> f32 {
+fn patchReach(held: Patch, u: vec3<f32>) -> f32 {
+    var p = held;
     var reach = 0.0;
     for (var i = 0u; i < p.spreadCount; i++) {
         reach = max(reach, dot3(p.spread[i], u));

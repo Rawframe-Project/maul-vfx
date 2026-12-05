@@ -3268,6 +3268,11 @@ int RunSuite(SceneSuite suite, const int* suiteFailures)
     def.device = gpu.device;
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && AwaitReady(&gpu, kernels), "kernels");
+    if (kernels == NULL)
+    {
+        Close(&gpu);
+        return 1;
+    }
     CHECK(MakeFill(&gpu), "the depth-writing pipeline");
     WarmUp(&gpu, kernels);
     s_warm = true;
