@@ -6,6 +6,25 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.16.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.0...v0.16.1) (2026-12-05)
+
+This release makes the GPU part's step of many particles cheaper. The
+simulation's results, the golden hashes, the effect file format and the
+GPU part's tolerances are unchanged.
+
+### Changed
+
+- **The GPU part steps many particles faster.** A step now spawns an
+  emitter's births in a pass of their own before the pass that moves the
+  surviving particles into place, which no longer carries the births'
+  long code and so runs many more workgroups at once. In the GPU
+  differential on an NVIDIA GeForce RTX 5080 under Direct3D 12, a million
+  sprites' simulation takes 0.850 ms, down from 1.678 ms, and their
+  simulation and quads 1.637 ms, down from 2.322 ms. An emitter's step
+  records one pass more, so `mvfxGpuSim_GetEmitterPasses` counts one more
+  for each emitter
+  ([#369](https://github.com/Rawframe-Project/maul-vfx/pull/369)).
+
 ## [0.16.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.15.0...v0.16.0) (2026-12-04)
 
 This release lets a host stop an instance at a moment of its clock,
