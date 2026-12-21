@@ -681,7 +681,7 @@ extern "C"
         // Units' stretch constraints torn.
         uint64_t tearCount;
         // Points of units with more self-collision candidates than
-        // selfContacts, once a step each.
+        // maxSelfContacts, once a step each.
         uint64_t selfContactCappedPointCount;
         // Rigid particles' contacts past MVFX_MAX_RIGID_CONTACTS in a
         // substep, the shallowest dropped.

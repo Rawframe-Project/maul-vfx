@@ -56,7 +56,7 @@ mvfxGpuSimDef mvfxDefaultGpuSimDef(void)
 // keep body contacts.
 MVFX_NODISCARD static bool MeetsBodies(const mvfxEmitterView* view)
 {
-    return (view->features & MVFX_FEATURE_COLLISION) != 0 && view->rigid.bodyContacts > 0;
+    return (view->features & MVFX_FEATURE_COLLISION) != 0 && view->rigid.maxBodyContacts > 0;
 }
 
 // The least power of two at least n.
@@ -81,7 +81,7 @@ static uint64_t RigidPairWords(const mvfxEmitterView* view, int32_t capacity)
         return 0u;
     }
     uint64_t c = (uint64_t)capacity;
-    uint64_t room = (uint64_t)view->rigid.bodyContacts * c;
+    uint64_t room = (uint64_t)view->rigid.maxBodyContacts * c;
     return MVFX_RIGID_BODY_WORDS * c + 2u * PowerAbove(c) + MVFX_RIGID_PAIR_WORDS * room +
            4u * room + 2u * PowerAbove(2u * room) + 2u * PowerAbove(room);
 }

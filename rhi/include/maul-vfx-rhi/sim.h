@@ -71,7 +71,7 @@ extern "C"
     // ribbons and beams, whose points the CPU path takes before contacts
     // move the births. Rigid particles (MVFX_FEATURE_RIGID) are refused
     // beside anything that kills within a step. Bodies that meet
-    // each other (bodyContacts above 0) run an emitter's step in one workgroup
+    // each other (maxBodyContacts above 0) run an emitter's step in one workgroup
     // (its pairs found and solved colour by colour, its sleepers woken by
     // touch and its islands settled, as the CPU path's), so they use one
     // compute unit of the device however many there are. gas names the
@@ -273,7 +273,7 @@ extern "C"
     /// link of its most (mvfxPlexusDef.maxLinks: the links, and the
     /// scratch their output takes) and 48 for its numbers; one of units
     /// that collide with themselves 28 bytes a particle of its capacity
-    /// and 4 more a candidate of its most (mvfxUnitDef.selfContacts),
+    /// and 4 more a candidate of its most (mvfxUnitDef.maxSelfContacts),
     /// 18,432 a block of 1,024 of them for its self grid's sorted keys and
     /// digit counts, and 112 for its numbers and counts; one whose forces
     /// follow a gas 4 bytes a face of each gas it follows (each axis's

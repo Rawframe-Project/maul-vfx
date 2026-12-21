@@ -325,7 +325,7 @@ static int Updates(void)
     grid.values = baked;
     static const mvfxForce field = {.kind = mvfx_forceVectorField,
                                     .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
-                                    .boxSize = {8.0f, 8.0f, 8.0f},
+                                    .halfExtents = {4.0f, 4.0f, 4.0f},
                                     .boxRotation = {0, 0, 0, 1},
                                     .border = mvfx_borderRepeat};
     mvfxEmitterDef fielded = sprite;
@@ -596,7 +596,7 @@ static int Broadphase(void)
                                       .shape = mvfx_rigidSphere,
                                       .density = 1.0f,
                                       .substeps = 1,
-                                      .bodyContacts = 8};
+                                      .maxBodyContacts = 8};
         bodies.collision.enable = true;
         Measure best = {-1.0, -1.0};
         int32_t live = 0;

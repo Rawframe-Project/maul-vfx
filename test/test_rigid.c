@@ -2191,10 +2191,10 @@ static void TestChecks(void)
             bad.rigid.staticFriction = 0.1f;
             break;
         case 5:
-            bad.rigid.bodyContacts = MVFX_MAX_BODY_CONTACTS + 1;
+            bad.rigid.maxBodyContacts = MVFX_MAX_BODY_CONTACTS + 1;
             break;
         case 6:
-            bad.rigid.bodyContacts = -1;
+            bad.rigid.maxBodyContacts = -1;
             break;
         case 7:
             bad.unit = (mvfxUnitDef){.kind = mvfx_unitChain,

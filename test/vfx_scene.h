@@ -293,7 +293,7 @@ static inline void BuildRigidScene(mvfxContext* context)
                                         .restitution = 0.3f,
                                         .staticFriction = 0.5f,
                                         .dynamicFriction = 0.3f,
-                                        .bodyContacts = 8,
+                                        .maxBodyContacts = 8,
                                         .hull = hullMesh};
         emitter->collision.enable = true;
         emitter->colliders = ground;
@@ -861,7 +861,7 @@ static inline void BuildScene(mvfxContext* context)
          .point = {0, 3, 0},
          .strength = {.kind = mvfx_sourceRange, .range = {3.0f, 3.0f}},
          .grid = fieldGrid,
-         .boxSize = {4, 2, 6},
+         .halfExtents = {2.0f, 1.0f, 3.0f},
          .boxRotation = {0.6f, 0, 0, 0.8f},
          .border = mvfx_borderRepeat},
     };
@@ -1351,7 +1351,7 @@ static inline void BuildScene(mvfxContext* context)
                                           .pinFirst = true,
                                           .selfThickness = 0.5f,
                                           .selfFriction = 0.3f,
-                                          .selfContacts = 6,
+                                          .maxSelfContacts = 6,
                                           .attach = mvfx_attachInstance};
     chainEmitters[1].space = mvfx_spaceLocal;
     chainEmitters[1].rate = 3.0f;

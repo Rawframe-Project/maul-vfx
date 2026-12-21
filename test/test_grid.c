@@ -88,7 +88,7 @@ static void FieldAt(mvfxContext* context, mvfxGridId grid, mvfxGridBorder border
     mvfxForce force = {.kind = mvfx_forceVectorField,
                        .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}},
                        .grid = grid,
-                       .boxSize = {size, size, size},
+                       .halfExtents = {0.5f * size, 0.5f * size, 0.5f * size},
                        .boxRotation = {0, 0, 0, 1},
                        .border = border};
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
@@ -480,7 +480,7 @@ static void TestBusy(void)
     mvfxForce force = {.kind = mvfx_forceVectorField,
                        .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}},
                        .grid = grid,
-                       .boxSize = {1, 1, 1},
+                       .halfExtents = {0.5f, 0.5f, 0.5f},
                        .boxRotation = {0, 0, 0, 1}};
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
     emitter.forces = &force;

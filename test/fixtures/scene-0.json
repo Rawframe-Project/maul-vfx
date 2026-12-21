@@ -1,5 +1,5 @@
 {
-  "format": 6,
+  "format": 7,
   "effect": {
     "emitters": [
       {
@@ -425,7 +425,6 @@
           {
             "point": [0.0, 3.0, 0.0],
             "grid": "scene grid",
-            "boxSize": [4.0, 2.0, 6.0],
             "boxRotation": [0.6, 0.0, 0.0, 0.8],
             "strength": {
               "range": {
@@ -436,7 +435,8 @@
             },
             "kind": "mvfx_forceVectorField",
             "space": "mvfx_spaceLocal",
-            "border": "mvfx_borderRepeat"
+            "border": "mvfx_borderRepeat",
+            "halfExtents": [2.0, 1.0, 3.0]
           }
         ],
         "collision": {

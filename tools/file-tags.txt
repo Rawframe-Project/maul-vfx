@@ -115,7 +115,7 @@ mvfxForce
     13  tightness              f32          = 00000000
     14  noise                  mvfxNoise
     15  grid                   grid         = ffffffff
-    16  boxSize                f32[3]       = 000000000000000000000000
+    retired 16
     17  boxRotation            f32[4]       = 00000000000000000000000000000000
     retired 18
     19  gas                    i32          = 00000000
@@ -124,6 +124,7 @@ mvfxForce
     22   space  i32  = 00000000
     23   fieldMode  i32  = 00000000
     24   border  i32  = 00000000
+    25   halfExtents  f32[3]  = 000000000000000000000000
 
 mvfxGasSplat
     1   enable       bool  = 00
@@ -372,7 +373,7 @@ mvfxUnitDef
     15  tangentDrag          f32     = 00000000
     16  selfThickness        f32     = 00000000
     17  selfFriction         f32     = 00000000
-    18  selfContacts         i32     = 00000000
+    18  maxSelfContacts      i32     = 00000000
     19  tearStrain           f32     = 00000000
     retired 20
     21  attachFrameCapacity  i32     = 00000000
@@ -387,7 +388,7 @@ mvfxRigidDef
     5   restitution      f32   = 00000000
     6   staticFriction   f32   = 00000000
     7   dynamicFriction  f32   = 00000000
-    8   bodyContacts     i32   = 00000000
+    8   maxBodyContacts  i32   = 00000000
     9   hull             mesh  = ffffffff
     10  sleepSpeed       f32   = cdcc4c3d
     11  sleepTime        f32   = 0000003f

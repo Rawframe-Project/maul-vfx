@@ -82,7 +82,7 @@ static mvfxEmitterDef Sheets(float thickness, Kick* kick)
                                  .downDirection = {0, 0, 1},
                                  .substeps = 8,
                                  .selfThickness = thickness,
-                                 .selfContacts = 8};
+                                 .maxSelfContacts = 8};
     static mvfxHostModule module;
     module = (mvfxHostModule){.stage = mvfx_stageBeforeMotion, .function = KickOnce, .user = kick};
     emitter.hostModules = &module;
@@ -353,12 +353,12 @@ static void TestCapped(void)
     static Kick none;
     none = (Kick){.first = 1000};
     mvfxEmitterDef emitter = Sheets(0.6f, &none);
-    emitter.unit.selfContacts = 1;
+    emitter.unit.maxSelfContacts = 1;
     Open(&emitter, places, 2);
     Steps(2);
     CHECK(Stats().selfContactCappedPointCount > 0, "capped");
     mvfxDestroyContext(s_scene.context);
-    emitter.unit.selfContacts = MVFX_MAX_NEIGHBORS;
+    emitter.unit.maxSelfContacts = MVFX_MAX_NEIGHBORS;
     Open(&emitter, places, 2);
     Steps(2);
     CHECK(Stats().selfContactCappedPointCount == 0, "not capped");
@@ -402,10 +402,10 @@ static void TestChecks(void)
             u->selfFriction = NAN;
             break;
         case 6:
-            u->selfContacts = 0;
+            u->maxSelfContacts = 0;
             break;
         default:
-            u->selfContacts = MVFX_MAX_NEIGHBORS + 1;
+            u->maxSelfContacts = MVFX_MAX_NEIGHBORS + 1;
             break;
         }
         // Past a named bound: mvfx_errorLimit.
@@ -415,11 +415,11 @@ static void TestChecks(void)
     CHECK(refused == 8, "every check");
     emitter = Sheets(MVFX_MAX_EXTENT, &none);
     emitter.unit.selfFriction = 1.0f;
-    emitter.unit.selfContacts = MVFX_MAX_NEIGHBORS;
+    emitter.unit.maxSelfContacts = MVFX_MAX_NEIGHBORS;
     CHECK(mvfxCreateEffect(context, &def, &effect, NULL) == mvfx_success, "the bounds");
     emitter = Sheets(0.0f, &none);
     emitter.unit.selfFriction = NAN;
-    emitter.unit.selfContacts = -4;
+    emitter.unit.maxSelfContacts = -4;
     CHECK(mvfxCreateEffect(context, &def, &effect, NULL) == mvfx_success, "none, unread");
     mvfxDestroyContext(context);
 }

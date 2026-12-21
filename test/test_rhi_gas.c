@@ -662,7 +662,7 @@ static void TestForces(Gpu* gpu, mvfxGpu* kernels)
                                   .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
                                   .fieldMode = mvfx_fieldVelocity,
                                   .tightness = 3.0f,
-                                  .boxSize = {1.6f, 1.6f, 1.6f},
+                                  .halfExtents = {0.8f, 0.8f, 0.8f},
                                   .boxRotation = {0, 0, 0, 1},
                                   .border = mvfx_borderClamp}};
     mvfxGasDef gas = Plume(16, 24, 16, &s_sphere);

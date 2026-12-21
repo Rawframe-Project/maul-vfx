@@ -232,7 +232,7 @@ static void TestPileWakes(void)
     // as it falls, wakes both as it lands, and the three sleep stacked.
     OpenContext();
     mvfxEmitterDef boxes = Boxes();
-    boxes.rigid.bodyContacts = 8;
+    boxes.rigid.maxBodyContacts = 8;
     Play(&boxes);
     static const double stack[6] = {0, 0.5, 0, 0, 1.501, 0};
     Spawn(stack, 2);
@@ -331,7 +331,7 @@ static void Landing(int32_t count, const double* places, float big, float bounce
 {
     OpenContext();
     mvfxEmitterDef boxes = Boxes();
-    boxes.rigid.bodyContacts = 8;
+    boxes.rigid.maxBodyContacts = 8;
     boxes.rigid.restitution = bounce;
     boxes.rigid.sleepSpeed = sleeps ? boxes.rigid.sleepSpeed : 0.0f;
     Play(&boxes);
@@ -391,7 +391,7 @@ static void TestFarPileSleeps(void)
     mvfxEmitterDef boxes = Boxes();
     boxes.capacity = 6;
     boxes.hostSpawnCapacity = 6;
-    boxes.rigid.bodyContacts = 8;
+    boxes.rigid.maxBodyContacts = 8;
     Play(&boxes);
     static const double stacks[12] = {0, 0.5, 0, 0, 1.501, 0, 4, 0.5, 0, 4, 1.501, 0};
     Spawn(stacks, 4);

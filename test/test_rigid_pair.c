@@ -97,7 +97,7 @@ static mvfxEmitterDef Bodies(mvfxRigidShape shape, bool gravity)
     emitter.motion.gravity[2] = 0.0f;
     emitter.size = (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {1, 1, 1}, .max = {1, 1, 1}};
     emitter.rigid = (mvfxRigidDef){
-        .enable = true, .shape = shape, .density = 1.0f, .substeps = 8, .bodyContacts = 8};
+        .enable = true, .shape = shape, .density = 1.0f, .substeps = 8, .maxBodyContacts = 8};
     emitter.collision.enable = true;
     emitter.colliders = gravity ? &s_ground : NULL;
     emitter.colliderCount = gravity ? 1 : 0;
@@ -242,7 +242,7 @@ static void TestThrough(void)
     static const double places[6] = {-1, 0, 0, 0.5, 0, 0};
     static const float velocities[6] = {2, 0, 0, 0, 0, 0};
     mvfxEmitterDef emitter = Bodies(mvfx_rigidSphere, false);
-    emitter.rigid.bodyContacts = 0;
+    emitter.rigid.maxBodyContacts = 0;
     Open(&emitter, places, velocities, NULL, 2);
     Steps(60);
     CHECK(fabsf(V(0, 0) - 2.0f) <= 1e-4f && X(0, 0) > 0.9f && fabsf(V(1, 0)) <= 1e-6f,
@@ -365,7 +365,7 @@ static void TestPairsFound(void)
     emitter.capacity = MIXED;
     emitter.hostSpawnCapacity = MIXED;
     emitter.rigid.substeps = 1;
-    emitter.rigid.bodyContacts = 64;
+    emitter.rigid.maxBodyContacts = 64;
     Open(&emitter, places, still, sizes, MIXED);
     Steps(1);
     static float x[3 * MIXED];
@@ -447,7 +447,7 @@ static void TestCandidatesCapped(void)
     emitter.capacity = BURST;
     emitter.hostSpawnCapacity = BURST;
     emitter.rigid.substeps = 1;
-    emitter.rigid.bodyContacts = MVFX_MAX_BODY_CONTACTS;
+    emitter.rigid.maxBodyContacts = MVFX_MAX_BODY_CONTACTS;
     OpenHosted(&emitter, places, still, NULL, BURST, false);
     Steps(2);
     static int32_t pairA[BURST * MVFX_MAX_BODY_CONTACTS];
@@ -480,7 +480,7 @@ static void TestLayoutFree(void)
         mvfxEmitterDef emitter = Bodies(mvfx_rigidSphere, true);
         emitter.capacity = room == 0 ? MIXED : 4000;
         emitter.hostSpawnCapacity = MIXED;
-        emitter.rigid.bodyContacts = 16;
+        emitter.rigid.maxBodyContacts = 16;
         for (int32_t i = 0; i < MIXED; ++i)
         {
             places[3 * i + 1] += 2.0;
@@ -714,7 +714,7 @@ static void TestPoolAndStrikes(void)
     // rest counted. Two spheres striking each other both count it.
     static const double faces[6] = {0, 0, 0, 0.99, 0, 0};
     mvfxEmitterDef boxes = Bodies(mvfx_rigidBox, false);
-    boxes.rigid.bodyContacts = 1;
+    boxes.rigid.maxBodyContacts = 1;
     Open(&boxes, faces, NULL, NULL, 2);
     Steps(2);
     CHECK(Stats().rigidContactsDropped > 0u, "the pool capped");

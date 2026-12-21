@@ -227,7 +227,7 @@ typedef struct mvfxEmitterState
     // Its units' self-collision room: a grid of the places at the step's
     // start (keeping no values), the places at a substep's start and each
     // point's move in a substep's pass (three arrays of the capacity each),
-    // each point's candidates (selfContacts each, of other points) and
+    // each point's candidates (maxSelfContacts each, of other points) and
     // their count; and the points whose candidates were capped.
     mvfxNeighborGrid selfGrid;
     // For rigid particles: seven arrays of the capacity, their places and
@@ -235,7 +235,7 @@ typedef struct mvfxEmitterState
     // inverse inertias and reaches; each one's flags (MVFX_RIGID_*); its
     // contacts with the world (MVFX_MAX_RIGID_CONTACTS each) and their
     // count; and for bodies meeting each other, a grid of their places and
-    // a pool of the contacts between them (bodyContacts a body) with its
+    // a pool of the contacts between them (maxBodyContacts a body) with its
     // count.
     float* rigidStart;
     float* rigidMass;

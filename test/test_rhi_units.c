@@ -523,7 +523,7 @@ static void TestSelfCollision(Gpu* gpu, mvfxGpu* kernels)
     mvfxEmitterDef emitter = Sheets(8, 4, 4);
     emitter.unit.selfThickness = 0.03f;
     emitter.unit.selfFriction = 0.3f;
-    emitter.unit.selfContacts = 16;
+    emitter.unit.maxSelfContacts = 16;
     Selves(gpu, kernels, &emitter, false, 0, "sheets colliding with each other");
     // In the world's space under a moving instance: the thickness scales
     // with it.
@@ -536,7 +536,7 @@ static void TestSelfCollision(Gpu* gpu, mvfxGpu* kernels)
     emitter.unit.pinFirst = true;
     emitter.unit.selfThickness = 0.08f;
     emitter.unit.selfFriction = 1.0f;
-    emitter.unit.selfContacts = 2;
+    emitter.unit.maxSelfContacts = 2;
     Selves(gpu, kernels, &emitter, false, 1, "pinned chains colliding, their candidates capped");
 }
 
