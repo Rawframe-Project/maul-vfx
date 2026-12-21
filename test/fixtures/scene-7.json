@@ -1,5 +1,5 @@
 {
-  "format": 7,
+  "format": 8,
   "effect": {
     "emitters": [
       {
@@ -91,7 +91,7 @@
         "size": [64, 16],
         "waveSpeed": 5.0,
         "damping": 0.1,
-        "space": "mvfx_gasWorld",
+        "space": "mvfx_volumeWorld",
         "closedWalls": 12
       },
       {

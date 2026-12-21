@@ -50,11 +50,11 @@
         .cellSize = 0.1f,                                                                          \
         .fillTime = 1.0f / 60.0f,                                                                  \
         .courant = 1.0f,                                                                           \
-        .space = mvfx_gasLocal,                                                                    \
+        .space = mvfx_volumeLocal,                                                                 \
         .substeps = 1,                                                                             \
         .pressureCycles = 4,                                                                       \
         .gravity = {0.0f, -9.81f, 0.0f},                                                           \
-        .gravitySpace = mvfx_gasWorld,                                                             \
+        .gravitySpace = mvfx_volumeWorld,                                                          \
         .surface = {.radius = 0.1f, .reach = 4.0f, .low = 0.4f, .high = 2.0f, .smoothing = 1},     \
     }
 
@@ -63,7 +63,7 @@
         .cookie = MVFX_WATER_DEF_COOKIE,                                                           \
         .size = {64, 64},                                                                          \
         .cellSize = 0.1f,                                                                          \
-        .space = mvfx_gasLocal,                                                                    \
+        .space = mvfx_volumeLocal,                                                                 \
         .closedWalls = 15,                                                                         \
         .waveSpeed = 1.0f,                                                                         \
         .damping = 0.5f,                                                                           \

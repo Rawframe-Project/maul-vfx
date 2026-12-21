@@ -35,12 +35,12 @@ enum
 static mvfxGasDef Gas(int32_t n, int32_t layers, int32_t cycles, mvfxGasAdvection advection)
 {
     static const mvfxGasSource sources[2] = {
-        {.shape = mvfx_gasSphere,
+        {.shape = mvfx_volumeSphere,
          .center = {0, -0.8f, 0},
          .radius = 0.2f,
          .density = 3,
          .temperature = 5},
-        {.shape = mvfx_gasBox,
+        {.shape = mvfx_volumeBox,
          .center = {0, -0.8f, 0},
          .halfExtents = {0.2f, 0.2f, 0.2f},
          .setsVelocity = true,

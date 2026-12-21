@@ -238,7 +238,7 @@ static mvfxCollider Slope(void)
 static mvfxWaterDef Lake(void)
 {
     static const mvfxWaterSource spring = {
-        .shape = mvfx_gasSphere, .center = {0.0f, 0.0f, 0.0f}, .radius = 0.3f, .rate = 0.25f};
+        .shape = mvfx_volumeSphere, .center = {0.0f, 0.0f, 0.0f}, .radius = 0.3f, .rate = 0.25f};
     mvfxWaterDef water = mvfxDefaultWaterDef();
     water.model = mvfx_waterShallow;
     water.size[0] = 40;

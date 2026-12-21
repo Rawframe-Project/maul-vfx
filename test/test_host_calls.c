@@ -308,7 +308,7 @@ static void WriteBack(const mvfxModuleCall* call, void* user)
     }
     s_target = NULL;
     static const mvfxView view = {.forward = {0, 0, -1}, .up = {0, 1, 0}};
-    static const mvfxTubeDef tube = {.sides = 3};
+    static const mvfxTubeShape tube = {.sides = 3};
     static const double eye[3] = {0, 0, 0};
     static _Alignas(16) unsigned char records[64];
     static _Alignas(16) unsigned char vertices[64];
@@ -714,7 +714,7 @@ static mvfxResult ExpandRibbons(mvfxContext* context)
 
 static mvfxResult ExpandTubes(mvfxContext* context)
 {
-    static const mvfxTubeDef tube = {.sides = 3};
+    static const mvfxTubeShape tube = {.sides = 3};
     return mvfxInstance_ExpandTubes(context, s_instance, 0, s_changeLayout, &s_view, &tube,
                                     &s_expand, &s_counts[0], &s_counts[1]);
 }

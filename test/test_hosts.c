@@ -642,7 +642,7 @@ static void Strips(Out* out)
                                        .indexCapacity = 8192,
                                        .scratch = scratch,
                                        .scratchBytes = (int64_t)sizeof scratch};
-    const mvfxTubeDef tube = {.sides = 5, .caps = true};
+    const mvfxTubeShape tube = {.sides = 5, .caps = true};
     for (int32_t k = 0; k < 4; ++k)
     {
         memset(vertices, 0, sizeof vertices);
@@ -764,7 +764,7 @@ static void Scenes(Out* out)
 static void Gases(Out* out)
 {
     mvfxContext* context = NewContext(out);
-    static const mvfxGasSource source = {.shape = mvfx_gasSphere,
+    static const mvfxGasSource source = {.shape = mvfx_volumeSphere,
                                          .center = {0.1f, -0.5f, 0.0f},
                                          .radius = 0.3f,
                                          .density = 1.3f,
@@ -886,7 +886,7 @@ static void Waters(Out* out)
     water.size[1] = 24;
     water.cellSize = 0.1f;
     water.waveSpeed = 0.9f;
-    water.space = mvfx_gasLocal;
+    water.space = mvfx_volumeLocal;
     mvfxInstanceId instance = NewInstance(out, context, NULL, 0, NULL, 0, &water, 1, false);
     const mvfxWaterPush stones[2] = {{.point = {0.37, 0.0, 0.71}, .radius = 0.31f, .depth = 0.07f},
                                      {.point = {0.1, 0.0, 0.5}, .radius = 0.2f, .depth = 0.03f}};

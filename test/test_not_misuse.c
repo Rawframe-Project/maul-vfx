@@ -358,7 +358,7 @@ static void TestOutputs(const Scene* s)
               vertices == 0 && indices == 0 && Zero(s_indices, sizeof s_indices) &&
               Filled(s_buffer, sizeof s_buffer, 0xEE),
           "mvfxInstance_ExpandRibbons");
-    static const mvfxTubeDef tube = {.sides = 4, .caps = false};
+    static const mvfxTubeShape tube = {.sides = 4, .caps = false};
     vertices = 7;
     indices = 7;
     Spoil();

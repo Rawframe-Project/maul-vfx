@@ -997,7 +997,7 @@ static uint32_t s_gpuCount[4];
 static bool s_ribbonPoints;
 static bool s_strips;
 static bool s_plexus;
-static mvfxTubeDef s_tube;
+static mvfxTubeShape s_tube;
 static bool s_sprites;
 static bool s_sheets;
 static int32_t s_recordEmitter;
@@ -1936,7 +1936,7 @@ static bool SameRibbonList(int64_t* writtenOut)
 
 // A float32 vector field of a record, its first three components (0 for
 // a field the layout lacks).
-static void VectorField(const uint8_t* record, mvfxField kind, double out[3])
+static void VectorField(const uint8_t* record, mvfxRecordField kind, double out[3])
 {
     for (int32_t k = 0; k < 3; ++k)
     {

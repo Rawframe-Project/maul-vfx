@@ -42,7 +42,7 @@ typedef struct Run
 // in the host's mode when hostMode.
 static Run Scene(bool hostMode)
 {
-    static const mvfxGasSource source = {.shape = mvfx_gasBox,
+    static const mvfxGasSource source = {.shape = mvfx_volumeBox,
                                          .center = {-0.6f, -1.0f, 0.0f},
                                          .halfExtents = {0.3f, 0.2f, 1.0f},
                                          .density = 1.0f,
@@ -55,7 +55,7 @@ static Run Scene(bool hostMode)
     mvfxGasDef gas = mvfxDefaultGasDef();
     gas.size[0] = SIDE;
     gas.size[1] = SIDE;
-    gas.space = mvfx_gasWorld;
+    gas.space = mvfx_volumeWorld;
     gas.sources = &source;
     gas.sourceCount = 1;
     gas.heatLift = 0.7f;

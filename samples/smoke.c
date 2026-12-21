@@ -34,7 +34,7 @@ static float s_embers[256][3];
 static mvfxEffectId MakeEffect(mvfxContext* context)
 {
     // The fire: smoke, fuel and heat at the bottom of the box.
-    static const mvfxGasSource fire = {.shape = mvfx_gasSphere,
+    static const mvfxGasSource fire = {.shape = mvfx_volumeSphere,
                                        .center = {0.0f, -2.0f, 0.0f},
                                        .radius = 0.3f,
                                        .density = 2.0f,
@@ -46,7 +46,7 @@ static mvfxEffectId MakeEffect(mvfxContext* context)
     gas.size[2] = NZ;
     gas.cellSize = CELL;
     gas.center[1] = 0.5f * CELL * NY;
-    gas.space = mvfx_gasWorld;
+    gas.space = mvfx_volumeWorld;
     gas.sources = &fire;
     gas.sourceCount = 1;
     gas.densityDecay = 0.1f;

@@ -88,7 +88,7 @@ static float* Distance(int64_t cells)
     return out;
 }
 
-static const mvfxGasSource s_source = {.shape = mvfx_gasSphere, .radius = 0.1f, .density = 1};
+static const mvfxGasSource s_source = {.shape = mvfx_volumeSphere, .radius = 0.1f, .density = 1};
 static const mvfxForce s_push = {.kind = mvfx_forceConstant,
                                  .strength = {.kind = mvfx_sourceRange, .range = {1, 1}},
                                  .vector = {1, 0, 0}};

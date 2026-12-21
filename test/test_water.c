@@ -144,7 +144,7 @@ static void Spoil(int32_t c, mvfxWaterDef* water)
         water->center[2] = -2.0f * MVFX_MAX_EXTENT;
         break;
     case 9:
-        water->space = (mvfxGasSpace)(mvfx_gasWorld + 1);
+        water->space = (mvfxVolumeSpace)(mvfx_volumeWorld + 1);
         break;
     case 10:
         water->closedWalls = 16;
@@ -935,7 +935,7 @@ static void TestSamples(void)
 }
 
 // The info of a surface of a space, its instance moved after it began.
-static void CheckInfo(mvfxGasSpace space)
+static void CheckInfo(mvfxVolumeSpace space)
 {
     mvfxWaterDef water = Water(16, 8, 0.1f, 1.0f);
     water.space = space;
@@ -950,7 +950,7 @@ static void CheckInfo(mvfxGasSpace space)
           "moved");
     mvfxWaterInfo info;
     CHECK(mvfxInstance_GetWaterInfo(s_context, s_instance, 0, &info) == mvfx_success, "info");
-    bool local = space == mvfx_gasLocal;
+    bool local = space == mvfx_volumeLocal;
     double expected[3] = {s_center[0], s_center[1], s_center[2]};
     if (local)
     {
@@ -974,8 +974,8 @@ static void CheckInfo(mvfxGasSpace space)
 
 static void TestInfo(void)
 {
-    CheckInfo(mvfx_gasLocal);
-    CheckInfo(mvfx_gasWorld);
+    CheckInfo(mvfx_volumeLocal);
+    CheckInfo(mvfx_volumeWorld);
 }
 
 static void TestBounds(void)

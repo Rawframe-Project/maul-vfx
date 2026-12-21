@@ -141,13 +141,13 @@ static void TestBuoyancy(void)
     {
         const float* rotation;
         float scale;
-        mvfxGasSpace space;
+        mvfxVolumeSpace space;
         int32_t axis;
         float speed;
-    } cases[4] = {{s_unturned, 1.0f, mvfx_gasWorld, 1, lift},
-                  {quarter, 1.0f, mvfx_gasWorld, 0, lift},
-                  {s_unturned, 2.0f, mvfx_gasWorld, 1, 0.5f * lift},
-                  {quarter, 1.0f, mvfx_gasLocal, 1, lift}};
+    } cases[4] = {{s_unturned, 1.0f, mvfx_volumeWorld, 1, lift},
+                  {quarter, 1.0f, mvfx_volumeWorld, 0, lift},
+                  {s_unturned, 2.0f, mvfx_volumeWorld, 1, 0.5f * lift},
+                  {quarter, 1.0f, mvfx_volumeLocal, 1, lift}};
     bool right = true;
     for (int32_t c = 0; c < 4; ++c)
     {
@@ -274,7 +274,7 @@ static void TestConfinement(void)
 // MVFX_MAX_EXTENT, confinement at MVFX_MAX_EXTENT, eight substeps.
 static bool Held(float cell, int32_t cycles)
 {
-    const mvfxGasSource source = {.shape = mvfx_gasSphere,
+    const mvfxGasSource source = {.shape = mvfx_volumeSphere,
                                   .center = {0.0f, -4.0f * cell, 0.0f},
                                   .radius = 3.0f * cell,
                                   .density = MVFX_MAX_EXTENT};
@@ -286,7 +286,7 @@ static bool Held(float cell, int32_t cycles)
     def.pressureCycles = cycles;
     def.sources = &source;
     def.sourceCount = 1;
-    def.gravitySpace = mvfx_gasLocal;
+    def.gravitySpace = mvfx_volumeLocal;
     def.gravity[1] = -MVFX_MAX_EXTENT;
     def.densityWeight = MVFX_MAX_EXTENT;
     def.vorticity = MVFX_MAX_EXTENT;
@@ -384,7 +384,7 @@ static void TestLiftHeld(void)
     def.size[1] = 16;
     def.cellSize = 1.0f;
     def.pressureCycles = 0;
-    def.gravitySpace = mvfx_gasLocal;
+    def.gravitySpace = mvfx_volumeLocal;
     def.gravity[1] = -MVFX_MAX_EXTENT;
     def.densityWeight = MVFX_MAX_EXTENT;
     def.forces = &wind;

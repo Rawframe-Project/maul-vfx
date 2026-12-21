@@ -164,7 +164,7 @@ static void TestRefusals(void)
     // a smoke gas or on no gas; two grid liquids on one gas; a liquid gas
     // no emitter names; an emitter splatting into a liquid gas. Then the
     // valid pair is taken.
-    const mvfxGasSource source = {.shape = mvfx_gasSphere, .radius = 0.1f, .density = 1};
+    const mvfxGasSource source = {.shape = mvfx_volumeSphere, .radius = 0.1f, .density = 1};
     const mvfxForce force = {.kind = mvfx_forceConstant,
                              .strength = {.kind = mvfx_sourceRange, .range = {1, 1}},
                              .vector = {1, 0, 0}};

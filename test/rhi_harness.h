@@ -163,7 +163,7 @@ typedef struct Run
     // tubes of these sides and caps (mvfxGpuSim_AddTubeExpansion and
     // mvfxInstance_ExpandTubes) for sides past 0.
     bool strips;
-    mvfxTubeDef tube;
+    mvfxTubeShape tube;
     // Whether those ribbons are the first emitter's plexus links instead
     // (mvfxGpuSim_AddPlexus or mvfxGpuSim_AddPlexusExpansion, and the CPU
     // path's mvfxInstance_WritePlexus or mvfxInstance_ExpandPlexus with

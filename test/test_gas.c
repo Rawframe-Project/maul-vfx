@@ -85,7 +85,7 @@ static void TestDefs(void)
     mvfxContextDef contextDef = mvfxDefaultContextDef();
     mvfxContext* context = NULL;
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
-    static const mvfxGasSource sphere = {.shape = mvfx_gasSphere, .radius = 0.2f, .density = 1};
+    static const mvfxGasSource sphere = {.shape = mvfx_volumeSphere, .radius = 0.2f, .density = 1};
     bool refused = true;
     for (int32_t c = 0; c < 23; ++c)
     {
@@ -155,7 +155,7 @@ static void TestDefs(void)
             gas.cellSize = 0.99f * MVFX_MIN_GAS_CELL;
             break;
         default:
-            source.shape = mvfx_gasBox;
+            source.shape = mvfx_volumeBox;
             source.halfExtents[0] = 1.0f;
             source.halfExtents[1] = 1.0f;
             source.halfExtents[2] = -1.0f;
@@ -198,8 +198,8 @@ static void TestDefs(void)
 static mvfxGasDef Puff(void)
 {
     static const mvfxGasSource sources[2] = {
-        {.shape = mvfx_gasSphere, .center = {-0.35f, -0.05f, 0}, .radius = 0.12f, .density = 64},
-        {.shape = mvfx_gasBox,
+        {.shape = mvfx_volumeSphere, .center = {-0.35f, -0.05f, 0}, .radius = 0.12f, .density = 64},
+        {.shape = mvfx_volumeBox,
          .halfExtents = {10, 10, 10},
          .setsVelocity = true,
          .velocity = {6.4f, 0, 0}},
@@ -292,8 +292,8 @@ static void TestReadVelocity(void)
     // its velocity uneven: each cell's component read is the mean of its
     // two faces' across it.
     static const mvfxGasSource sources[2] = {
-        {.shape = mvfx_gasSphere, .center = {-0.35f, -0.05f, 0}, .radius = 0.12f, .density = 64},
-        {.shape = mvfx_gasBox,
+        {.shape = mvfx_volumeSphere, .center = {-0.35f, -0.05f, 0}, .radius = 0.12f, .density = 64},
+        {.shape = mvfx_volumeBox,
          .center = {-0.2f, 0.1f, 0},
          .halfExtents = {0.3f, 0.2f, 1},
          .setsVelocity = true,
@@ -510,7 +510,7 @@ static void TestPlaces(void)
         mvfxGasDef gas = mvfxDefaultGasDef();
         gas.center[0] = 1.0f;
         gas.size[1] = 32;
-        gas.space = world != 0 ? mvfx_gasWorld : mvfx_gasLocal;
+        gas.space = world != 0 ? mvfx_volumeWorld : mvfx_volumeLocal;
         Open(&gas);
         static const double origin[3] = {10, 0, 0};
         const float turn[4] = {0, 0, sinf(0.78539816f), cosf(0.78539816f)};
@@ -606,15 +606,15 @@ static void TestSourceCells(void)
     // -0.6) leaves a field of its own negative values carried, not
     // dropped as empty.
     static const mvfxGasSource sources[2] = {
-        {.shape = mvfx_gasSphere, .center = {0.41f, -0.23f, 0}, .radius = 0.37f, .density = 2},
-        {.shape = mvfx_gasBox,
+        {.shape = mvfx_volumeSphere, .center = {0.41f, -0.23f, 0}, .radius = 0.37f, .density = 2},
+        {.shape = mvfx_volumeBox,
          .center = {-1.1f, 0.7f, 0},
          .halfExtents = {0.26f, 0.5f, 1},
          .density = 2,
          .fuel = 0},
     };
     static const mvfxGasSource drain = {
-        .shape = mvfx_gasSphere, .center = {-0.5f, -0.6f, 0}, .radius = 0.3f, .temperature = -1};
+        .shape = mvfx_volumeSphere, .center = {-0.5f, -0.6f, 0}, .radius = 0.3f, .temperature = -1};
     mvfxGasSource all[3] = {sources[0], sources[1], drain};
     mvfxGasDef gas = mvfxDefaultGasDef();
     gas.size[0] = 32;
@@ -661,7 +661,7 @@ static void TestSourceEdges(void)
         {
             int32_t j = g * MVFX_MAX_GAS_SOURCES + s;
             boxes[s] = (mvfxGasSource){
-                .shape = mvfx_gasBox,
+                .shape = mvfx_volumeBox,
                 .center = {-1.4f + 0.05f * (float)j, -1.0f + 0.05f * (float)(j % 7), 0},
                 .halfExtents = {0.25f, 0.25f, 1},
                 .density = 64};
