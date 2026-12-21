@@ -108,7 +108,7 @@ static void TestLevels(void)
     CHECK(mvfxInstance_GetQuality(context, half, &level) == mvfx_success && level == 1,
           "at the level asked");
     // 165 at full; 50 + 20 + 10 + 5 (the beam whole) at half.
-    CHECK(mvfxContext_GetParticles(context) == 165 + 85, "the particles held");
+    CHECK(mvfxContext_GetHeldParticles(context) == 165 + 85, "the particles held");
     const mvfxInstanceId both[2] = {full, half};
     Run(context, both, 2);
     // Full: 100 of 1,000 (capacity), 10 + 7, 4 of travel, the beam's 5.
@@ -121,7 +121,7 @@ static void TestLevels(void)
               Stats(context, half, 3).live == 5,
           "capacities and rates halved");
     CHECK(mvfxDestroyInstance(context, full) == mvfx_success &&
-              mvfxContext_GetParticles(context) == 85,
+              mvfxContext_GetHeldParticles(context) == 85,
           "given back at a destroy");
     mvfxDestroyContext(context);
 }
@@ -133,7 +133,7 @@ static void TestLeftOut(void)
     mvfxEffectId effect = NewEffect(context);
     mvfxInstanceId low = {0};
     CHECK(NewInstance(context, effect, 2, &low) == mvfx_success, "low");
-    CHECK(mvfxContext_GetParticles(context) == 25 + 0 + 5 + 5, "a quarter, one left out");
+    CHECK(mvfxContext_GetHeldParticles(context) == 25 + 0 + 5 + 5, "a quarter, one left out");
     static const double place[3] = {0, 0, 0};
     mvfxSpawnRequest request = {.count = 3, .positions = place};
     static double places[9];
@@ -168,15 +168,15 @@ static void TestBudget(void)
           "the first at full");
     CHECK(NewInstance(context, effect, 0, &b) == mvfx_success &&
               mvfxInstance_GetQuality(context, b, &level) == mvfx_success && level == 1 &&
-              mvfxContext_GetParticles(context) == 250,
+              mvfxContext_GetHeldParticles(context) == 250,
           "the second at the first level that fits");
     CHECK(NewInstance(context, effect, 0, &c) == mvfx_errorCapacity && c.index1 == 0 &&
-              mvfxContext_GetParticles(context) == 250,
+              mvfxContext_GetHeldParticles(context) == 250,
           "none fits: refused");
     CHECK(mvfxDestroyInstance(context, b) == mvfx_success &&
               NewInstance(context, effect, 2, &c) == mvfx_success &&
               mvfxInstance_GetQuality(context, c, &level) == mvfx_success && level == 2 &&
-              mvfxContext_GetParticles(context) == 200,
+              mvfxContext_GetHeldParticles(context) == 200,
           "room again after a destroy");
     mvfxDestroyContext(context);
 }
@@ -217,7 +217,7 @@ static void TestEdges(void)
     {
         CHECK(NewInstance(context, effect, q, &at[q]) == mvfx_success, "an instance a level");
     }
-    CHECK(mvfxContext_GetParticles(context) == 40 + 40 + 0 + 1, "a tiny scale keeps one");
+    CHECK(mvfxContext_GetHeldParticles(context) == 40 + 40 + 0 + 1, "a tiny scale keeps one");
     CHECK(mvfxContext_StepTicks(context, MVFX_TICKS_PER_SECOND / 10) == mvfx_success, "step");
     CHECK(!mvfxInstance_IsFinished(context, at[0]) && mvfxInstance_IsFinished(context, at[1]) &&
               mvfxInstance_IsFinished(context, at[2]) && !mvfxInstance_IsFinished(context, at[3]),

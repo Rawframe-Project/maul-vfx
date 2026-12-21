@@ -18,7 +18,7 @@ reports a stored count, tick, flag, identity, name or the version, computing no 
     mvfxGetVersion
     mvfxGetResultName
     mvfxContext_GetMisuse
-    mvfxContext_GetParticles
+    mvfxContext_GetHeldParticles
     mvfxEffect_IsValid
     mvfxGrid_IsValid
     mvfxInstance_IsValid

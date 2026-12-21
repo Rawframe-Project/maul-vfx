@@ -175,7 +175,7 @@ static void TestCreations(const Scene* s)
     CHECK(mvfxDestroyLayout(NULL, s->layout) == mvfx_errorInvalid, "mvfxDestroyLayout");
     mvfxDestroyContext(NULL);
     CHECK(mvfxContext_GetMisuse(NULL) == 0, "mvfxContext_GetMisuse");
-    CHECK(mvfxContext_GetParticles(NULL) == 0, "mvfxContext_GetParticles");
+    CHECK(mvfxContext_GetHeldParticles(NULL) == 0, "mvfxContext_GetHeldParticles");
     CHECK(mvfxContext_Step(NULL, 0.125) == mvfx_errorInvalid, "mvfxContext_Step");
     CHECK(mvfxContext_StepTicks(NULL, 1) == mvfx_errorInvalid, "mvfxContext_StepTicks");
     CHECK(!mvfxEffect_IsValid(NULL, s->effect) && !mvfxInstance_IsValid(NULL, s->instance) &&
