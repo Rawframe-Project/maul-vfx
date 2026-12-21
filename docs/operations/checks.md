@@ -4,16 +4,17 @@ What to run before pushing, what each tier covers, and what the test presets exp
 
 ## The tiers
 
-`tools/check.sh` has four tiers; each includes the one before it.
+`tools/check.sh` has five tiers; each includes the one before it.
 
 | Tier | Runs | Budget |
 |---|---|---|
-| `changed` | The source, module, length, documentation and snippet rules; the generated files' checks; the organization's documentation check; clang-format on the changed files; clang-tidy on the changed library sources (`src/*.c` and `rhi/src/*.c`, as the `pr` tier reads them, in a Release and a Debug tree); the `linux-clang-20-asan` preset. A change to documentation alone builds nothing. | under 2 minutes |
+| `quick` | The source, module, length, documentation and snippet rules; the generated files' checks; the organization's documentation check; clang-format on the changed files. It builds nothing. | under 1 minute |
+| `changed` | Also clang-tidy on the changed library sources (`src/*.c` and `rhi/src/*.c`, as the `pr` tier reads them, in a Release and a Debug tree); the `linux-clang-20-asan` preset. A change to documentation alone builds nothing. | under 2 minutes |
 | `pr` | Every rule; clang-format on every source but the generated tables and kernel containers; clang-tidy on `src/` and `rhi/src/` but `rhi/src/kernels.c`, in a Release tree, where an assertion's condition is not evaluated, and in a Debug one, where the analyzer reads it; both parts built at `-O0`, where no function may take a stack frame over 64 KB; the `linux-clang-20-asan`, `linux-gcc-14` and `linux-rhi` presets; the `linux-gcc-14-rhi` preset built; 10 seconds of fuzzing per target. | under 10 minutes |
 | `full` | Also ThreadSanitizer, the shared library, Clang's Release build, clang-tidy on `rhi/src/kernels.c` (it includes 70 MB of containers and takes over three minutes), and 60 seconds of fuzzing per target. | under 20 minutes |
 | `extended` | Also the GPU part's suites on lavapipe: under the Vulkan validation layer, and under AddressSanitizer. | up to 2 hours |
 
-Run `changed` before every push. Run the other tiers through the workspace's heavy-job wrapper (on Windows, in the workspace's WSL distribution through its `tools/linux.sh`):
+The pre-push hook (`tools/hooks/pre-push`) runs `quick`. Before a push, also build what the change touches and run the suites it reaches; CI builds and tests every push on every platform, and nothing merges until it is green. The other tiers repeat CI's cells on one machine, for finding a failure CI reports. Run them through the workspace's heavy-job wrapper (on Windows, in the workspace's WSL distribution through its `tools/linux.sh`):
 
 ```sh
 "$RAWFRAME_ROOT/tools/heavy.sh" tools/check.sh full
