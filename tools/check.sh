@@ -4,14 +4,14 @@
 #
 # The checks, in tiers. Each tier includes the one before it.
 #
-#   tools/check.sh changed    the files changed against origin/main: the
-#                             source rules, the generated files' checks,
-#                             formatting, the documentation checks,
-#                             clang-tidy on the changed library sources
+#   tools/check.sh quick      the source rules, the generated files' checks,
+#                             the documentation checks and the format of
+#                             the C files changed against origin/main. It
+#                             builds nothing; the pre-push hook runs it.
+#   tools/check.sh changed    also clang-tidy on the changed library sources
 #                             (on all of them when a library header
 #                             changed), and the linux-clang-20-asan
 #                             preset's tests.
-#                             Under two minutes; run it before every push.
 #   tools/check.sh pr         what the pull request check runs on Linux:
 #                             every check, clang-tidy, both parts built
 #                             unoptimized with no stack frame over 64 KB,
@@ -43,9 +43,9 @@ set -euo pipefail
 
 tier=${1:-changed}
 case "$tier" in
-changed | pr | full | extended) ;;
+quick | changed | pr | full | extended) ;;
 *)
-    echo "usage: tools/check.sh [changed|pr|full|extended]" >&2
+    echo "usage: tools/check.sh [quick|changed|pr|full|extended]" >&2
     exit 2
     ;;
 esac
@@ -141,7 +141,7 @@ all_c_files() {
         grep -vE '^(src/(file_fields|marching_table)\.c|src/file_tags\.h|test/file_(pins|layout)\.h)$'
 }
 
-if [ "$tier" = changed ]; then
+if [ "$tier" = quick ] || [ "$tier" = changed ]; then
     base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
     mapfile -t changed < <({
         git diff --name-only "$base"
@@ -160,6 +160,7 @@ if [ "$tier" = changed ]; then
         step "clang-format on ${#present[@]} changed files"
         clang-format --dry-run -Werror "${present[@]}"
     fi
+    [ "$tier" = changed ] || exit 0
     # The library sources changed, as the pr tier reads them (the kernel
     # table left to the full tier); all of them when a library header
     # changed, which reaches sources that did not.

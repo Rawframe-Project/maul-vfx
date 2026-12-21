@@ -13,7 +13,8 @@ It never compromises on:
 ## Commands
 
 ```sh
-tools/check.sh changed          # before every push: rules, generated files, format, the asan preset (< 2 min)
+tools/check.sh quick            # what the pre-push hook runs: rules, generated files, format; builds nothing
+tools/check.sh changed          # adds clang-tidy on the changed sources and the asan preset
 tools/check.sh pr               # the Linux part of the pull request check: clang-tidy, asan, gcc and linux-rhi presets, short fuzzing
 tools/check.sh full             # adds TSan, the shared library, Clang Release, longer fuzzing
 tools/check.sh extended         # adds the GPU part's suites on lavapipe (up to 2 hours)
