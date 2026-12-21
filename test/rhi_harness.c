@@ -36,6 +36,7 @@
 #include "maul-vfx/instance.h"
 #include "maul-vfx/plan.h"
 
+#include <inttypes.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,7 +121,49 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
     return mvfxGpu_IsReady(kernels);
 }
 
-// Submits the frame recorded and waits for it, its notifications drained.
+// What is known about the device's loss, when it is lost: a call that fails
+// after a frame that went through often fails for that.
+static void SayLoss(mrhiDevice* device)
+{
+    static const char* const reasons[] = {"unknown", "hung",         "reset",
+                                          "removed", "driver fault", "simulated"};
+    mrhiDeviceLossReport loss;
+    if (mrhiDevice_GetLossReport(device, &loss) != mrhi_success)
+    {
+        return;
+    }
+    bool named = loss.reason >= 0 && loss.reason < (int32_t)(sizeof reasons / sizeof reasons[0]);
+    printf("  the device is lost: %s, faulting pass %u, \"%.*s\"\n",
+           named ? reasons[loss.reason] : "a new reason", loss.faultingPass,
+           (int)loss.messageLength, loss.message);
+}
+
+// Whether a call of Maul RHI's went through; one that did not is printed with
+// its status.
+static bool Did(mrhiDevice* device, const char* call, mrhiResult result)
+{
+    if (result != mrhi_success)
+    {
+        printf("  %s: %s\n", call, mrhiGetResultName(result));
+        SayLoss(device);
+    }
+    return result == mrhi_success;
+}
+
+// The same of a call of the GPU part's.
+static bool DidPart(mrhiDevice* device, const char* call, mvfxResult result)
+{
+    if (result != mvfx_success)
+    {
+        printf("  %s: %s\n", call, mvfxGetResultName(result));
+        SayLoss(device);
+    }
+    return result == mvfx_success;
+}
+
+// Submits the frame recorded and waits for it, its notifications drained. A
+// frame whose wait went through may still have ended in an error, which its
+// notifications say.
 bool Finish(Gpu* gpu)
 {
     mrhiRequestId token = {0};
@@ -139,10 +182,16 @@ bool Finish(Gpu* gpu)
     {
         printf("frame: submitted %s, waited %s after %.3f s\n", mrhiGetResultName(submitted),
                mrhiGetResultName(waited), Seconds() - start);
+        SayLoss(gpu->device);
     }
     mrhiDeviceNotification record;
     while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
     {
+        if (record.outcome != mrhi_success)
+        {
+            printf("frame: a notification of kind %d says %s\n", record.kind,
+                   mrhiGetResultName(record.outcome));
+        }
     }
     return done;
 }
@@ -423,8 +472,10 @@ bool ReadBack(Gpu* gpu, const mvfxGpuSim* sim, int32_t emitter)
     mrhiResourceId buffers[2] = {{0}, {0}};
     mrhiPassId pass = {0};
     mrhiRequestId reads[2] = {{0}, {0}};
-    if (mvfxGpuSim_GetParticles(sim, emitter, &particles) != mvfx_success ||
-        mrhiDevice_BeginFrame(gpu->device, &frame) != mrhi_success)
+    mrhiDevice* device = gpu->device;
+    if (!DidPart(device, "mvfxGpuSim_GetParticles",
+                 mvfxGpuSim_GetParticles(sim, emitter, &particles)) ||
+        !Did(device, "mrhiDevice_BeginFrame", mrhiDevice_BeginFrame(device, &frame)))
     {
         return false;
     }
@@ -432,13 +483,16 @@ bool ReadBack(Gpu* gpu, const mvfxGpuSim* sim, int32_t emitter)
     s_arrays = s_runArrays[emitter];
     if (particles.words != s_arrays.count + 3 || particles.words > MOST_WORDS)
     {
-        (void)mrhiDevice_DropFrame(gpu->device);
+        printf("  %d words a particle, the emitter's arrays have %d and 3\n", particles.words,
+               s_arrays.count);
+        (void)mrhiDevice_DropFrame(device);
         return false;
     }
     uint64_t bytes = (uint64_t)s_capacity * (uint64_t)particles.words * sizeof(uint32_t);
-    bool recorded =
-        mrhiImportBuffer(gpu->device, particles.particles, &buffers[0]) == mrhi_success &&
-        mrhiImportBuffer(gpu->device, particles.statistics, &buffers[1]) == mrhi_success;
+    bool recorded = Did(device, "mrhiImportBuffer",
+                        mrhiImportBuffer(device, particles.particles, &buffers[0])) &&
+                    Did(device, "mrhiImportBuffer",
+                        mrhiImportBuffer(device, particles.statistics, &buffers[1]));
     const mrhiAccess reading[2] = {{.resource = buffers[0], .kind = mrhi_accessCopySource},
                                    {.resource = buffers[1], .kind = mrhi_accessCopySource}};
     mrhiPassDef def = mrhiDefaultPassDef();
@@ -446,27 +500,27 @@ bool ReadBack(Gpu* gpu, const mvfxGpuSim* sim, int32_t emitter)
     def.accesses = reading;
     def.accessCount = 2;
     def.neverCull = true;
-    recorded =
-        recorded && mrhiAddPass(gpu->device, &def, &pass) == mrhi_success &&
-        mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
-        mrhiPass_Begin(gpu->device, pass) == mrhi_success &&
-        mrhiPass_ReadBuffer(gpu->device, pass, buffers[0], 0, bytes, &reads[0]) == mrhi_success &&
-        mrhiPass_ReadBuffer(gpu->device, pass, buffers[1], 0, sizeof s_record, &reads[1]) ==
-            mrhi_success &&
-        mrhiPass_End(gpu->device, pass) == mrhi_success;
+    recorded = recorded && Did(device, "mrhiAddPass", mrhiAddPass(device, &def, &pass)) &&
+               Did(device, "mrhiDevice_CompileFrame", mrhiDevice_CompileFrame(device)) &&
+               Did(device, "mrhiPass_Begin", mrhiPass_Begin(device, pass)) &&
+               Did(device, "mrhiPass_ReadBuffer",
+                   mrhiPass_ReadBuffer(device, pass, buffers[0], 0, bytes, &reads[0])) &&
+               Did(device, "mrhiPass_ReadBuffer",
+                   mrhiPass_ReadBuffer(device, pass, buffers[1], 0, sizeof s_record, &reads[1])) &&
+               Did(device, "mrhiPass_End", mrhiPass_End(device, pass));
     if (!recorded)
     {
-        (void)mrhiDevice_DropFrame(gpu->device);
+        (void)mrhiDevice_DropFrame(device);
         return false;
     }
     size_t taken = 0;
     size_t counted = 0;
     return Finish(gpu) &&
-           mrhiRequest_TakeReadback(gpu->device, reads[0], s_words, sizeof s_words, &taken) ==
-               mrhi_success &&
+           Did(device, "mrhiRequest_TakeReadback",
+               mrhiRequest_TakeReadback(device, reads[0], s_words, sizeof s_words, &taken)) &&
            taken == bytes &&
-           mrhiRequest_TakeReadback(gpu->device, reads[1], s_record, sizeof s_record, &counted) ==
-               mrhi_success &&
+           Did(device, "mrhiRequest_TakeReadback",
+               mrhiRequest_TakeReadback(device, reads[1], s_record, sizeof s_record, &counted)) &&
            counted == sizeof s_record;
 }
 
@@ -2149,20 +2203,22 @@ bool Simulate(Gpu* gpu, mvfxGpuSim* sim)
     {
         return false;
     }
-    if (mrhiDevice_BeginFrame(gpu->device, &frame) != mrhi_success)
+    mrhiDevice* device = gpu->device;
+    if (!Did(device, "mrhiDevice_BeginFrame", mrhiDevice_BeginFrame(device, &frame)))
     {
         return false;
     }
     bool depth = s_depth != NULL;
     bool records = s_layout.index1 != 0;
     mrhiPassId fill = {0};
-    if ((depth && !AddDepthPasses(gpu, sim)) || mvfxGpuSim_AddPasses(sim) != mvfx_success ||
-        (records && !AddRecordPasses(sim, gpu->device, &fill)) ||
-        mrhiDevice_CompileFrame(gpu->device) != mrhi_success ||
-        (depth && !RecordDepthPasses(gpu)) || (records && !RecordFill(gpu->device, fill)) ||
-        mvfxGpuSim_Record(sim) != mvfx_success)
+    if ((depth && !AddDepthPasses(gpu, sim)) ||
+        !DidPart(device, "mvfxGpuSim_AddPasses", mvfxGpuSim_AddPasses(sim)) ||
+        (records && !AddRecordPasses(sim, device, &fill)) ||
+        !Did(device, "mrhiDevice_CompileFrame", mrhiDevice_CompileFrame(device)) ||
+        (depth && !RecordDepthPasses(gpu)) || (records && !RecordFill(device, fill)) ||
+        !DidPart(device, "mvfxGpuSim_Record", mvfxGpuSim_Record(sim)))
     {
-        (void)mrhiDevice_DropFrame(gpu->device);
+        (void)mrhiDevice_DropFrame(device);
         return false;
     }
     return Finish(gpu);
@@ -2815,8 +2871,14 @@ mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
     simDef.hostMeshBytes = run->hostMeshBytes;
     mvfxGpuSim* sim = NULL;
     mvfxGpuRefusal refusal;
-    CHECK(mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success && refusal.emitter == -1,
-          "the simulation");
+    mvfxResult made = mvfxCreateGpuSim(&simDef, &sim, &refusal);
+    if (made != mvfx_success)
+    {
+        printf("  mvfxCreateGpuSim: %s; emitter %d (features 0x%" PRIx64 "), gas %d, water %d\n",
+               mvfxGetResultName(made), refusal.emitter, refusal.features, refusal.gas,
+               refusal.water);
+    }
+    CHECK(made == mvfx_success && refusal.emitter == -1, "the simulation");
     return sim;
 }
 
