@@ -8,14 +8,57 @@ simulation's results.
 
 ## [0.19.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.18.0...v0.19.0) (2026-12-22)
 
+This release shades an emitter's particles from several lights at once,
+such as the sun and the open sky. A layout that reads the cover field may
+need more components, and effect files are written again, both as below.
+No effect's results change, nor do the GPU part's tolerances.
 
-### ⚠ BREAKING CHANGES
+### Before you upgrade
 
-* **output:** `mvfxCoverCoupling` has a mask `covers` in place of `enable` and `cover`: write `covers = 1u << c` for the cover `c` it named. An emitter's depth is now in the component of its cover: one that named cover `c` above 0 is read from component `c`, so give the layout's `mvfx_recordCover` at least `c + 1` components, or it reads 0. Effect files are of version 9 and their JSON form of version 11. Write files again from their defs or their JSON form: in the JSON form, raise `format` from 10 to 11 and, in an emitter's `cover`, replace `enable` and `cover` with `covers`, 1 for cover 0, 2 for cover 1, 4 for cover 2, 8 for cover 3, and leave it out where `enable` was off. A file kept only in its binary form first gets a JSON form from 0.18.0's `tools/effect_json.py to-json`, since this release's tool refuses version 8.
+**Name covers by a mask.** `mvfxCoverCoupling` has `covers`, a bit for
+each of the effect's covers, in place of `enable` and `cover`. Write
+`covers = 1u << c` for the cover `c` it named; 0 is none.
+
+**Give the cover field the components it needs.** An emitter's depth is
+now in the component of its cover: one that named cover `c` above 0 is
+read from component `c`. Give the layout's `mvfx_recordCover` at least
+`c + 1` components, or it reads 0 and the shade is gone without an error.
+An emitter that named cover 0 reads as before.
+
+**Write your effect files again.** The format's version rises from 8 to
+9, and a file of an older version is refused with `mvfx_errorVersion`.
+Effects made in code are written again from their defs. For a file you
+have only in its binary or JSON form:
+
+1. If it has no JSON form, make one with 0.18.0's tool:
+   `python3 tools/effect_json.py to-json effect.mvfx effect.json`.
+2. In the JSON form, set `format` to 11. In an emitter's `cover`, replace
+   `enable` and `cover` with `covers`: 1 for cover 0, 2 for cover 1, 4
+   for cover 2, 8 for cover 3. Leave it out where `enable` was off.
+3. Put the JSON files in one folder and write them with this release's
+   tool: `python3 tools/effect_json.py --write folder`.
+
+From 0.17.0, make the JSON form with 0.17.0's tool and set `format` to
+11; it has no covers to change. From 0.16.1, make it with 0.16.1's tool,
+make the changes that step 2 of 0.17.0's notes lists, and set `format` to
+11 instead of 9. From an older release, follow the notes of each release
+between first.
 
 ### Added
 
-* **output:** shade an emitter's particles in several covers ([#411](https://github.com/Rawframe-Project/maul-vfx/issues/411)) ([223643b](https://github.com/Rawframe-Project/maul-vfx/commit/223643b207900df1819ca9e85e87d5ace23f908d))
+- **Particles shaded from several lights.** An emitter's particles can be
+  in up to four of the effect's covers, and `mvfx_recordCover` has 1 to 4
+  components, component `c` for cover `c`. For a plume outdoors, make one
+  cover toward the sun and one straight up for the sky, which may be
+  coarse (32 cells in 16 slices). `cover.opacity` stays one number, the
+  same in every cover
+  ([#411](https://github.com/Rawframe-Project/maul-vfx/pull/411)).
+
+An emitter in one cover costs what it did. A second cover of 32 by 32
+cells in 16 slices adds about 0.16 ms to a step of 1,900 large particles
+on one core of a desktop CPU, and holds 64 KiB. Each cover also holds 36
+bytes for each particle its emitters can hold. The GPU part still refuses
+an effect with a cover.
 
 ## [0.18.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.17.0...v0.18.0) (2026-12-22)
 
