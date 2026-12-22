@@ -77,7 +77,7 @@ The same effects, seeds, inputs and steps give the same bits everywhere. When tw
 - **Inputs between steps:** transforms, parameters, the program's spawns, colliders, scene answers, depth images, grids and meshes, and when they were set. How often an instance is moved changes where births along its way fall.
 - **The steps:** their sequence in ticks. A span stepped in different pieces reaches the same state, but only when the inputs between the pieces are the same.
 - **Host modules,** whose determinism is the program's to keep; `mvfxDrawModuleRandom` gives each module a stream that is deterministic.
-- **The library's version.** A release may change results, and its changelog says so.
+- **The library's version.** Before 1.0.0 any release may change results. From 1.0.0 a patch release never does; a minor release may, and its changelog says which effects' results change.
 
 A thread's floating-point setting is not among them: a program may run its threads with flush-to-zero or another rounding mode, and every call that computes sets the library's own and gives the thread its setting back. The allocator and the task hooks run in the thread's setting; host modules run in the library's.
 
