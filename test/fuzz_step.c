@@ -12,12 +12,13 @@
 // events and bounds show must be finite, for an effect without a solver of
 // its own (rigid bodies, units, contacts, a liquid, a gas or a water
 // surface), whose products are bounded apart. Defs
-// too costly to step within a fuzzing run (many particles, large gases or
-// water surfaces) are passed over. Inputs are sealed (size and hash set),
-// as the file's own target does for most. No call may return with the
+// too costly to step within a fuzzing run (many particles, large gases,
+// water surfaces or covers) are passed over. Inputs are sealed
+// (fuzz_seal.h), as the file's own target does for most. No call may return with the
 // context still in a call of host code.
 
 #include "context.h"
+#include "fuzz_seal.h"
 #include "slots.h"
 #include "vfx_scene.h"
 
@@ -36,11 +37,12 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 #define MOST_PARTICLES   (1 << 12)
 #define MOST_GAS_CELLS   (16 * 16 * 16)
 #define MOST_WATER_CELLS (64 * 64)
+#define MOST_COVER_CELLS (64 * 64 * 16)
 
 static mvfxContext* s_fuzzContext;
 
 // A record of every field a particle shows, as binary32.
-#define RECORD_FLOATS 23
+#define RECORD_FLOATS 24
 static mvfxLayoutId s_layout;
 static float s_records[4 * MOST_PARTICLES * 4][RECORD_FLOATS];
 static uint32_t s_indices[6 * MOST_PARTICLES * 4];
@@ -57,14 +59,6 @@ static void Expect(bool condition)
     }
 }
 
-static void PutLittle(uint8_t* at, uint64_t value, int32_t bytes)
-{
-    for (int32_t k = 0; k < bytes; ++k)
-    {
-        at[k] = (uint8_t)(value >> (8 * k));
-    }
-}
-
 // The scene's grids, meshes and module on a context with no instances.
 static void MakeContext(void)
 {
@@ -78,10 +72,10 @@ static void MakeContext(void)
         uint8_t components;
     } fields[] = {{mvfx_recordPosition, 3},    {mvfx_recordSize, 3},     {mvfx_recordColor, 4},
                   {mvfx_recordAngle, 1},       {mvfx_recordVelocity, 3}, {mvfx_recordAge, 1},
-                  {mvfx_recordOrientation, 4}, {mvfx_recordCustom, 4}};
-    mvfxLayoutField layout[8];
+                  {mvfx_recordOrientation, 4}, {mvfx_recordCustom, 4},   {mvfx_recordCover, 1}};
+    mvfxLayoutField layout[9];
     uint32_t offset = 0;
-    for (int32_t f = 0; f < 8; ++f)
+    for (int32_t f = 0; f < 9; ++f)
     {
         layout[f] = (mvfxLayoutField){.field = fields[f].field,
                                       .format = mvfx_formatFloat32,
@@ -91,7 +85,7 @@ static void MakeContext(void)
     }
     mvfxLayoutDef layoutDef = mvfxDefaultLayoutDef();
     layoutDef.fields = layout;
-    layoutDef.fieldCount = 8;
+    layoutDef.fieldCount = 9;
     layoutDef.stride = offset;
     Expect(offset == 4 * RECORD_FLOATS &&
            mvfxCreateLayout(s_fuzzContext, &layoutDef, &s_layout) == mvfx_success);
@@ -130,7 +124,13 @@ static bool IsCheap(const mvfxEffectDef* def)
             return false;
         }
     }
-    return particles <= MOST_PARTICLES;
+    int64_t covers = 0;
+    for (int32_t i = 0; i < def->coverCount; ++i)
+    {
+        const mvfxCoverDef* cover = &def->covers[i];
+        covers += (int64_t)cover->size * cover->size * cover->slices;
+    }
+    return particles <= MOST_PARTICLES && covers <= MOST_COVER_CELLS;
 }
 
 // Whether the first count records are finite in every value.
@@ -258,14 +258,15 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     if (s_fuzzContext == NULL)
     {
         MakeContext();
+        Expect(atexit(ExpectMade) == 0);
     }
+    s_fuzzInputs += 1;
     uint8_t* bytes = malloc(size);
     Expect(bytes != NULL);
     memcpy(bytes, data, size);
     // The seed comes from the hash's bytes, which sealing writes over.
     uint32_t seed = (uint32_t)bytes[16] | (uint32_t)bytes[17] << 8;
-    PutLittle(bytes + 8, size, 4);
-    PutLittle(bytes + 16, mvfxHash64(MVFX_HASH_INIT, bytes + 24, size - 24), 8);
+    SealFile(bytes, size);
     int64_t needed = 0;
     mvfxEffectDef def;
     mvfxFileResult read = mvfxReadEffect(bytes, (int64_t)size, s_sceneAssets, s_sceneAssetCount,
@@ -284,6 +285,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         Expect(created <= 0);
         if (created == mvfx_success)
         {
+            s_fuzzMade += 1;
             Play(effect, &def, seed);
             Expect(mvfxDestroyEffect(s_fuzzContext, effect) == mvfx_success);
         }

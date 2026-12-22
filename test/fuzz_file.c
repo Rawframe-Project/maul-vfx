@@ -3,8 +3,8 @@
 //
 // Fuzzes the effect file reader: the bytes a program reads from disk or a
 // network and hands the library. Most inputs have the header's size and
-// hash set to match first, so mutations reach the sections rather than
-// stopping at the seal; one in eight goes in as it is. A file that reads
+// words set first (fuzz_seal.h), so mutations reach the sections rather
+// than stopping at the seal; one in eight goes in as it is. A file that reads
 // writes back to bytes that read and write again to themselves (a field
 // that holds its default is read, and left out when written), and is
 // created as an effect on a context holding the golden scene's grids,
@@ -13,6 +13,7 @@
 // must refuse them alike. A file the def validator refuses is measured
 // first, then refused at its effect section.
 
+#include "fuzz_seal.h"
 #include "vfx_scene.h"
 
 #include "maul-vfx/file.h"
@@ -31,14 +32,6 @@ static void Expect(bool condition)
     if (!condition)
     {
         abort();
-    }
-}
-
-static void PutLittle(uint8_t* at, uint64_t value, int32_t bytes)
-{
-    for (int32_t k = 0; k < bytes; ++k)
-    {
-        at[k] = (uint8_t)(value >> (8 * k));
     }
 }
 
@@ -160,6 +153,7 @@ static void ReadSealed(const uint8_t* bytes, int64_t size)
                                       : created.offset >= section && created.offset < end));
     if (created.result == mvfx_success)
     {
+        s_fuzzMade += 1;
         Expect(mvfxDestroyEffect(s_fuzzContext, effect) == mvfx_success);
     }
 }
@@ -176,7 +170,9 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         Expect(mvfxCreateContext(&def, &s_fuzzContext) == mvfx_success);
         BuildScene(s_fuzzContext);
         Expect(s_failures == 0);
+        Expect(atexit(ExpectMade) == 0);
     }
+    s_fuzzInputs += 1;
     uint8_t* bytes = malloc(size > 0 ? size : 1);
     Expect(bytes != NULL);
     if (size > 0)
@@ -184,12 +180,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         memcpy(bytes, data, size);
     }
     // The low three bits of the hash's first byte, which sealing writes
-    // over, choose: one input in eight goes in unsealed, so the size and
-    // hash checks are fuzzed too.
+    // over, choose: one input in eight goes in unsealed, so the header's
+    // checks are fuzzed too.
     if (size >= 24 && (data[16] & 7) != 0)
     {
-        PutLittle(bytes + 8, size, 4);
-        PutLittle(bytes + 16, mvfxHash64(MVFX_HASH_INIT, bytes + 24, size - 24), 8);
+        SealFile(bytes, size);
     }
     ReadSealed(bytes, (int64_t)size);
     free(bytes);

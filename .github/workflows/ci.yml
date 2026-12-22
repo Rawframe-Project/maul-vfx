@@ -359,13 +359,18 @@ jobs:
         # only the kind of each finding and the sanitizers' report; the
         # reports are printed once both have finished.
         run: |
-          for name in fuzz_file fuzz_step; do
-            mkdir -p "out/corpus/$name"
-            tar -xzf "test/corpus/$name.tar.gz" -C "out/corpus/$name"
-          done
-          cp out/seeds/*.mvfx out/corpus/fuzz_file/
           rm -rf out/fuzz-reports
           status=0
+          # The committed seeds alone first: a target of which none makes an
+          # effect fails here, whatever the cache holds.
+          for name in fuzz_file fuzz_step; do
+            mkdir -p "out/corpus/$name" "out/committed/$name"
+            tar -xzf "test/corpus/$name.tar.gz" -C "out/committed/$name"
+            tools/fuzz_target.sh "out/fuzz/$name" -runs=0 "out/committed/$name" ||
+              { status=$?; cat out/fuzz-reports/*.txt; exit "$status"; }
+            cp "out/committed/$name"/* "out/corpus/$name/"
+          done
+          cp out/seeds/*.mvfx out/corpus/fuzz_file/
           printf '%s\n' fuzz_file fuzz_step |
             xargs -P 2 -I {} tools/fuzz_target.sh out/fuzz/{} -max_total_time="$FUZZ_SECONDS" out/corpus/{} ||
             status=$?

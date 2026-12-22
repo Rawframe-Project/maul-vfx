@@ -67,4 +67,4 @@ A grid, a mesh or a host module is the host's object; its address means nothing 
 
 ## Fuzzing
 
-`test/fuzz_file.c` feeds arbitrary bytes to the reader, and `test/fuzz_step.c` steps whatever effects the fuzzed files make, so a def the validator accepts can never crash a step. A file that reads writes back to bytes that read and write again to themselves. Their seeds are the golden scene's files, and `test/corpus/` holds corpora grown from them.
+`test/fuzz_file.c` feeds arbitrary bytes to the reader, and `test/fuzz_step.c` steps whatever effects the fuzzed files make, so a def the validator accepts can never crash a step. A file that reads writes back to bytes that read and write again to themselves. Their seeds are the golden scene's files, and `test/corpus/` holds corpora grown from them. The targets write this library's version into an input's header themselves (`test/fuzz_seal.h`), so the corpora outlive a rise of the format, and a run fails when no effect was made of any input.
