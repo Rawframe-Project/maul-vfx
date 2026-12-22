@@ -45,8 +45,9 @@ static void PutLittle(uint8_t* at, uint64_t value, int32_t bytes)
 
 // Writes the header's fixed words over an input of 24 bytes or more: the
 // magic, this library's version, the size and the hash. The seeds in
-// test/corpus are of the versions they were found in, and a field keeps
-// its tag from one to the next.
+// test/corpus are of the versions they were found in: one that only adds
+// fields reads them all, and one that retires a tag refuses those holding
+// it, which are then converted.
 static void SealFile(uint8_t* bytes, size_t size)
 {
     memcpy(bytes, "MVFX", 4);
