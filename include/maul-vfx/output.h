@@ -114,9 +114,10 @@ extern "C"
         // The offset from its velocity to its neighbors' mean velocity in
         // the world, 1 to 3 (0 where none).
         mvfx_recordNeighborVelocity = 21,
-        // The optical depth of its cover's particles between it and the
-        // light as the last step left them, 1: exp(-cover) of the light
-        // reaches it (0 where its emitter names no cover, cover.h).
+        // The optical depth of its covers' particles between it and their
+        // lights as the last step left them, 1 to 4 (cover.h): component c
+        // is the effect's cover c's, exp(-depth) of whose light reaches it
+        // (0 where its emitter is not in that cover).
         mvfx_recordCover = 22,
     };
 

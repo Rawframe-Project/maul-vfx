@@ -16,7 +16,7 @@
 #define MVFX_COVER_CEILING (1 << 24)
 
 // Fills each of an instance's covers from the particles of the emitters
-// naming it, and gives each of those particles its cover.
+// in it, and gives each of those particles its cover.
 void mvfxStepCovers(mvfxInstance* instance);
 
 // The edge of a filled cover's cells, in the world's lengths.

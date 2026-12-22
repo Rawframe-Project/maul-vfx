@@ -934,15 +934,13 @@ static const FileLayout s_layoutCustomAttribute = {
     s_layoutCustomAttributeFields};
 
 static const FileLayoutField s_layoutCoverCouplingFields[] = {
-    {1, "enable", offsetof(mvfxCoverCoupling, enable), sizeof(((mvfxCoverCoupling*)0)->enable),
-     fileFieldScalar, NULL, 0, 1, 0},
-    {2, "cover", offsetof(mvfxCoverCoupling, cover), sizeof(((mvfxCoverCoupling*)0)->cover),
-     fileFieldScalar, NULL, 0, 1, 0},
     {3, "opacity", offsetof(mvfxCoverCoupling, opacity), sizeof(((mvfxCoverCoupling*)0)->opacity),
+     fileFieldScalar, NULL, 0, 1, 0},
+    {4, "covers", offsetof(mvfxCoverCoupling, covers), sizeof(((mvfxCoverCoupling*)0)->covers),
      fileFieldScalar, NULL, 0, 1, 0},
 };
 static const FileLayout s_layoutCoverCoupling = {"mvfxCoverCoupling", sizeof(mvfxCoverCoupling),
-                                                 alignof(mvfxCoverCoupling), 3,
+                                                 alignof(mvfxCoverCoupling), 2,
                                                  s_layoutCoverCouplingFields};
 
 static const FileLayoutField s_layoutEmitterDefFields[] = {

@@ -50,13 +50,14 @@ static mvfxEmitterDef Hosted(int32_t capacity)
         emitter.color.min[k] = 1.0f;
         emitter.color.max[k] = 1.0f;
     }
-    emitter.cover.enable = true;
+    emitter.cover.covers = 1;
     return emitter;
 }
 
-// Whether an effect of the emitters and the cover is made, and an instance.
-static bool Open(const mvfxEmitterDef* emitters, int32_t emitterCount, const mvfxCoverDef* cover,
-                 bool planned)
+// Whether an effect of the emitters and the covers is made, and an
+// instance.
+static bool OpenCovers(const mvfxEmitterDef* emitters, int32_t emitterCount,
+                       const mvfxCoverDef* covers, int32_t coverCount, bool planned)
 {
     static const float parameters[4] = {0.0f, 1.0f, 0.0f, 0.0f};
     mvfxContextDef contextDef = mvfxDefaultContextDef();
@@ -64,8 +65,8 @@ static bool Open(const mvfxEmitterDef* emitters, int32_t emitterCount, const mvf
     mvfxEffectDef def = mvfxDefaultEffectDef();
     def.emitters = emitters;
     def.emitterCount = emitterCount;
-    def.covers = cover;
-    def.coverCount = 1;
+    def.covers = covers;
+    def.coverCount = coverCount;
     def.parameters = parameters;
     def.parameterCount = 1;
     mvfxEffectId effect = {0};
@@ -79,6 +80,12 @@ static bool Open(const mvfxEmitterDef* emitters, int32_t emitterCount, const mvf
     instanceDef.planned = planned;
     CHECK(mvfxCreateInstance(s_context, &instanceDef, &s_instance) == mvfx_success, "instance");
     return true;
+}
+
+static bool Open(const mvfxEmitterDef* emitters, int32_t emitterCount, const mvfxCoverDef* cover,
+                 bool planned)
+{
+    return OpenCovers(emitters, emitterCount, cover, 1, planned);
 }
 
 static void Step(void)
@@ -143,17 +150,20 @@ static double Exact(const TestParticle* particles, int32_t count, int32_t i, con
     return sum;
 }
 
-// The light left, exp(-cover), of emitter 0's particles against the exact
-// sum's: its root mean square error, and its mean's.
-static void Compare(const double origin[3], const double to[3], double* rms, double* bias)
+// The light of cover c left, exp(-cover), of emitter 0's particles against
+// the exact sum's: its root mean square error, and its mean's.
+static void Compare(const double origin[3], int32_t c, const double to[3], double* rms,
+                    double* bias)
 {
     int32_t count = ReadParticlesFrom(s_context, s_instance, 0, origin, s_particles, MOST);
     CHECK(count > 0, "particles");
+    CHECK(s_particles[0].cover[1] == 0.0f, "nothing of the cover they are not in");
     double squares = 0.0;
     double sum = 0.0;
     for (int32_t i = 0; i < count; ++i)
     {
-        double error = exp(-(double)s_particles[i].cover) - exp(-Exact(s_particles, count, i, to));
+        double error =
+            exp(-(double)s_particles[i].cover[c]) - exp(-Exact(s_particles, count, i, to));
         squares += error * error;
         sum += error;
     }
@@ -189,17 +199,18 @@ static void Fill(int32_t body, int32_t count)
     }
 }
 
-// The light left particles by the map against the sum over every particle
-// nearer the light, for three bodies: under a fixed light, and in an
-// instance far from the world's origin, turned and scaled, under a light
-// its parameter gives.
+// The light left particles by two maps against the sum over every particle
+// nearer each light, for three bodies: at home, and in an instance far
+// from the world's origin, turned and scaled. The first light is the
+// instance's parameter's, the second fixed above, its map the effect's
+// third: the emitter is not in the second.
 static void TestAgainstTheSum(void)
 {
     static const int32_t counts[3] = {1900, 1900, 3000};
     // What 64 cells in 32 slices tell apart; dust finer than a cell has its
     // neighborhood's light, right on average.
     static const double most[3] = {0.065, 0.05, 0.12};
-    static const double lights[2][3] = {{0.0, 1.0, 0.0}, {0.6, 0.48, -0.64}};
+    static const double lights[2][3] = {{0.6, 0.48, -0.64}, {0.0, 1.0, 0.0}};
     static const double places[2][3] = {{0.0, 0.0, 0.0}, {3.0e7, -2.0e6, 5.0e7}};
     static const float turned[4] = {0.0f, 0.6f, 0.0f, 0.8f};
     // A light's length says nothing.
@@ -210,22 +221,26 @@ static void TestAgainstTheSum(void)
         {
             mvfxEmitterDef emitter = Hosted(counts[body]);
             emitter.space = far == 0 ? mvfx_spaceWorld : mvfx_spaceLocal;
-            mvfxCoverDef cover = mvfxDefaultCoverDef();
-            cover.directionParameter = far - 1;
-            CHECK(Open(&emitter, 1, &cover, false), "opened");
-            CHECK(far == 0 ||
-                      (mvfxInstance_SetTransform(s_context, s_instance, places[1], turned, 40.0f,
-                                                 true) == mvfx_success &&
-                       mvfxInstance_SetParameter(s_context, s_instance, 0, given) == mvfx_success),
+            emitter.cover.covers = 1u << 0 | 1u << 2;
+            mvfxCoverDef covers[3] = {mvfxDefaultCoverDef(), mvfxDefaultCoverDef(),
+                                      mvfxDefaultCoverDef()};
+            covers[0].directionParameter = 0;
+            CHECK(OpenCovers(&emitter, 1, covers, 3, false), "opened");
+            CHECK(mvfxInstance_SetParameter(s_context, s_instance, 0, given) == mvfx_success &&
+                      (far == 0 || mvfxInstance_SetTransform(s_context, s_instance, places[1],
+                                                             turned, 40.0f, true) == mvfx_success),
                   "placed");
             Fill(body, counts[body]);
             Step();
-            double rms = 1.0;
-            double bias = 1.0;
-            Compare(places[far], lights[far], &rms, &bias);
-            printf("body %d, %s: light off by %.4f rms, %.4f on average\n", (int)body,
-                   far == 0 ? "at home" : "far away", rms, bias);
-            CHECK(rms < most[body] && bias < 0.012, "the light left is the sum's");
+            for (int32_t light = 0; light < 2; ++light)
+            {
+                double rms = 1.0;
+                double bias = 1.0;
+                Compare(places[far], 2 * light, lights[light], &rms, &bias);
+                printf("body %d, %s, light %d: light off by %.4f rms, %.4f on average\n", (int)body,
+                       far == 0 ? "at home" : "far away", (int)light, rms, bias);
+                CHECK(rms < most[body] && bias < 0.012, "the light left is the sum's");
+            }
             mvfxDestroyContext(s_context);
         }
     }
@@ -393,7 +408,7 @@ static void TestCeiling(void)
     bool held = true;
     for (int32_t i = 0; i < COUNT; ++i)
     {
-        float c = s_particles[i].cover;
+        float c = s_particles[i].cover[0];
         held = held && isfinite(c) && c <= 1024.0f && c > 100.0f;
     }
     CHECK(held, "held to the ceiling");
@@ -428,7 +443,7 @@ static void Spoil(int32_t c, mvfxCoverDef* cover, mvfxEmitterDef* emitter)
         cover->slices = MVFX_MAX_COVER_SLICES + 1;
         break;
     case 5:
-        emitter->cover.cover = 1;
+        emitter->cover.covers = 2;
         break;
     case 6:
         emitter->cover.opacity = NAN;

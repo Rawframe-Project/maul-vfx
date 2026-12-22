@@ -42,7 +42,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 static mvfxContext* s_fuzzContext;
 
 // A record of every field a particle shows, as binary32.
-#define RECORD_FLOATS 24
+#define RECORD_FLOATS 27
 static mvfxLayoutId s_layout;
 static float s_records[4 * MOST_PARTICLES * 4][RECORD_FLOATS];
 static uint32_t s_indices[6 * MOST_PARTICLES * 4];
@@ -72,7 +72,7 @@ static void MakeContext(void)
         uint8_t components;
     } fields[] = {{mvfx_recordPosition, 3},    {mvfx_recordSize, 3},     {mvfx_recordColor, 4},
                   {mvfx_recordAngle, 1},       {mvfx_recordVelocity, 3}, {mvfx_recordAge, 1},
-                  {mvfx_recordOrientation, 4}, {mvfx_recordCustom, 4},   {mvfx_recordCover, 1}};
+                  {mvfx_recordOrientation, 4}, {mvfx_recordCustom, 4},   {mvfx_recordCover, 4}};
     mvfxLayoutField layout[9];
     uint32_t offset = 0;
     for (int32_t f = 0; f < 9; ++f)

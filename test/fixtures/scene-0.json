@@ -1,5 +1,5 @@
 {
-  "format": 10,
+  "format": 11,
   "effect": {
     "emitters": [
       {
@@ -139,7 +139,7 @@
         "events": 7,
         "sortMode": "mvfx_sortBackToFront",
         "cover": {
-          "enable": true
+          "covers": 1
         }
       },
       {

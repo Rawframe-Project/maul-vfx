@@ -412,7 +412,7 @@ static void StepCover(mvfxInstance* instance, int32_t c)
     int64_t count = 0;
     for (int32_t e = 0; e < effect->emitterCount; ++e)
     {
-        if (lit && effect->emitters[e].cover == c)
+        if (lit && mvfxIsInCover(&effect->emitters[e], c))
         {
             DiscsOf(instance, e, state->axes, state->discs + count);
             count += instance->emitters[e].count;
@@ -431,11 +431,11 @@ static void StepCover(mvfxInstance* instance, int32_t c)
     const mvfxCoverDisc* disc = state->discs;
     for (int32_t e = 0; e < effect->emitterCount; ++e)
     {
-        if (effect->emitters[e].cover != c)
+        if (!mvfxIsInCover(&effect->emitters[e], c))
         {
             continue;
         }
-        float* covers = mvfxAttributeArray(instance, e, mvfx_attributeCover);
+        float* covers = mvfxAttributeArray(instance, e, (mvfxAttribute)(mvfx_attributeCover + c));
         for (int32_t i = 0; i < instance->emitters[e].count; ++i)
         {
             covers[i] = 0.0f;

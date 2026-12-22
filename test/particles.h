@@ -37,7 +37,7 @@ typedef struct TestParticle
     uint32_t neighborCount;
     float neighborCenter[3];
     float neighborVelocity[3];
-    float cover;
+    float cover[4];
 } TestParticle;
 
 #define TEST_FIELD(member, kind, encoding, count)                                                  \
@@ -73,7 +73,7 @@ static int32_t ReadParticlesFrom(mvfxContext* context, mvfxInstanceId instance, 
         TEST_FIELD(neighborCount, mvfx_recordNeighborCount, mvfx_formatUint32, 1),
         TEST_FIELD(neighborCenter, mvfx_recordNeighborCenter, mvfx_formatFloat32, 3),
         TEST_FIELD(neighborVelocity, mvfx_recordNeighborVelocity, mvfx_formatFloat32, 3),
-        TEST_FIELD(cover, mvfx_recordCover, mvfx_formatFloat32, 1),
+        TEST_FIELD(cover, mvfx_recordCover, mvfx_formatFloat32, 4),
     };
     mvfxLayoutDef def = mvfxDefaultLayoutDef();
     def.fields = fields;

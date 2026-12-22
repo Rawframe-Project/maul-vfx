@@ -34,7 +34,7 @@ static void ComponentRange(mvfxRecordField field, uint8_t* low, uint8_t* high)
     static const uint8_t lows[23] = {1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1,
                                      1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1};
     static const uint8_t highs[23] = {3, 3, 4, 1, 4, 3, 1, 1, 4, 1, 1, 3,
-                                      1, 1, 1, 1, 3, 3, 2, 1, 3, 3, 1};
+                                      1, 1, 1, 1, 3, 3, 2, 1, 3, 3, 4};
     *low = lows[field];
     *high = highs[field];
 }

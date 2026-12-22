@@ -139,7 +139,7 @@ static Scene NewScene(void)
     water.size[0] = 8;
     water.size[1] = 8;
     water.cellSize = 0.1f;
-    emitter.cover.enable = true;
+    emitter.cover.covers = 1;
     mvfxCoverDef cover = mvfxDefaultCoverDef();
     cover.size = 16;
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();

@@ -34,7 +34,7 @@ typedef struct mvfxCoverState
     // depth from the light to the slice's end in units of 2^-14, at most
     // MVFX_COVER_CEILING (cover_step.h). NULL in a planned instance.
     uint32_t* map;
-    // Room for the particles of the emitters naming it.
+    // Room for the particles of the emitters in it.
     mvfxCoverDisc* discs;
     // Whether the map holds a body: false before one, once it is gone, and
     // without a light.
