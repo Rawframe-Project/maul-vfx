@@ -8,35 +8,101 @@ simulation's results.
 
 ## [0.17.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.1...v0.17.0) (2026-12-22)
 
+This release lets a host drive an effect's births while it plays, runs
+the GPU part on Metal, and settles names before 1.0.0. Code that sets a
+velocity's speed changes, and effect files are written again: both are
+below. The CPU path's results, the golden hashes and the GPU part's
+tolerances are unchanged.
 
-### ⚠ BREAKING CHANGES
+### Before you upgrade
 
-* **spawn:** `mvfxVelocity.speed` is a `mvfxScalarSource`: replace a range `{a, b}` with `mvfxMakeRangeSource(a, b)`, or `{.kind = mvfx_sourceRange, .range = {a, b}}` in a static initializer. A braced `{a, b}` left as it was may still compile and means something else. A def built by hand rather than by `mvfxDefaultEmitterDef` sets `rateParameter` to -1. `mvfxVelocityView.speedMin` and `speedMax` are `speed.min[0]` and `speed.max[0]`. Effect files of version 6 are refused with `mvfx_errorVersion`: write them again from their defs or their JSON form. `tools/effect_json.py` refuses a JSON form of format 8, so first change it by hand: set `format` to 9, and put each emitter's `velocity.speed` object under `range` with `"kind": "mvfx_sourceRange"` beside it. A file with no JSON form gets one from the old release's `tools/effect_json.py to-json`.
-* **api:** `mvfxField` is `mvfxRecordField`, `mvfxTubeDef` is `mvfxTubeShape`, `mvfxGasSpace` is `mvfxVolumeSpace` (`mvfx_volumeLocal`, `mvfx_volumeWorld`), `mvfxGasShape` is `mvfxVolumeShape` (`mvfx_volumeSphere`, `mvfx_volumeBox`), and `mvfxContext_GetParticles` is `mvfxContext_GetHeldParticles`. Binary effect files stay as they are, but `tools/effect_json.py` refuses a JSON form of format 7: set `format` to 8 and, where they stand, rename `mvfx_gasLocal` to `mvfx_volumeLocal`, `mvfx_gasWorld` to `mvfx_volumeWorld`, `mvfx_gasSphere` to `mvfx_volumeSphere` and `mvfx_gasBox` to `mvfx_volumeBox`. The other `mvfx_gas*` values keep their names. A form of format 6 takes the steps of #401 first.
-* **effect:** `mvfxUnitDef.selfContacts` is `maxSelfContacts`, `mvfxRigidDef.bodyContacts` is `maxBodyContacts`, and `mvfxForce.boxSize` is `halfExtents`, which takes half the size along each axis. Effect files of version 5 are refused with `mvfx_errorVersion`: write them again from their defs or their JSON form. `tools/effect_json.py` refuses a JSON form of format 6, so first change it by hand: set `format` to 7, rename `selfContacts` to `maxSelfContacts` and `bodyContacts` to `maxBodyContacts`, and replace each `boxSize` with `halfExtents` at half its values. The old size carried over unhalved gives a box twice as large, with no error. A file with no JSON form gets one from the old release's `tools/effect_json.py to-json`.
-* a host of the GPU part builds it with Maul RHI 0.38.1 and hands it devices of that release. A host that installs Maul RHI 0.36.1 or 0.38.0 no longer has it found: before 1.0 Maul RHI's package accepts only its exact version, so `find_package(maul-rhi 0.38.1)` passes over them and the build fetches 0.38.1 instead.
-* a host of the GPU part builds it with Maul RHI 0.36.1 and hands it devices of that release.
+**Set a velocity's speed as a value source.** `mvfxVelocity.speed` was a
+range and is a `mvfxScalarSource`:
+
+- Write `mvfxMakeRangeSource(a, b)` for a range `{a, b}`, or
+  `{.kind = mvfx_sourceRange, .range = {a, b}}` in a static initializer.
+- Look for each braced `{a, b}` left as it was: it may still compile,
+  and means something else.
+- A def built by hand rather than by `mvfxDefaultEmitterDef` also sets
+  the new `rateParameter` to -1.
+
+**Write your effect files again.** The format's version rises from 5 to
+7, and a file of an older version is refused with `mvfx_errorVersion`.
+Effects made in code are written again from their defs. For a file you
+have only in its binary or JSON form:
+
+1. If it has no JSON form, make one with 0.16.1's tool:
+   `python3 tools/effect_json.py to-json effect.mvfx effect.json`.
+2. In the JSON form, set `format` to 9, then change these where they
+   stand:
+   - each emitter's `velocity.speed`, from `{"min": a, "max": b}` to
+     `{"kind": "mvfx_sourceRange", "range": {"min": a, "max": b}}`;
+   - `selfContacts` to `maxSelfContacts`, `bodyContacts` to
+     `maxBodyContacts`;
+   - `boxSize` to `halfExtents`, with half its values. Left whole they
+     give a box twice as large, with no error;
+   - the values `mvfx_gasLocal`, `mvfx_gasWorld`, `mvfx_gasSphere` and
+     `mvfx_gasBox` to `mvfx_volumeLocal`, `mvfx_volumeWorld`,
+     `mvfx_volumeSphere` and `mvfx_volumeBox`.
+3. Put the JSON files in one folder and write them with this release's
+   tool: `python3 tools/effect_json.py --write folder`.
 
 ### Added
 
-* **effect:** name contact caps and a grid force's box as their kin ([#401](https://github.com/Rawframe-Project/maul-vfx/issues/401)) ([37411db](https://github.com/Rawframe-Project/maul-vfx/commit/37411dbc7ec27668f320bc64b179704abde81236))
-* **spawn:** drive births by parameters and bursts on demand ([#406](https://github.com/Rawframe-Project/maul-vfx/issues/406)) ([e94678c](https://github.com/Rawframe-Project/maul-vfx/commit/e94678cdcca500a69f75737e0cdb26db142ee52e))
-
-
-### Fixed
-
-* **gpu:** make the kernels compile and round alike on Metal ([#394](https://github.com/Rawframe-Project/maul-vfx/issues/394)) ([76e9500](https://github.com/Rawframe-Project/maul-vfx/commit/76e9500535b2d8c3fae5e3c059ec3faac4f7f699))
-
+- **A parameter can drive an emitter's rate.**
+  `mvfxEmitterDef.rateParameter` names the instance parameter whose x
+  multiplies `rate` and `ratePerDistance`, so an exhaust can follow its
+  engine without a new effect. A step holds the value it starts with, a
+  value below 0 counts as 0, and what the emitter owed when the value
+  changed stays owed, so no birth is lost or repeated. While the
+  parameter may raise the rate from 0 the emitter counts as spawning, so
+  the instance does not end. The default, -1, reads none
+  ([#406](https://github.com/Rawframe-Project/maul-vfx/pull/406)).
+- **The host can ask an emitter for a burst.** `mvfxInstance_Spawn`
+  takes a request with `positions` NULL: the particles then draw their
+  places, velocities and values from the emitter's own shape and
+  sources, as a burst of that count would
+  ([#406](https://github.com/Rawframe-Project/maul-vfx/pull/406)).
 
 ### Changed
 
-* **api:** name records, tube shapes and volumes for what they are ([#402](https://github.com/Rawframe-Project/maul-vfx/issues/402)) ([3e2332c](https://github.com/Rawframe-Project/maul-vfx/commit/3e2332cc3bca783726436b51f1e189cece9c2a8e))
+- **Breaking: a birth's speed comes from a value source.**
+  `mvfxVelocity.speed` is a `mvfxScalarSource`: a range, a curve over
+  the emitter's age or a parameter, as every other initial value has. A
+  speed below 0, refused before, sets off the other way.
+  `mvfxVelocityView.speedMin` and `speedMax` are `speed.min[0]` and
+  `speed.max[0]`
+  ([#406](https://github.com/Rawframe-Project/maul-vfx/pull/406)).
+- **Breaking: contact caps and a force's box are named as their kin.**
+  `mvfxUnitDef.selfContacts` is `maxSelfContacts`,
+  `mvfxRigidDef.bodyContacts` is `maxBodyContacts`, and
+  `mvfxForce.boxSize` is `halfExtents`, which takes half the size along
+  each axis: halve the old size
+  ([#401](https://github.com/Rawframe-Project/maul-vfx/pull/401)).
+- **Breaking: record fields, tube shapes and volumes have names of their
+  own.** `mvfxField` is `mvfxRecordField`, `mvfxTubeDef` is
+  `mvfxTubeShape`, `mvfxGasSpace` is `mvfxVolumeSpace`
+  (`mvfx_volumeLocal`, `mvfx_volumeWorld`), `mvfxGasShape` is
+  `mvfxVolumeShape` (`mvfx_volumeSphere`, `mvfx_volumeBox`), and
+  `mvfxContext_GetParticles` is `mvfxContext_GetHeldParticles`. The
+  other `mvfx_gas*` values keep their names
+  ([#402](https://github.com/Rawframe-Project/maul-vfx/pull/402)).
+- **Breaking: the GPU part builds with Maul RHI 0.38.1.** A host hands it
+  devices of that release. Before 1.0 Maul RHI's package accepts only
+  its exact version, so an installed 0.15.0 is passed over and the build
+  fetches 0.38.1, whose archive it checks by its SHA-256
+  ([#390](https://github.com/Rawframe-Project/maul-vfx/pull/390),
+  [#392](https://github.com/Rawframe-Project/maul-vfx/pull/392)).
 
+### Fixed
 
-### Build
-
-* take Maul RHI 0.36.1 ([#390](https://github.com/Rawframe-Project/maul-vfx/issues/390)) ([e28317e](https://github.com/Rawframe-Project/maul-vfx/commit/e28317e14237064a1202230b3f33b5fc99b8d15e))
-* take Maul RHI 0.38.1 by its archive's digest ([#392](https://github.com/Rawframe-Project/maul-vfx/issues/392)) ([ce9bbc3](https://github.com/Rawframe-Project/maul-vfx/commit/ce9bbc3b2f72c282a340bdc0377d20cbfa71f198))
+- **The GPU part runs on Metal.** `mvfxCreateGpu` refused every Metal
+  device, since Metal could not compile some of the kernels. Its results
+  there are not yet all within the stated tolerances: 19 of the 24 GPU
+  suites pass on an Apple M5 Pro, and
+  [#393](https://github.com/Rawframe-Project/maul-vfx/issues/393) lists
+  the other five
+  ([#394](https://github.com/Rawframe-Project/maul-vfx/pull/394)).
 
 ## [0.16.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.0...v0.16.1) (2026-12-05)
 
