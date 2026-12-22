@@ -8,14 +8,46 @@ simulation's results.
 
 ## [0.18.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.17.0...v0.18.0) (2026-12-22)
 
+This release shades a body of particles by itself and gives the shadow it
+leaves on the ground. Effect files are written again, as below. No
+effect's results change, nor do the GPU part's tolerances. The golden
+hashes move only because their scene now has a cover.
 
-### ⚠ BREAKING CHANGES
+### Before you upgrade
 
-* **output:** effect files are of version 8 and their JSON form of version 10. Write files again from their defs or their JSON form: in the JSON form, raise `format` from 9 to 10, nothing else changes. A file kept only in its binary form first gets a JSON form from 0.17.0's `tools/effect_json.py to-json`, since this release's tool refuses version 7.
+**Write your effect files again.** The format's version rises from 7 to
+8, and a file of an older version is refused with `mvfx_errorVersion`.
+Effects made in code are written again from their defs. For a file you
+have only in its binary or JSON form:
+
+1. If it has no JSON form, make one with 0.17.0's tool:
+   `python3 tools/effect_json.py to-json effect.mvfx effect.json`.
+2. In the JSON form, set `format` to 10. Nothing else changes.
+3. Put the JSON files in one folder and write them with this release's
+   tool: `python3 tools/effect_json.py --write folder`.
 
 ### Added
 
-* **output:** shade a body's particles by each other ([#408](https://github.com/Rawframe-Project/maul-vfx/issues/408)) ([1496c99](https://github.com/Rawframe-Project/maul-vfx/commit/1496c999a5213e1494822598a0cdf47644d88817))
+- **A thick plume darkens on the side away from the light.** An effect
+  lists maps facing a light (`mvfxEffectDef.covers`, `cover.h`), and an
+  emitter names one (`mvfxEmitterDef.cover`, off unless enabled). The
+  record field `mvfx_recordCover` then gives each particle the optical
+  depth between it and the light, and `exp(-cover)` of the light reaches
+  it. Emitters that name one map shade each other. The light's direction
+  is fixed or read from an instance parameter. A particle hides
+  `cover.opacity` times its alpha
+  ([#408](https://github.com/Rawframe-Project/maul-vfx/pull/408)).
+- **The body's shadow on the ground.** `mvfxInstance_ReadCover` writes
+  what the whole body hides into a buffer for a two-channel texture, and
+  `mvfxInstance_GetCoverInfo` says where the map lies in the world. The
+  map keeps still while the body moves slowly, so the shadow does not
+  swim ([#408](https://github.com/Rawframe-Project/maul-vfx/pull/408)).
+
+Covers run on the CPU path. The GPU part refuses an effect with one
+(`MVFX_FEATURE_COVER`), and units, rigid bodies, ribbons and beams cannot
+name one yet. An effect without a cover pays nothing. With the default
+map, 1,900 large particles take 0.24 to 0.32 ms more a step on one core
+of a desktop CPU.
 
 ## [0.17.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.1...v0.17.0) (2026-12-22)
 
