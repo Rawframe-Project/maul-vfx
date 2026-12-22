@@ -6,6 +6,17 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.18.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.17.0...v0.18.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **output:** effect files are of version 8 and their JSON form of version 10. Write files again from their defs or their JSON form: in the JSON form, raise `format` from 9 to 10, nothing else changes. A file kept only in its binary form first gets a JSON form from 0.17.0's `tools/effect_json.py to-json`, since this release's tool refuses version 7.
+
+### Added
+
+* **output:** shade a body's particles by each other ([#408](https://github.com/Rawframe-Project/maul-vfx/issues/408)) ([1496c99](https://github.com/Rawframe-Project/maul-vfx/commit/1496c999a5213e1494822598a0cdf47644d88817))
+
 ## [0.17.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.1...v0.17.0) (2026-12-22)
 
 This release lets a host drive an effect's births while it plays, runs
