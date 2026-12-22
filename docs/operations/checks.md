@@ -67,7 +67,7 @@ The one internal header a public suite may include is `src/test_hooks.h`. Its fu
 
 | Job | What it runs | When |
 |---|---|---|
-| `changes` | Whether anything beyond documentation changed; the build jobs skip when nothing did. | always |
+| `changes` | Whether anything changed beyond documentation and, in a release pull request, the version lines; the build jobs skip when nothing did. | always |
 | `docs`, `zizmor` | The organization's documentation check, from the commit the workflow pins (its `docs-check` action), and zizmor over the workflows. | always |
 | `checks` | clang-format, the rules above (test hygiene over the library's build and the GPU part's), the generated files' checks, the documentation site's build, clang-tidy in a Release and a Debug tree (`rhi/src/kernels.c` only off pull requests), and both parts built at `-O0`, where no function may take a stack frame over 64 KB. | always |
 | `build` | One cell per CMake preset through the organization's `cpp.yml`, in its CI image on Linux: `linux-gcc-14`, `linux-arm64-gcc-14`, `linux-clang-20`, `linux-clang-20-asan` (each test up to three times on a pull request), `linux-clang-20-tsan`, `linux-shared`, `linux-rhi`, `macos-clang` and `windows-clang-cl`. | code changes |
