@@ -456,13 +456,13 @@ static int64_t CrossingsOf(const mvfxEffect* effect, int32_t w, const int32_t* c
     return count;
 }
 
-// The particles cover c holds at most: those of every emitter naming it.
+// The particles cover c holds at most: those of every emitter in it.
 static int64_t CoveredOf(const mvfxEffect* effect, int32_t c, const int32_t* capacities)
 {
     int64_t count = 0;
     for (int32_t e = 0; e < effect->emitterCount; ++e)
     {
-        count += effect->emitters[e].cover == c ? capacities[e] : 0;
+        count += mvfxIsInCover(&effect->emitters[e], c) ? capacities[e] : 0;
     }
     return count;
 }

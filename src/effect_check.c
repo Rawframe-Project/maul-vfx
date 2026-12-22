@@ -885,23 +885,21 @@ static mvfxResult CheckFields(const mvfxFieldPath* root, const mvfxEffectDef* de
     return valid != mvfx_success ? valid : CheckQualityLevels(root, def);
 }
 
-// Whether an emitter is in no cover, or in one of the effect's by
+// Whether an emitter is in no cover, or in some of the effect's by
 // particles that have discs of their own.
 static mvfxResult CheckCover(const mvfxFieldPath* at, const mvfxEmitterDef* def, int32_t coverCount)
 {
     const mvfxCoverCoupling* cover = &def->cover;
-    if (!cover->enable)
+    if (cover->covers == 0)
     {
         return mvfx_success;
     }
     mvfxFieldPath in = mvfxFieldIn(at, MVFX_TAG_EMITTER_DEF_COVER, -1);
     bool alone = def->unit.kind == mvfx_unitParticle && !def->rigid.enable && !def->beam.enable &&
                  def->ribbon.ids == mvfx_ribbonNone;
-    mvfxResult valid = mvfxRefuseField(&in, MVFX_TAG_COVER_COUPLING_ENABLE, mvfxRequire(alone));
-    valid = valid != mvfx_success
-                ? valid
-                : mvfxRefuseField(&in, MVFX_TAG_COVER_COUPLING_COVER,
-                                  mvfxRequire(cover->cover >= 0 && cover->cover < coverCount));
+    bool known = cover->covers >> (uint32_t)coverCount == 0;
+    mvfxResult valid =
+        mvfxRefuseField(&in, MVFX_TAG_COVER_COUPLING_COVERS, mvfxRequire(alone && known));
     return valid != mvfx_success
                ? valid
                : mvfxRefuseField(&in, MVFX_TAG_COVER_COUPLING_OPACITY,

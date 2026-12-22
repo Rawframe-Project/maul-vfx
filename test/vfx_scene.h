@@ -768,7 +768,7 @@ static inline void BuildScene(mvfxContext* context)
         .kind = mvfx_sourceRange, .min = {0.1f, 0.3f, 0.5f, 0.4f}, .max = {0.9f, 0.7f, 0.6f, 1.0f}};
     emitters[0].rate = 37.5f;
     // Its particles shade each other.
-    emitters[0].cover.enable = true;
+    emitters[0].cover.covers = 1;
     static mvfxCoverDef shade;
     shade = mvfxDefaultCoverDef();
     shade.direction[0] = 0.3f;

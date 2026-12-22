@@ -178,7 +178,10 @@ static void StoreAttributes(const mvfxEmitterDef* def, mvfxAttributePlan* plan)
     Store(plan, def->motion.dragScale.kind != mvfx_sourceNone, mvfx_attributeDrag, 1);
     Store(plan, def->collision.enable, mvfx_attributeCollisions, 1);
     Store(plan, def->neighbors.enable, mvfx_attributeNeighborCount, 7);
-    Store(plan, def->cover.enable, mvfx_attributeCover, 1);
+    for (int32_t c = 0; c < MVFX_MAX_COVERS; ++c)
+    {
+        Store(plan, (def->cover.covers >> (uint32_t)c & 1u) != 0, mvfx_attributeCover + c, 1);
+    }
     bool pinned =
         def->unit.kind != mvfx_unitParticle &&
         (def->unit.pinFirst || (def->unit.kind == mvfx_unitSheet && def->unit.pinFirstRow));
@@ -307,7 +310,7 @@ static void CompileValues(const mvfxEmitterDef* def, mvfxTableSpace* space,
     }
     out->gasSplat = def->gasSplat;
     out->water = def->water;
-    out->cover = def->cover.enable ? def->cover.cover : -1;
+    out->covers = def->cover.covers;
     out->coverOpacity = def->cover.opacity;
     out->forceCount = def->forceCount;
     for (int32_t f = 0; f < def->forceCount; ++f)

@@ -457,9 +457,10 @@ mvfxCustomAttribute
     4   overLife        mvfxLifeCurve
 
 mvfxCoverCoupling
-    1   enable   bool  = 00
-    2   cover    i32   = 00000000
+    retired 1
+    retired 2
     3   opacity  f32   = 00000000 mvfxEmitterDef.cover.opacity=0000803f
+    4   covers   u32   = 00000000
 
 mvfxEmitterDef
     1   capacity           i32                        = 00040000

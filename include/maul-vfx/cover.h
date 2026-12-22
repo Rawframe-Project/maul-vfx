@@ -4,7 +4,7 @@
 // Covers: how much of a light a body of particles keeps from itself and
 // from the ground. A cover is a map facing the light, a stack of slices
 // along it. At the end of each step every particle of the emitters that
-// name it (mvfxCoverCoupling) adds the disc it hides, then reads the
+// are in it (mvfxCoverCoupling) adds the disc it hides, then reads the
 // optical depth between it and the light: mvfx_recordCover, by which the
 // renderer lights it with exp(-cover). The map's whole depth is what the
 // body leaves the ground behind it (output.h, mvfxInstance_ReadCover).
@@ -21,7 +21,8 @@ extern "C"
 {
 #endif
 
-// The most covers an effect has.
+// The most covers an effect has, one for each component of
+// mvfx_recordCover.
 #define MVFX_MAX_COVERS 4
 
 // The least and the most cells a cover has a side, and slices.
@@ -32,7 +33,7 @@ extern "C"
 
     // A cover. Build it with mvfxDefaultCoverDef. An instance holds size x
     // size x slices words for it, and 36 bytes for each particle of the
-    // emitters naming it.
+    // emitters in it.
     typedef struct mvfxCoverDef
     {
         uint32_t cookie;
