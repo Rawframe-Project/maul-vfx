@@ -49,7 +49,7 @@ static inline uint32_t mvfxWordOf(int16_t array)
 }
 
 // The sources: the births' size, colour, angle, spin, orientation,
-// angular velocity, drag scale, custom values and lifetime.
+// angular velocity, drag scale, custom values, lifetime and speed.
 #define MVFX_GPU_SOURCES        17
 #define MVFX_SOURCE_SIZE        0
 #define MVFX_SOURCE_COLOR       1

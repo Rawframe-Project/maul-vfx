@@ -691,7 +691,8 @@ static void TestSpawning(Gpu* gpu, mvfxGpu* kernels)
                    .emitterCount = 1,
                    .moving = true,
                    .parameters = parameters,
-                   .parameterCount = 1},
+                   .parameterCount = 1,
+                   .aiming = true},
             "births and speeds by a parameter");
     emitter = Sprite();
     emitter.duration = 0.3f;
