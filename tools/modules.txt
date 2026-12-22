@@ -36,8 +36,8 @@ depth: direction force refusal
 collide: depth direction force grid refusal
 effect_gas: field_path force refusal
 effect_parts: direction effect field_path life refusal
-effect_check: collide effect effect_gas field_path force gas kill life over_life refusal shape value velocity velocity_modules water
-effect: allocator collide curve curve_integral defaults effect_gas elementary force gas hull kill over_life shape value velocity velocity_modules water
+effect_check: collide cover effect effect_gas field_path force gas kill life over_life refusal shape value velocity velocity_modules water
+effect: allocator collide cover curve curve_integral defaults effect_gas elementary force gas hull kill over_life shape value velocity velocity_modules water
 rigid: appearance collide depth direction event instance integrate rigid_body rigid_contact rigid_flow rigid_pair rigid_sleep
 rigid_body: direction event instance rigid_shape
 rigid_pair: appearance direction neighbor rigid_body rigid_colour rigid_contact rigid_sleep
@@ -53,7 +53,7 @@ integrate: collide depth direction effect elementary event force gas_api instanc
 host_module: appearance effect instance random rigid_shape
 hull: allocator
 appearance: effect gradient instance life over_life
-instance: allocator collide depth effect force gas gas_pressure gas_splat kill rigid_shape
+instance: allocator collide cover depth effect force gas gas_pressure gas_splat kill rigid_shape
 death_heap: invariant
 spawn: direction instance random
 space: force instance
@@ -85,6 +85,9 @@ gas_surface: force gas gas_api instance tasks
 box: direction force instance
 read_format:
 water: allocator collide defaults force refusal
+cover: allocator defaults field_path refusal
+cover_step: appearance cover direction elementary force instance space
+cover_read: context cover cover_step fpenv instance instance_api layout read_format refusal
 water_api: box context direction force fpenv instance instance_api layout read_format refusal water
 water_step: box elementary instance tasks water water_api water_shallow
 water_shallow: elementary instance tasks water water_ground
@@ -106,9 +109,9 @@ gas_splat: elementary force gas gas_lattice
 gas_step: elementary force gas gas_forces gas_lattice gas_pressure gas_solid gas_splat tasks
 gas_api: box collide context direction force fpenv gas instance instance_api refusal
 instance_api: collide context depth effect_api fpenv gas grid_api instance mesh plan_resolved refusal rigid_wake slots spawn
-instance_stop: context fpenv gas instance instance_api water
+instance_stop: context cover fpenv gas instance instance_api water
 instance_inputs: context fpenv instance instance_api mesh_api refusal rigid_wake spawn
-step: context effect emitter_step event fpenv force gas_api gas_liquid gas_plan gas_splat gas_step gas_surface instance instance_api planner tasks water_shallow water_step
+step: context cover_step effect emitter_step event force fpenv gas_api gas_liquid gas_plan gas_splat gas_step gas_surface instance instance_api planner tasks water_shallow water_step
 curve: field_path refusal
 curve_integral: curve
 grid: allocator half refusal

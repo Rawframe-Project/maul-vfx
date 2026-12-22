@@ -295,6 +295,17 @@ static void TestInstances(const Scene* s)
     CHECK(mvfxInstance_GetWaterInfo(none, i, 0, &water) == mvfx_errorInvalid &&
               Zero(&water, sizeof water),
           "mvfxInstance_GetWaterInfo");
+    mvfxCoverInfo cover;
+    memset(&cover, 0xEE, sizeof cover);
+    CHECK(mvfxInstance_GetCoverInfo(none, i, 0, &cover) == mvfx_errorInvalid &&
+              Zero(&cover, sizeof cover),
+          "mvfxInstance_GetCoverInfo");
+    Spoil();
+    const mvfxCoverRead coverRead = {.format = mvfx_formatFloat32};
+    CHECK(mvfxInstance_ReadCover(none, i, 0, &coverRead, s_floats, MOST * sizeof(float)) ==
+                  mvfx_errorInvalid &&
+              Zero(s_floats, MOST * sizeof(float)),
+          "mvfxInstance_ReadCover");
 }
 
 // The outputs: counts 0, the arrays whose size the call knows cleared over

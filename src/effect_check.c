@@ -877,7 +877,27 @@ static mvfxResult CheckFields(const mvfxFieldPath* root, const mvfxEffectDef* de
         mvfxFieldPath water = mvfxFieldIn(root, MVFX_TAG_EFFECT_DEF_WATERS, w);
         valid = mvfxCheckWaterDef(&water, &def->waters[w]);
     }
+    for (int32_t c = 0; valid == mvfx_success && c < def->coverCount; ++c)
+    {
+        mvfxFieldPath cover = mvfxFieldIn(root, MVFX_TAG_EFFECT_DEF_COVERS, c);
+        valid = mvfxCheckCoverDef(&cover, &def->covers[c], def->parameterCount);
+    }
     return valid != mvfx_success ? valid : CheckQualityLevels(root, def);
+}
+
+// Whether an emitter names no cover, or one of the effect's by particles
+// that have discs of their own.
+static mvfxResult CheckCover(const mvfxFieldPath* at, const mvfxEmitterDef* def, int32_t coverCount)
+{
+    bool alone = def->unit.kind == mvfx_unitParticle && !def->rigid.enable && !def->beam.enable &&
+                 def->ribbon.ids == mvfx_ribbonNone;
+    bool named = def->cover >= 0 && def->cover < coverCount && alone;
+    if (def->cover != -1 && !named)
+    {
+        return mvfxRefuseField(at, MVFX_TAG_EMITTER_DEF_COVER, mvfx_errorInvalid);
+    }
+    return mvfxRefuseField(at, MVFX_TAG_EMITTER_DEF_COVER_OPACITY,
+                           mvfxRequire(def->coverOpacity >= 0.0f && def->coverOpacity <= 1.0f));
 }
 
 // Whether emitter i of an effect is valid against the effect.
@@ -891,6 +911,7 @@ static mvfxResult CheckEmitter(const mvfxFieldPath* root, const mvfxEffectDef* d
     checked = checked != mvfx_success ? checked : CheckEventSpawn(&at, def, i);
     checked = checked != mvfx_success ? checked : CheckNeighborSource(&at, def, i);
     checked = checked != mvfx_success ? checked : CheckBeam(&at, emitter, def->parameterCount);
+    checked = checked != mvfx_success ? checked : CheckCover(&at, emitter, def->coverCount);
     return checked != mvfx_success
                ? checked
                : mvfxCheckWaterCoupling(&water, &emitter->water, def->waters, def->waterCount);
@@ -912,6 +933,10 @@ static uint32_t RefusedArray(const mvfxEffectDef* def)
     {
         return MVFX_TAG_EFFECT_DEF_WATERS;
     }
+    if (def->coverCount < 0 || (def->coverCount > 0 && def->covers == nullptr))
+    {
+        return MVFX_TAG_EFFECT_DEF_COVERS;
+    }
     return def->parameterCount < 0 || (def->parameterCount > 0 && def->parameters == nullptr)
                ? MVFX_TAG_EFFECT_DEF_PARAMETERS
                : 0;
@@ -924,6 +949,7 @@ static uint32_t OverCount(const mvfxEffectDef* def)
     return def->emitterCount > MVFX_MAX_EMITTERS       ? MVFX_TAG_EFFECT_DEF_EMITTERS
            : def->gasCount > MVFX_MAX_GASES            ? MVFX_TAG_EFFECT_DEF_GASES
            : def->waterCount > MVFX_MAX_WATERS         ? MVFX_TAG_EFFECT_DEF_WATERS
+           : def->coverCount > MVFX_MAX_COVERS         ? MVFX_TAG_EFFECT_DEF_COVERS
            : def->parameterCount > MVFX_MAX_PARAMETERS ? MVFX_TAG_EFFECT_DEF_PARAMETERS
                                                        : 0;
 }

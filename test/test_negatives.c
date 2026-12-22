@@ -192,6 +192,8 @@ static void TestInstanceIndices(void)
         mvfxBounds bounds;
         mvfxGasInfo gasInfo;
         mvfxWaterInfo waterInfo;
+        mvfxCoverInfo coverInfo;
+        const mvfxCoverRead coverRead = {.format = mvfx_formatFloat32};
         static mvfxEmitterView emitterView;
         static mvfxMeshView meshView;
         static mvfxEmitterPlan emitterPlan;
@@ -216,6 +218,8 @@ static void TestInstanceIndices(void)
         Refused(mvfxInstance_ReadGas(x, i, n, mvfx_gasDensity, floats, 64), "ReadGas", k);
         Refused(mvfxInstance_PushWater(x, i, n, &push, 1), "PushWater", k);
         Refused(mvfxInstance_GetWaterInfo(x, i, n, &waterInfo), "GetWaterInfo", k);
+        Refused(mvfxInstance_GetCoverInfo(x, i, n, &coverInfo), "GetCoverInfo", k);
+        Refused(mvfxInstance_ReadCover(x, i, n, &coverRead, floats, sizeof floats), "ReadCover", k);
         Refused(mvfxInstance_GetSortScratchBytes(x, i, n, &a), "GetSortScratchBytes", k);
         Refused(mvfxInstance_WriteParticles(x, i, n, s_layout, &view, scratch, sizeof scratch,
                                             records, 4, &a),

@@ -12,6 +12,8 @@ Once every instance's task is done, the gases and water surfaces of every instan
 
 An instance's step moves its clock and its transform: the instance travels in a line from where it was to where it is set to be, and its velocity is that travel over the step. Its emitters step in a fixed order (`stepOrder`): an emitter that spawns from another's events, or reads another's neighbors, steps after it. A finished instance (stopped, with nothing alive) skips its emitters entirely.
 
+When the last emitter has stepped, each of the effect's covers is made anew from the particles of the emitters naming it ([src/cover_step.c](../../src/cover_step.c)): so a newborn has its cover in the step it is born, and a dead particle leaves the map in the step it dies. A particle adds its disc to the two slices about it along the light; the slices are summed from the light on; and a particle reads the sum at its own place, less half of its own disc, which is exactly what it finds of itself there. The sums are of integers held to a ceiling, so no order of the particles shows in them.
+
 ## An emitter's step
 
 [src/emitter_step.c](../../src/emitter_step.c) reaches the state that stepping one tick at a time would reach, each tick's deaths before its births, without walking the ticks:

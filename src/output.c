@@ -196,6 +196,10 @@ static void ValuesOf(const mvfxRecordSource* s, const mvfxLayoutField* f, int32_
     case mvfx_recordNeighborVelocity:
         NeighborValuesOf(s, f->field, i, v, w);
         break;
+    case mvfx_recordCover:
+        v[0] = mvfxHasAttribute(s->plan, mvfx_attributeCover) ? FloatOf(s, mvfx_attributeCover, i)
+                                                              : 0.0f;
+        break;
     default:
         w[0] = WordOf(s, mvfx_attributeSerial, i);
         break;

@@ -22,9 +22,9 @@ A sort by place ([src/sort.c](../../src/sort.c)) turns each particle's depth or 
 
 [src/bounds.c](../../src/bounds.c) measures each emitter's box of live particles at the step's end and grows it by the largest size component any of them can have over its life (its stored size times the most its size over life scales it), so a renderer that culls by it never clips a particle that grows. A fixed box from the def skips the measure. [src/view.c](../../src/view.c) orders a context's emitters for a view by draw priority, then farther first, then by instance slot and emitter index, so the order is a function of the inputs and never of hash tables or pointers.
 
-## Reads of gases and water
+## Reads of gases, water and covers
 
-A gas's or a water surface's field is written into a texture's format over a box of cells with the same conversions as records ([src/gas_read.c](../../src/gas_read.c), [src/water_api.c](../../src/water_api.c)), at a row and slice pitch the host gives, so the bytes go straight to a texture upload.
+A gas's or a water surface's field is written into a texture's format over a box of cells with the same conversions as records ([src/gas_read.c](../../src/gas_read.c), [src/water_api.c](../../src/water_api.c)), at a row and slice pitch the host gives, so the bytes go straight to a texture upload. A cover's read ([src/cover_read.c](../../src/cover_read.c)) sums a column's slices into its depth and that depth times its mean distance: a product, so that a filtered sample between a full and an empty cell still gives the full one's distance after the division.
 
 ## Thread safety
 

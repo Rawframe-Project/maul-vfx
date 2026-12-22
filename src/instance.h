@@ -408,6 +408,7 @@ typedef struct mvfxInstance
     // effect's, in its block with their fields and buffers.
     mvfxGasState* gases;
     mvfxWaterState* waters;
+    mvfxCoverState covers[MVFX_MAX_COVERS];
     // Scratch for a step that may reach an emitter's capacity, sized for
     // the largest emitter: its death ticks, and the particles it accepts
     // that live past the step.

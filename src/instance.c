@@ -456,17 +456,30 @@ static int64_t CrossingsOf(const mvfxEffect* effect, int32_t w, const int32_t* c
     return count;
 }
 
-// Where an instance's gases' and water surfaces' buffers lie in its block.
+// The particles cover c holds at most: those of every emitter naming it.
+static int64_t CoveredOf(const mvfxEffect* effect, int32_t c, const int32_t* capacities)
+{
+    int64_t count = 0;
+    for (int32_t e = 0; e < effect->emitterCount; ++e)
+    {
+        count += effect->emitters[e].cover == c ? capacities[e] : 0;
+    }
+    return count;
+}
+
+// Where an instance's gases', water surfaces' and covers' buffers lie in
+// its block.
 typedef struct FieldsAt
 {
     mvfxGasAt gases[MVFX_MAX_GASES];
     mvfxWaterAt waters[MVFX_MAX_WATERS];
+    mvfxCoverAt covers[MVFX_MAX_COVERS];
 } FieldsAt;
 
 // Places an instance's gases' and water surfaces' buffers in its layout,
 // a gas of an emitter's particles sized for its capacity.
 static void AddFieldLayouts(mvfxLayout* layout, const mvfxEffect* effect, const int32_t* capacities,
-                            FieldsAt* at)
+                            bool planned, FieldsAt* at)
 {
     for (int32_t g = 0; g < effect->gasCount; ++g)
     {
@@ -477,6 +490,11 @@ static void AddFieldLayouts(mvfxLayout* layout, const mvfxEffect* effect, const 
     {
         mvfxAddWaterLayout(layout, &effect->waters[w], CrossingsOf(effect, w, capacities),
                            &at->waters[w]);
+    }
+    for (int32_t c = 0; c < effect->coverCount; ++c)
+    {
+        mvfxAddCoverLayout(layout, &effect->covers[c], CoveredOf(effect, c, capacities), planned,
+                           &at->covers[c]);
     }
 }
 
@@ -497,6 +515,10 @@ static void StartFields(mvfxInstance* instance, unsigned char* block, const int3
     {
         mvfxStartWater(&instance->waters[w], &effect->waters[w], CrossingsOf(effect, w, capacities),
                        block, &at->waters[w]);
+    }
+    for (int32_t c = 0; c < effect->coverCount; ++c)
+    {
+        mvfxStartCover(&instance->covers[c], block, instance->planned, &at->covers[c]);
     }
 }
 
@@ -617,7 +639,7 @@ mvfxInstance* mvfxCreateInstanceBlock(mvfxEffect* effect, int32_t quality,
     AddEmitterBlocks(&layout, effect, plans, rooms, at, particlesAt, plansAt, hostsAt);
     StatesAt statesOf = AddFieldStates(&layout, effect);
     FieldsAt fieldsAt;
-    AddFieldLayouts(&layout, effect, rooms, &fieldsAt);
+    AddFieldLayouts(&layout, effect, rooms, planned, &fieldsAt);
     if (layout.overflow)
     {
         return nullptr;
@@ -738,6 +760,10 @@ void mvfxResetInstance(mvfxInstance* instance)
     {
         ResetEmitter(instance, e);
     }
+    for (int32_t c = 0; c < instance->effect->coverCount; ++c)
+    {
+        mvfxResetCover(&instance->covers[c]);
+    }
     for (int32_t g = 0; g < instance->effect->gasCount; ++g)
     {
         mvfxGasState* gas = &instance->gases[g];
@@ -826,6 +852,20 @@ static uint64_t HashCounts(const mvfxEmitterState* state, uint64_t hash)
     return hash;
 }
 
+// Hashes an instance's covers: their sizes and their maps.
+static uint64_t HashCovers(const mvfxInstance* instance, uint64_t hash)
+{
+    for (int32_t c = 0; c < instance->effect->coverCount; ++c)
+    {
+        const mvfxCoverState* cover = &instance->covers[c];
+        const mvfxCoverDef* def = &instance->effect->covers[c];
+        hash = mvfxHash64(hash, &cover->sizeStep, (int64_t)sizeof cover->sizeStep);
+        int64_t words = cover->filled ? (int64_t)def->size * def->size * def->slices : 0;
+        hash = mvfxHash64(hash, cover->map, words * (int64_t)sizeof(uint32_t));
+    }
+    return hash;
+}
+
 uint64_t mvfxHashInstance(const mvfxInstance* instance, uint64_t seed)
 {
     uint64_t hash = mvfxHash64(seed, &instance->clock, (int64_t)sizeof instance->clock);
@@ -894,7 +934,7 @@ uint64_t mvfxHashInstance(const mvfxInstance* instance, uint64_t seed)
                               faces * (int64_t)sizeof(float));
         }
     }
-    return hash;
+    return HashCovers(instance, hash);
 }
 
 void mvfxTransformAt(const mvfxInstance* instance, int64_t tick, mvfxTransform* out)

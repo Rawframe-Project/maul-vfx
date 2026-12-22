@@ -1056,9 +1056,13 @@ static const FileLayoutField s_layoutEmitterDefFields[] = {
      sizeof(((mvfxEmitterDef*)0)->orientationMode), fileFieldScalar, NULL, 0, 1, 0},
     {61, "rateParameter", offsetof(mvfxEmitterDef, rateParameter),
      sizeof(((mvfxEmitterDef*)0)->rateParameter), fileFieldScalar, NULL, 0, 1, 0},
+    {62, "cover", offsetof(mvfxEmitterDef, cover), sizeof(((mvfxEmitterDef*)0)->cover),
+     fileFieldScalar, NULL, 0, 1, 0},
+    {63, "coverOpacity", offsetof(mvfxEmitterDef, coverOpacity),
+     sizeof(((mvfxEmitterDef*)0)->coverOpacity), fileFieldScalar, NULL, 0, 1, 0},
 };
 static const FileLayout s_layoutEmitterDef = {"mvfxEmitterDef", sizeof(mvfxEmitterDef),
-                                              alignof(mvfxEmitterDef), 57,
+                                              alignof(mvfxEmitterDef), 59,
                                               s_layoutEmitterDefFields};
 
 static const FileLayoutField s_layoutQualityLevelFields[] = {
@@ -1236,6 +1240,21 @@ static const FileLayoutField s_layoutWaterDefFields[] = {
 static const FileLayout s_layoutWaterDef = {"mvfxWaterDef", sizeof(mvfxWaterDef),
                                             alignof(mvfxWaterDef), 16, s_layoutWaterDefFields};
 
+static const FileLayoutField s_layoutCoverDefFields[] = {
+    {0, "cookie", offsetof(mvfxCoverDef, cookie), sizeof(((mvfxCoverDef*)0)->cookie),
+     fileFieldCookie, NULL, 0, 1, 0},
+    {1, "direction", offsetof(mvfxCoverDef, direction), sizeof(((mvfxCoverDef*)0)->direction),
+     fileFieldScalar, NULL, 0, 1, 0},
+    {2, "directionParameter", offsetof(mvfxCoverDef, directionParameter),
+     sizeof(((mvfxCoverDef*)0)->directionParameter), fileFieldScalar, NULL, 0, 1, 0},
+    {3, "size", offsetof(mvfxCoverDef, size), sizeof(((mvfxCoverDef*)0)->size), fileFieldScalar,
+     NULL, 0, 1, 0},
+    {4, "slices", offsetof(mvfxCoverDef, slices), sizeof(((mvfxCoverDef*)0)->slices),
+     fileFieldScalar, NULL, 0, 1, 0},
+};
+static const FileLayout s_layoutCoverDef = {"mvfxCoverDef", sizeof(mvfxCoverDef),
+                                            alignof(mvfxCoverDef), 5, s_layoutCoverDefFields};
+
 static const FileLayoutField s_layoutEffectDefFields[] = {
     {0, "cookie", offsetof(mvfxEffectDef, cookie), sizeof(((mvfxEffectDef*)0)->cookie),
      fileFieldCookie, NULL, 0, 1, 0},
@@ -1253,9 +1272,12 @@ static const FileLayoutField s_layoutEffectDefFields[] = {
     {5, "waters", offsetof(mvfxEffectDef, waters), sizeof(((mvfxEffectDef*)0)->waters),
      fileFieldArray, &s_layoutWaterDef, sizeof(*((mvfxEffectDef*)0)->waters), 1,
      offsetof(mvfxEffectDef, waterCount)},
+    {6, "covers", offsetof(mvfxEffectDef, covers), sizeof(((mvfxEffectDef*)0)->covers),
+     fileFieldArray, &s_layoutCoverDef, sizeof(*((mvfxEffectDef*)0)->covers), 1,
+     offsetof(mvfxEffectDef, coverCount)},
 };
 static const FileLayout s_layoutEffectDef = {"mvfxEffectDef", sizeof(mvfxEffectDef),
-                                             alignof(mvfxEffectDef), 6, s_layoutEffectDefFields};
+                                             alignof(mvfxEffectDef), 7, s_layoutEffectDefFields};
 
 // The most names of each kind a def refers to: the sums of the caps on
 // what holds a grid, a mesh or a host module.

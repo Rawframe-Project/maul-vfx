@@ -443,7 +443,7 @@ static void TestChecks(void)
     static const mvfxLayoutField wrong[3] = {
         {.field = mvfx_recordNeighborCount, .format = mvfx_formatFloat16, .components = 1},
         {.field = mvfx_recordNeighborCenter, .format = mvfx_formatFloat32, .components = 4},
-        {.field = 22, .format = mvfx_formatFloat32, .components = 1},
+        {.field = mvfx_recordCover + 1, .format = mvfx_formatFloat32, .components = 1},
     };
     mvfxLayoutDef layoutDef = mvfxDefaultLayoutDef();
     layoutDef.fieldCount = 1;

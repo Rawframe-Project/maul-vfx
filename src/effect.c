@@ -178,6 +178,7 @@ static void StoreAttributes(const mvfxEmitterDef* def, mvfxAttributePlan* plan)
     Store(plan, def->motion.dragScale.kind != mvfx_sourceNone, mvfx_attributeDrag, 1);
     Store(plan, def->collision.enable, mvfx_attributeCollisions, 1);
     Store(plan, def->neighbors.enable, mvfx_attributeNeighborCount, 7);
+    Store(plan, def->cover >= 0, mvfx_attributeCover, 1);
     bool pinned =
         def->unit.kind != mvfx_unitParticle &&
         (def->unit.pinFirst || (def->unit.kind == mvfx_unitSheet && def->unit.pinFirstRow));
@@ -306,6 +307,8 @@ static void CompileValues(const mvfxEmitterDef* def, mvfxTableSpace* space,
     }
     out->gasSplat = def->gasSplat;
     out->water = def->water;
+    out->cover = def->cover;
+    out->coverOpacity = def->coverOpacity;
     out->forceCount = def->forceCount;
     for (int32_t f = 0; f < def->forceCount; ++f)
     {
@@ -432,6 +435,11 @@ static void CompileFields(const mvfxEffectDef* def, mvfxTableSpace* space, mvfxE
         effect->waters[w] = mvfxCompileWater(&def->waters[w]);
     }
     effect->waterCount = def->waterCount;
+    for (int32_t c = 0; c < def->coverCount; ++c)
+    {
+        effect->covers[c] = def->covers[c];
+    }
+    effect->coverCount = def->coverCount;
 }
 
 // The rate curves, bursts and value tables an effect's block holds.

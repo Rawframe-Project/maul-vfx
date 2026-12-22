@@ -137,6 +137,12 @@ static void FillPinRoot15(void* out)
     memcpy(out, &made, sizeof made);
 }
 
+static void FillPinRoot16(void* out)
+{
+    mvfxCoverDef made = mvfxDefaultCoverDef();
+    memcpy(out, &made, sizeof made);
+}
+
 static const FilePinRoot s_filePinRoots[] = {
     {"mvfxEffectDef", 0, {0}, sizeof(mvfxEffectDef), FillPinRoot0},
     {"mvfxCurveKey", 3, {1, 3, 1}, sizeof(mvfxCurveKey), FillPinRoot1},
@@ -154,6 +160,7 @@ static const FilePinRoot s_filePinRoots[] = {
     {"mvfxQualityLevel", 1, {3}, sizeof(mvfxQualityLevel), FillPinRoot13},
     {"mvfxGasDef", 1, {4}, sizeof(mvfxGasDef), FillPinRoot14},
     {"mvfxWaterDef", 1, {5}, sizeof(mvfxWaterDef), FillPinRoot15},
+    {"mvfxCoverDef", 1, {6}, sizeof(mvfxCoverDef), FillPinRoot16},
 };
 
 static const FilePin s_filePins[] = {
@@ -3400,6 +3407,15 @@ static const FilePin s_filePins[] = {
      {{61, -1}},
      "\xff\xff\xff\xff",
      4},
+    {12, "mvfxEmitterDef.cover", "mvfxEmitterDef.cover", 62, 1, {{62, -1}}, "\xff\xff\xff\xff", 4},
+    {12,
+     "mvfxEmitterDef.coverOpacity",
+     "mvfxEmitterDef.coverOpacity",
+     63,
+     1,
+     {{63, -1}},
+     "\x00\x00\x80\x3f",
+     4},
     {13,
      "mvfxQualityLevel.capacityScale",
      "mvfxQualityLevel.capacityScale",
@@ -3732,6 +3748,24 @@ static const FilePin s_filePins[] = {
      "\x0f\x00\x00\x00",
      4},
     {15, "mvfxWaterDef.model", "mvfxWaterDef.model", 18, 1, {{18, -1}}, "\x00\x00\x00\x00", 4},
+    {16,
+     "mvfxCoverDef.direction",
+     "mvfxCoverDef.direction",
+     1,
+     1,
+     {{1, -1}},
+     "\x00\x00\x00\x00\x00\x00\x80\x3f\x00\x00\x00\x00",
+     12},
+    {16,
+     "mvfxCoverDef.directionParameter",
+     "mvfxCoverDef.directionParameter",
+     2,
+     1,
+     {{2, -1}},
+     "\xff\xff\xff\xff",
+     4},
+    {16, "mvfxCoverDef.size", "mvfxCoverDef.size", 3, 1, {{3, -1}}, "\x40\x00\x00\x00", 4},
+    {16, "mvfxCoverDef.slices", "mvfxCoverDef.slices", 4, 1, {{4, -1}}, "\x20\x00\x00\x00", 4},
     {0,
      "mvfxEffectDef.emitters",
      "mvfxEffectDef.emitters",
@@ -3770,6 +3804,14 @@ static const FilePin s_filePins[] = {
      5,
      1,
      {{5, -1}},
+     "\x00\x00\x00\x00\x00\x00\x00\x00",
+     8},
+    {0,
+     "mvfxEffectDef.covers",
+     "mvfxEffectDef.covers",
+     6,
+     1,
+     {{6, -1}},
      "\x00\x00\x00\x00\x00\x00\x00\x00",
      8},
 };

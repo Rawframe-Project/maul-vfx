@@ -9,6 +9,7 @@
 #define MAUL_VFX_EFFECT_H
 
 #include "maul-vfx/context.h"
+#include "maul-vfx/cover.h"
 #include "maul-vfx/curve.h"
 #include "maul-vfx/gas.h"
 #include "maul-vfx/grid.h"
@@ -1260,6 +1261,14 @@ extern "C"
         // one to four components; NULL when customCount is 0.
         const mvfxCustomAttribute* custom;
         int32_t customCount;
+        // The effect's cover its particles add to and read, an index into
+        // mvfxEffectDef.covers, -1 for none: particles alone, not units,
+        // rigid bodies, ribbons nor a beam's points. A particle hides
+        // coverOpacity (0 to 1) times its alpha of the light at its
+        // middle, at most 0.99, falling to nothing at the edge of a disc
+        // as wide as the mean of its width and height.
+        int32_t cover;
+        float coverOpacity;
     } mvfxEmitterDef;
 
 // The cookie of an emitter def, which its default sets and the effect's
@@ -1311,6 +1320,11 @@ extern "C"
         // them.
         const mvfxWaterDef* waters;
         int32_t waterCount;
+        // Its covers, from 0 to MVFX_MAX_COVERS, each from
+        // mvfxDefaultCoverDef, NULL when coverCount is 0. The emitters
+        // naming one shade each other in it. The effect copies them.
+        const mvfxCoverDef* covers;
+        int32_t coverCount;
     } mvfxEffectDef;
 
 // The cookie of an effect def, which its default sets and

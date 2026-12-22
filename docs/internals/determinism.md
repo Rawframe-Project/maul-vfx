@@ -30,6 +30,10 @@ The library starts no thread. A context's step hands its instances to the host's
 
 Instance origins are `double`. A world-space emitter stores its particles as `float` offsets from an anchor near its instance. When the instance has gone `MVFX_REBASE_DISTANCE` from the anchor, the step moves the anchor to it and shifts every offset once. Output writes places relative to the view's eye. The precision of a particle therefore does not depend on how far from the world's origin it plays, and the anchor's moves are part of the deterministic state.
 
+## State a step's length shows in
+
+Two states follow the sequence of steps rather than the time alone, by design. A cover's cells grow in the step its body outgrows them and shrink only once the body fits four fifths of the next smaller size, so that a body swaying about a size keeps its map still: cut into other steps, the same time may hold another size for a while. A stop that clears and a restart forget the size. And gases and water step once for each step of the context, in substeps that depend on its length.
+
 ## What proves it
 
 - `test/test_golden.c` steps a scene (`test/vfx_scene.h`: endless, looping and mesh emitters over seven instances, full and churning pools, rigid particles, gases and liquids) and hashes the whole state (through `mvfxTestHashInstance` in `src/test_hooks.h`) and every output after every step against committed values. Every CI platform runs it; a hash that differs anywhere fails. A change meant to change results updates the values and says so in the changelog; from 1.0.0 no patch release holds one ([release.md](../operations/release.md)). The scene runs a second time through effect files, to the same hashes.
