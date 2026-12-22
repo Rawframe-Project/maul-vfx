@@ -430,7 +430,7 @@ static void Steps(int32_t n)
 // and to the right.
 static mvfxGasDef Blown(int32_t cycles)
 {
-    static const mvfxGasSource wind = {.shape = mvfx_gasBox,
+    static const mvfxGasSource wind = {.shape = mvfx_volumeBox,
                                        .center = {-0.3f, -0.2f, 0},
                                        .halfExtents = {0.4f, 0.3f, 1},
                                        .density = 1,

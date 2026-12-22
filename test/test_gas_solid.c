@@ -122,7 +122,7 @@ static void TestStill(void)
     // solid cells (centers within the sphere) hold nothing and the rest
     // hold density; they number about pi 25, within 8.
     static const mvfxGasSource everywhere = {
-        .shape = mvfx_gasBox, .halfExtents = {2, 2, 1}, .density = 1};
+        .shape = mvfx_volumeBox, .halfExtents = {2, 2, 1}, .density = 1};
     const mvfxCollider sphere = Collider(mvfx_colliderSphere, 0, 0, mvfx_spaceWorld);
     mvfxGasDef def = mvfxDefaultGasDef();
     def.size[0] = 32;
@@ -209,7 +209,7 @@ static void TestFlowPast(void)
     // (some face beside it is not still across the other axis' faces),
     // and its open cells' divergence is at most 1e-3 of the wind's 2 / 0.1
     // a cell.
-    static const mvfxGasSource wind = {.shape = mvfx_gasBox,
+    static const mvfxGasSource wind = {.shape = mvfx_volumeBox,
                                        .center = {-2.0f, 0, 0},
                                        .halfExtents = {0.3f, 1.0f, 1},
                                        .setsVelocity = true,
@@ -360,7 +360,7 @@ static void TestInstanceFrame(void)
         mvfxGasDef def = mvfxDefaultGasDef();
         def.size[0] = 32;
         def.size[1] = 32;
-        def.space = world != 0 ? mvfx_gasWorld : mvfx_gasLocal;
+        def.space = world != 0 ? mvfx_volumeWorld : mvfx_volumeLocal;
         def.center[0] = world != 0 ? 0.0f : 0.3f;
         def.obstacles = &ball;
         def.obstacleCount = 1;

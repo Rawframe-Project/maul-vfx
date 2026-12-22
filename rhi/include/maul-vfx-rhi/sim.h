@@ -1258,7 +1258,7 @@ extern "C"
         uint64_t countsOffset;
         // For mvfxGpuSim_AddTubeExpansion, the tubes' sides (0 for strips, else
         // 3 to MVFX_MAX_TUBE_SIDES) and whether their ends are capped.
-        mvfxTubeDef tube;
+        mvfxTubeShape tube;
     } mvfxGpuExpandDef;
 
 // The cookie of an expand def, which its default sets and the expanding

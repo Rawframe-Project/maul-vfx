@@ -396,7 +396,7 @@ static mvfxGasDef Plume(int32_t x, int32_t y, int32_t z, const mvfxGasSource* so
     return gas;
 }
 
-static const mvfxGasSource s_sphere = {.shape = mvfx_gasSphere,
+static const mvfxGasSource s_sphere = {.shape = mvfx_volumeSphere,
                                        .center = {0.05f, -0.8f, 0.0f},
                                        .radius = 0.3f,
                                        .density = 4.0f,
@@ -404,7 +404,7 @@ static const mvfxGasSource s_sphere = {.shape = mvfx_gasSphere,
                                        .fuel = 1.0f,
                                        .setsVelocity = true,
                                        .velocity = {0.2f, 1.0f, -0.1f}};
-static const mvfxGasSource s_box = {.shape = mvfx_gasBox,
+static const mvfxGasSource s_box = {.shape = mvfx_volumeBox,
                                     .center = {-0.4f, -1.0f, 0.0f},
                                     .halfExtents = {0.3f, 0.2f, 0.5f},
                                     .density = 3.0f,
@@ -706,7 +706,7 @@ static void TestBurns(Gpu* gpu, mvfxGpu* kernels)
     // the smoke stays in the box.
     gas = Plume(40, 32, 1, &s_box);
     gas.closedWalls = 63;
-    gas.gravitySpace = mvfx_gasLocal;
+    gas.gravitySpace = mvfx_volumeLocal;
     gas.gravity[1] = -MVFX_MAX_EXTENT;
     gas.densityWeight = MVFX_MAX_EXTENT;
     gas.heatLift = 0.0f;

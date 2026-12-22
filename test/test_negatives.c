@@ -150,7 +150,7 @@ static void TestInstanceIndices(void)
 {
     // Emitters, parameters, gases and water surfaces of both instances.
     static const mvfxView view = {.forward = {0, 0, -1}, .up = {0, 1, 0}};
-    static const mvfxTubeDef tube = {.sides = 3};
+    static const mvfxTubeShape tube = {.sides = 3};
     static const double point[3] = {0, 0, 0};
     static const float zero[3] = {0, 0, 0};
     static _Alignas(16) unsigned char records[256];
@@ -1259,7 +1259,7 @@ static void TestCallStructs(void)
         for (int32_t k = 0; k < 2; ++k)
         {
             mvfxSpawnRequest spawn = {.count = 1, .positions = point};
-            mvfxTubeDef tube = {.sides = 3};
+            mvfxTubeShape tube = {.sides = 3};
             mvfxGasRead gas = {.format = mvfx_formatFloat32, .size = {1, 1, 1}, .high = 1.0f};
             mvfxWaterRead water = {.format = mvfx_formatFloat32, .size = {1, 1}, .high = 1.0f};
             mvfxFrustum frustum = {.planeCount = 0};
@@ -1330,7 +1330,7 @@ static void TestCallBuffers(void)
     // from the call shown to succeed with them valid.
     static const mvfxView view = {.forward = {0, 0, -1}, .up = {0, 1, 0}};
     static const double origin[3] = {0, 0, 0};
-    static const mvfxTubeDef tube = {.sides = 3};
+    static const mvfxTubeShape tube = {.sides = 3};
     static _Alignas(16) unsigned char points[256];
     static mvfxRibbon ribbons[4];
     static _Alignas(16) unsigned char vertices[256];

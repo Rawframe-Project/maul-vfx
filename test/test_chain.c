@@ -431,10 +431,10 @@ static void TestQuality(void)
     static const mvfxQualityLevel half = {.capacityScale = 0.5f, .rateScale = 1.0f};
     static const mvfxQualityLevel less = {.capacityScale = 0.3f, .rateScale = 1.0f};
     Open(&emitter, &half, 1);
-    CHECK(mvfxContext_GetParticles(s_scene.context) == 10, "half, whole units");
+    CHECK(mvfxContext_GetHeldParticles(s_scene.context) == 10, "half, whole units");
     mvfxDestroyContext(s_scene.context);
     Open(&emitter, &less, 1);
-    CHECK(mvfxContext_GetParticles(s_scene.context) == 5, "less, one unit");
+    CHECK(mvfxContext_GetHeldParticles(s_scene.context) == 5, "less, one unit");
     mvfxDestroyContext(s_scene.context);
 }
 

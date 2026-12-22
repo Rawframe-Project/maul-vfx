@@ -96,7 +96,7 @@ A ribbon faces the camera, turning about its own length, or a fixed normal. Its 
 
 - `mvfxInstance_WriteRibbons` writes the points in a layout and a list of ribbons (first point and count each), for renderers that build their own strips or read ribbons on the GPU.
 - `mvfxInstance_ExpandRibbons` writes triangle strips: two vertices a point, six indices a piece, with `side` telling the two edges apart.
-- `mvfxInstance_ExpandTubes` writes round tubes (`mvfxTubeDef`), a ring of vertices around each point turned by rotation-minimizing frames so the tube does not twist, with optional caps. Ropes and chains look solid this way.
+- `mvfxInstance_ExpandTubes` writes round tubes (`mvfxTubeShape`), a ring of vertices around each point turned by rotation-minimizing frames so the tube does not twist, with optional caps. Ropes and chains look solid this way.
 
 ## Beams
 

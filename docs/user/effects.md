@@ -61,7 +61,7 @@ So each stored value has a cap: its role's limit over the most its values over l
 
 ## Quality levels and the particle budget
 
-`qualityLevels` lists cheaper versions of the effect: each scales every emitter's capacity and rates, and may leave emitters out. An instance asks for a level (`mvfxInstanceDef.quality`) and plays at the first level from it whose particles fit the context's particle budget (`mvfxContextLimits.particles`), which counts the sum of the capacities of all live instances. `mvfxInstance_GetQuality` reads the level an instance got, and `mvfxContext_GetParticles` what the budget holds.
+`qualityLevels` lists cheaper versions of the effect: each scales every emitter's capacity and rates, and may leave emitters out. An instance asks for a level (`mvfxInstanceDef.quality`) and plays at the first level from it whose particles fit the context's particle budget (`mvfxContextLimits.particles`), which counts the sum of the capacities of all live instances. `mvfxInstance_GetQuality` reads the level an instance got, and `mvfxContext_GetHeldParticles` what the budget holds.
 
 ## Host modules
 

@@ -528,7 +528,7 @@ static bool Smoke(void)
     }
     // A 2D gas of 64 by 64 cells of 0.1 about the origin, a hot source low in
     // it, heat lifting against gravity.
-    static const mvfxGasSource source = {.shape = mvfx_gasSphere,
+    static const mvfxGasSource source = {.shape = mvfx_volumeSphere,
                                          .center = {0.0f, -2.5f, 0.0f},
                                          .radius = 0.4f,
                                          .density = 1.0f,

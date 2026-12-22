@@ -224,7 +224,7 @@ static void TestSplitRecords(Gpu* gpu, mvfxGpu* kernels)
 // from a hot box at its floor, which it holds closed.
 static mvfxGasDef Smoke(void)
 {
-    static const mvfxGasSource source = {.shape = mvfx_gasBox,
+    static const mvfxGasSource source = {.shape = mvfx_volumeBox,
                                          .center = {-0.4f, -1.0f, 0.0f},
                                          .halfExtents = {0.3f, 0.2f, 0.5f},
                                          .density = 3.0f,

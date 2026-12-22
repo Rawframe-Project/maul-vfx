@@ -158,8 +158,8 @@ static mvfxCollider Terrain(float turn)
 
 // A spring of a sphere's footprint and one of a box's.
 static const mvfxWaterSource s_springs[2] = {
-    {.shape = mvfx_gasSphere, .center = {-0.6f, 0, 0.4f}, .radius = 0.3f, .rate = 0.4f},
-    {.shape = mvfx_gasBox,
+    {.shape = mvfx_volumeSphere, .center = {-0.6f, 0, 0.4f}, .radius = 0.3f, .rate = 0.4f},
+    {.shape = mvfx_volumeBox,
      .center = {0.5f, 0, -0.5f},
      .halfExtents = {0.25f, 0.1f, 0.15f},
      .rate = 0.3f}};

@@ -152,7 +152,7 @@ static void Spoil(int32_t c, mvfxWaterDef* water, mvfxWaterSource* source)
         water->sources = NULL;
         break;
     case 6:
-        source->shape = mvfx_gasBox + 1;
+        source->shape = mvfx_volumeBox + 1;
         break;
     case 7:
         source->rate = 0.0f;
@@ -161,7 +161,7 @@ static void Spoil(int32_t c, mvfxWaterDef* water, mvfxWaterSource* source)
         source->radius = 0.0f;
         break;
     case 9:
-        source->shape = mvfx_gasBox;
+        source->shape = mvfx_volumeBox;
         source->halfExtents[2] = 0.0f;
         break;
     case 10:
@@ -189,7 +189,7 @@ static void TestRefusals(void)
     for (int32_t c = 0; c <= 14; ++c)
     {
         mvfxWaterDef water = Shallow(8, 8, 0.1f);
-        mvfxWaterSource source = {.shape = mvfx_gasSphere, .radius = 0.1f, .rate = 1.0f};
+        mvfxWaterSource source = {.shape = mvfx_volumeSphere, .radius = 0.1f, .rate = 1.0f};
         water.sources = &source;
         water.sourceCount = 1;
         Spoil(c, &water, &source);
@@ -237,8 +237,8 @@ static void TestSources(void)
     // cell's area, every step; stopped, it stays.
     mvfxWaterDef water = Shallow(40, 40, 0.1f);
     const mvfxWaterSource sources[2] = {
-        {.shape = mvfx_gasSphere, .center = {-0.5f, 0.0f, 0.5f}, .radius = 0.32f, .rate = 0.2f},
-        {.shape = mvfx_gasBox,
+        {.shape = mvfx_volumeSphere, .center = {-0.5f, 0.0f, 0.5f}, .radius = 0.32f, .rate = 0.2f},
+        {.shape = mvfx_volumeBox,
          .center = {0.75f, 0.0f, -0.55f},
          .halfExtents = {0.32f, 0.0f, 0.22f},
          .rate = 0.1f},
@@ -554,8 +554,10 @@ static double Cliff(bool turned, float depths[128], uint64_t* held)
                        .rotation = {0.0f, turned ? 1.0f : 0.0f, 0.0f, turned ? 0.0f : 1.0f}};
     CHECK(mvfxCreateGrid(s_context, &grid, &water.terrain.grid) == mvfx_success, "grid");
     water.enableTerrain = true;
-    mvfxWaterSource source = {
-        .shape = mvfx_gasSphere, .center = {turned ? -0.4f : 0.4f}, .radius = 0.1f, .rate = 0.5f};
+    mvfxWaterSource source = {.shape = mvfx_volumeSphere,
+                              .center = {turned ? -0.4f : 0.4f},
+                              .radius = 0.1f,
+                              .rate = 0.5f};
     water.sources = &source;
     water.sourceCount = 1;
     CHECK(Open(&water, 1), "opened");

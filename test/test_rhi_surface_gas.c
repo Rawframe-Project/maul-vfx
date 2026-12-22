@@ -133,7 +133,7 @@ static void TestMoving(Gpu* gpu, mvfxGpu* kernels)
     Wrapped(gpu, kernels, &gas, &emitter, (Run){.moving = true, .pace = 0.001},
             "world drops wrapped in a moving box");
     emitter.space = mvfx_spaceLocal;
-    gas.space = mvfx_gasWorld;
+    gas.space = mvfx_volumeWorld;
     Wrapped(gpu, kernels, &gas, &emitter, (Run){.moving = true, .pace = 0.001},
             "a moving instance's drops wrapped in a world box");
 }

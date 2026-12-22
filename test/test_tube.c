@@ -88,7 +88,7 @@ static void Open(const mvfxEmitterDef* emitter, const double* places, int32_t co
 
 static mvfxResult Expand(int32_t sides, bool caps, int64_t vertexCapacity, int64_t indexCapacity)
 {
-    const mvfxTubeDef tube = {.sides = sides, .caps = caps};
+    const mvfxTubeShape tube = {.sides = sides, .caps = caps};
     mvfxExpandBuffers buffers = {.vertices = s_scene.vertices,
                                  .vertexCapacity = vertexCapacity,
                                  .indices = s_scene.indices,
@@ -247,9 +247,9 @@ static void TestChainAndMisuse(void)
     CHECK(Expand(4, false, MOST, 4 * MOST) == mvfx_success && s_scene.vertexCount == 25 &&
               s_scene.indexCount == 4 * 4 * 6,
           "a chain round");
-    const mvfxTubeDef few = {.sides = 2};
-    const mvfxTubeDef many = {.sides = MVFX_MAX_TUBE_SIDES + 1};
-    const mvfxTubeDef none = {.sides = 0};
+    const mvfxTubeShape few = {.sides = 2};
+    const mvfxTubeShape many = {.sides = MVFX_MAX_TUBE_SIDES + 1};
+    const mvfxTubeShape none = {.sides = 0};
     mvfxExpandBuffers buffers = {.vertices = s_scene.vertices,
                                  .vertexCapacity = MOST,
                                  .indices = s_scene.indices,
@@ -259,7 +259,7 @@ static void TestChainAndMisuse(void)
     int64_t v = 0;
     int64_t i = 0;
     int32_t refused = 0;
-    const mvfxTubeDef* tubes[4] = {&few, &many, &none, NULL};
+    const mvfxTubeShape* tubes[4] = {&few, &many, &none, NULL};
     for (int32_t t = 0; t < 4; ++t)
     {
         // More sides than MVFX_MAX_TUBE_SIDES is past a named bound.

@@ -157,7 +157,7 @@ static void Break(Parts* p, int32_t k)
         e[0].shape.halfExtents[2] = -1.0f;
         break;
     case 6:
-        p->source = (mvfxGasSource){.shape = mvfx_gasBox, .halfExtents = {1, 1, 0}};
+        p->source = (mvfxGasSource){.shape = mvfx_volumeBox, .halfExtents = {1, 1, 0}};
         p->gas.sources = &p->source;
         p->gas.sourceCount = 1;
         break;
@@ -289,7 +289,7 @@ static void Break(Parts* p, int32_t k)
         e[0].unit.kind = mvfx_unitSheet + 1;
         break;
     default:
-        p->source = (mvfxGasSource){.shape = mvfx_gasBox, .halfExtents = {1, 1, 1}};
+        p->source = (mvfxGasSource){.shape = mvfx_volumeBox, .halfExtents = {1, 1, 1}};
         p->gas.kind = mvfx_gasLiquid;
         p->gas.sources = &p->source;
         p->gas.sourceCount = 1;

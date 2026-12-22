@@ -86,7 +86,7 @@ static void TestDestroyNullDoesNothing(void)
 static void TestNullCountsNothing(void)
 {
     CHECK(mvfxContext_GetMisuse(NULL) == 0, "no misuse for a NULL context");
-    CHECK(mvfxContext_GetParticles(NULL) == 0, "no particles for a NULL context");
+    CHECK(mvfxContext_GetHeldParticles(NULL) == 0, "no particles for a NULL context");
 }
 
 static void TestHostAllocatorHoldsEverything(void)

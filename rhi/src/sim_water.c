@@ -260,7 +260,7 @@ static void SourceWords(SimWater* water, const mvfxWaterPlan* plan)
     for (int32_t k = 0; k < def->sourceCount; ++k)
     {
         const mvfxWaterSource* source = &def->sources[k];
-        bool sphere = source->shape == mvfx_gasSphere;
+        bool sphere = source->shape == mvfx_volumeSphere;
         uint32_t* at = water->words + WORD_SOURCES + 8u * (uint32_t)k;
         mvfxFloatWords(at, source->center[0], source->center[2],
                        sphere ? source->radius : source->halfExtents[0],

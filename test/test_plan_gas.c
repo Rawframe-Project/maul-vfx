@@ -234,7 +234,7 @@ static void TestResolved(void)
     gas.obstacles = obstacles;
     gas.obstacleCount = 2;
     gas.hostObstacles = true;
-    gas.gravitySpace = mvfx_gasWorld;
+    gas.gravitySpace = mvfx_volumeWorld;
     gas.gravity[1] = -9.8f;
     mvfxEmitterDef emitter = Emitter(false);
     mvfxEffectId effect = Effect(context, &emitter, &gas);
@@ -532,7 +532,7 @@ static void TestView(void)
     gas.size[0] = 64;
     gas.size[1] = 20;
     gas.size[2] = 6;
-    const mvfxGasSource source = {.shape = mvfx_gasSphere, .radius = 0.5f, .density = 2.0f};
+    const mvfxGasSource source = {.shape = mvfx_volumeSphere, .radius = 0.5f, .density = 2.0f};
     gas.sources = &source;
     gas.sourceCount = 1;
     const mvfxForce force = {.kind = mvfx_forceConstant, .vector = {0, 1, 0}};

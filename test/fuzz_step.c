@@ -74,7 +74,7 @@ static void MakeContext(void)
     Expect(s_failures == 0);
     static const struct
     {
-        mvfxField field;
+        mvfxRecordField field;
         uint8_t components;
     } fields[] = {{mvfx_recordPosition, 3},    {mvfx_recordSize, 3},     {mvfx_recordColor, 4},
                   {mvfx_recordAngle, 1},       {mvfx_recordVelocity, 3}, {mvfx_recordAge, 1},

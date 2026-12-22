@@ -382,19 +382,19 @@ static inline void BuildRigidScene(mvfxContext* context)
 static inline void BuildGasScene(mvfxContext* context)
 {
     static const mvfxGasSource flat[2] = {
-        {.shape = mvfx_gasSphere,
+        {.shape = mvfx_volumeSphere,
          .center = {-0.6f, -0.3f, 0},
          .radius = 0.25f,
          .density = 3,
          .temperature = 40,
          .fuel = 0.5f},
-        {.shape = mvfx_gasBox,
+        {.shape = mvfx_volumeBox,
          .center = {-0.4f, 0, 0},
          .halfExtents = {0.3f, 0.6f, 1},
          .setsVelocity = true,
          .velocity = {1.3f, 0.45f, 0}},
     };
-    static const mvfxGasSource jet = {.shape = mvfx_gasBox,
+    static const mvfxGasSource jet = {.shape = mvfx_volumeBox,
                                       .center = {0.1f, -0.35f, 0},
                                       .halfExtents = {0.15f, 0.08f, 0.15f},
                                       .density = 5,
@@ -431,7 +431,7 @@ static inline void BuildGasScene(mvfxContext* context)
     mvfxGasDef gases[2] = {mvfxDefaultGasDef(), mvfxDefaultGasDef()};
     gases[0].size[0] = 24;
     gases[0].size[1] = 16;
-    gases[0].space = mvfx_gasWorld;
+    gases[0].space = mvfx_volumeWorld;
     gases[0].substeps = 2;
     gases[0].densityDecay = 0.4f;
     gases[0].temperatureDecay = 1.5f;
@@ -659,7 +659,7 @@ static inline void BuildWaterScene(mvfxContext* context)
     CHECK(mvfxCreateGrid(context, &gridDef, &grid) == mvfx_success, "water slope");
     SceneGrid("water slope", grid);
     static const mvfxWaterSource spring = {
-        .shape = mvfx_gasSphere, .center = {1.2f, 0.0f, 0.1f}, .radius = 0.25f, .rate = 0.3f};
+        .shape = mvfx_volumeSphere, .center = {1.2f, 0.0f, 0.1f}, .radius = 0.25f, .rate = 0.3f};
     mvfxWaterDef waters[3] = {mvfxDefaultWaterDef(), mvfxDefaultWaterDef(), mvfxDefaultWaterDef()};
     waters[2].model = mvfx_waterShallow;
     waters[2].size[0] = 32;
@@ -684,7 +684,7 @@ static inline void BuildWaterScene(mvfxContext* context)
     waters[0].damping = 0.3f;
     waters[1].size[0] = 64;
     waters[1].size[1] = 16;
-    waters[1].space = mvfx_gasWorld;
+    waters[1].space = mvfx_volumeWorld;
     waters[1].closedWalls = mvfx_waterWallMinZ | mvfx_waterWallMaxZ;
     waters[1].waveSpeed = 5.0f;
     waters[1].damping = 0.1f;

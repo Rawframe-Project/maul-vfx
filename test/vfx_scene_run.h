@@ -293,7 +293,7 @@ static inline uint64_t HashTubes(mvfxContext* context, mvfxInstanceId id, int32_
                                  .indexCapacity = INDICES,
                                  .scratch = scratch,
                                  .scratchBytes = SCENE_RECORDS * 16};
-    static const mvfxTubeDef tube = {.sides = 3, .caps = true};
+    static const mvfxTubeShape tube = {.sides = 3, .caps = true};
     int64_t vertexCount = 0;
     int64_t indexCount = 0;
     CHECK(mvfxInstance_ExpandTubes(context, id, emitter, layout, view, &tube, &buffers,
