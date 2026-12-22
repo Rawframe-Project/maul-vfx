@@ -731,9 +731,13 @@ static inline void BuildScene(mvfxContext* context)
     mvfxGridId fieldGrid = {0};
     CHECK(mvfxCreateGrid(context, &gridDef, &fieldGrid) == mvfx_success, "scene grid");
     SceneGrid("scene grid", fieldGrid);
-    mvfxEmitterDef emitters[5] = {mvfxDefaultEmitterDef(), mvfxDefaultEmitterDef(),
-                                  mvfxDefaultEmitterDef(), mvfxDefaultEmitterDef(),
-                                  mvfxDefaultEmitterDef()};
+    // Static, as the web build's tests run on a 64 KB stack, which is there
+    // for the library.
+    static mvfxEmitterDef emitters[5];
+    for (int32_t i = 0; i < 5; ++i)
+    {
+        emitters[i] = mvfxDefaultEmitterDef();
+    }
     // The fifth is a beam aimed by parameter 0, bent through a control,
     // its noise moving, struck again every 0.3 seconds.
     emitters[4].rate = 0.0f;

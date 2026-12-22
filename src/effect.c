@@ -80,17 +80,10 @@ static void RateParameterReach(const mvfxEmitterDef* def, double reach[MVFX_MAX_
     {
         return;
     }
-    double highest = 1.0;
-    if (def->rateCurve.keyCount > 0)
-    {
-        mvfxRateCurve baked;
-        mvfxBakeRateCurve(&def->rateCurve, 1.0f, &baked);
-        highest = 0.0;
-        for (int32_t i = 0; i < MVFX_CURVE_SAMPLES; ++i)
-        {
-            highest = fmax(highest, (double)baked.table.samples[i]);
-        }
-    }
+    // The curve's own largest sample, found without a table: the check and
+    // the compile call this deep in a stack that may have 64 KB.
+    double highest =
+        def->rateCurve.keyCount > 0 ? mvfxCurveLargest(&def->rateCurve, 0.0f, 1.0f) : 1.0;
     double* held = &reach[def->rateParameter][0];
     *held = fmax(*held, (double)def->rate * highest / (double)MVFX_MAX_SPAWN_RATE);
     *held = fmax(*held, (double)def->ratePerDistance / (double)MVFX_MAX_DISTANCE_RATE);
