@@ -282,7 +282,7 @@ static void TestAtRest(void)
 {
     // Born with a speed, a beam's points are at rest.
     mvfxEmitterDef emitter = Beam();
-    emitter.velocity.speed = (mvfxRange){5.0f, 5.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(5.0f, 5.0f);
     Scene scene = NewScene(&emitter);
     static const mvfxLayoutField velocity = {
         .field = mvfx_recordVelocity, .format = mvfx_formatFloat32, .components = 3};

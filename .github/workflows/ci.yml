@@ -32,7 +32,8 @@ defaults:
     shell: bash
 
 jobs:
-  # Whether anything beyond documentation changed; the builds skip when not.
+  # Whether anything changed beyond documentation and, in a release pull
+  # request, the version lines; the builds skip when not.
   changes:
     uses: Rawframe-Project/.github/.github/workflows/changes.yml@d0bbb777564e18e252a61369363af45d8012d51a # v0.0.71
     permissions:
@@ -454,8 +455,9 @@ jobs:
       actions: write
 
   # The one check the ruleset requires: it passes when every job above
-  # passed or was skipped (for a documentation-only change, or a nightly
-  # job on a pull request), so adding or renaming a job never touches the
+  # passed or was skipped (for a change of documentation only, a release
+  # pull request, whose commit main's own run tests, or a nightly job on a
+  # pull request), so adding or renaming a job never touches the
   # ruleset.
   required:
     if: always()

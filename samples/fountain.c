@@ -59,7 +59,7 @@ static mvfxEffectId MakeFountain(mvfxContext* context)
     emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                       .direction = {0.0f, 1.0f, 0.0f},
                                       .coneAngle = 0.15f,
-                                      .speed = {5.0f, 6.0f}};
+                                      .speed = mvfxMakeRangeSource(5.0f, 6.0f)};
     emitter.motion.gravity[1] = -9.8f;
     emitter.motion.drag = 0.1f;
     emitter.forces = &wind;

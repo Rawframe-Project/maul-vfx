@@ -58,8 +58,9 @@ static mvfxEffectId MakeEffect(mvfxContext* context)
     water.shape.thickness = 1.0f;
     water.shape.rotation[0] = 0.70710678f; // the circle turned into the XZ plane
     water.shape.rotation[3] = 0.70710678f;
-    water.velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {0.0f, -1.0f, 0.0f}, .speed = {1.0f, 1.0f}};
+    water.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                    .direction = {0.0f, -1.0f, 0.0f},
+                                    .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     water.motion.gravity[1] = -9.8f;
     water.colliders = &tank;
     water.colliderCount = 1;

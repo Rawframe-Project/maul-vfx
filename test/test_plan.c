@@ -1142,8 +1142,10 @@ static void TestView(void)
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
     // The plain sprite: nothing past what every emitter has, its numbers.
     mvfxEmitterDef emitter = Emitter(64);
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionCone, .direction = {0, 1, 0}, .coneAngle = 0.4f, .speed = {2, 4}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
+                                      .direction = {0, 1, 0},
+                                      .coneAngle = 0.4f,
+                                      .speed = mvfxMakeRangeSource(2, 4)};
     emitter.motion.drag = 0.5f;
     mvfxEffectId effect = Effect(context, &emitter);
     static mvfxEmitterView view;
@@ -1156,8 +1158,9 @@ static void TestView(void)
                  view.shape.kind == mvfx_shapeSphere && view.shape.radius == 0.5f &&
                  view.shape.matrix[0] == 1.0f && view.shape.matrix[4] == 1.0f &&
                  view.shape.matrix[8] == 1.0f && view.shape.matrix[1] == 0.0f &&
-                 v->mode == mvfx_directionCone && v->direction[1] == 1.0f && v->speedMin == 2.0f &&
-                 v->speedMax == 4.0f && v->coneCosine < 1.0f && v->coneCosine > 0.9f &&
+                 v->mode == mvfx_directionCone && v->direction[1] == 1.0f &&
+                 v->speed.kind == mvfx_sourceRange && v->speed.min[0] == 2.0f &&
+                 v->speed.max[0] == 4.0f && v->coneCosine < 1.0f && v->coneCosine > 0.9f &&
                  dots[0] == 0.0f && dots[1] == 0.0f && dots[2] == 0.0f &&
                  view.gravity[1] == -9.8f && view.drag == 0.5f && !view.fixedBounds;
     CHECK(plain, "the plain sprite's view");

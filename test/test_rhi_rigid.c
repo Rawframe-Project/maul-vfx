@@ -248,7 +248,7 @@ static void TestFloor(Gpu* gpu, mvfxGpu* kernels)
     emitter.orientation = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0, 0, 1.5707963f}, .max = {0, 0, 1.5707963f}};
     emitter.angularVelocity = (mvfxVectorSource){0};
-    emitter.velocity.speed = (mvfxRange){0.1f, 0.2f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.1f, 0.2f);
     Met(gpu, kernels, &(Run){.mostApart = 36, .emitters = &emitter, .leastRigidCapped = 1},
         "capsules born lying on five floors, contacts dropped");
 }
@@ -607,7 +607,7 @@ static void TestStrikes(Gpu* gpu, mvfxGpu* kernels)
     emitter.collision.lifeLoss = 1.0f;
     emitter.shape.radius = 0.1f;
     emitter.shape.offset[1] = -0.35f;
-    emitter.velocity.speed = (mvfxRange){20, 30};
+    emitter.velocity.speed = mvfxMakeRangeSource(20, 30);
     Met(gpu, kernels, &(Run){.mostApart = 4, .emitters = &emitter, .killing = true, .least = -1},
         "capsules killed by their first strike, newborns too");
 }
@@ -921,7 +921,7 @@ static void TestDepth(Gpu* gpu, mvfxGpu* kernels)
     mvfxEmitterDef emitter = Thrown(mvfx_rigidBox, NULL, 0);
     emitter.velocity.direction[1] = 0;
     emitter.velocity.direction[2] = -1;
-    emitter.velocity.speed = (mvfxRange){2, 3};
+    emitter.velocity.speed = mvfxMakeRangeSource(2, 3);
     emitter.collision.enableDepthImage = true;
     emitter.collision.depthThickness = 0.3f;
     emitter.collision.depthSamples = 16;
@@ -1088,8 +1088,8 @@ static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
         mvfxEmitterDef emitter = Thrown((mvfxRigidShape)shape, &floor, 1);
         ScaleBodies(&emitter, -40, 1e-30f);
         emitter.shape.radius *= 0x1p-40f;
-        emitter.velocity.speed.min *= 0x1p-40f;
-        emitter.velocity.speed.max *= 0x1p-40f;
+        emitter.velocity.speed.range.min *= 0x1p-40f;
+        emitter.velocity.speed.range.max *= 0x1p-40f;
         emitter.motion.gravity[1] *= 0x1p-40f;
         char what[64];
         (void)snprintf(what, sizeof what, "%s on a sloped floor at 2^-40",

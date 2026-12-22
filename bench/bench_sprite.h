@@ -26,7 +26,7 @@ static inline mvfxEmitterDef Sprite(int32_t capacity, float rate)
     emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                       .direction = {0, 1, 0},
                                       .coneAngle = 0.4f,
-                                      .speed = {2.0f, 4.0f}};
+                                      .speed = mvfxMakeRangeSource(2.0f, 4.0f)};
     emitter.motion.gravity[1] = -9.8f;
     emitter.motion.drag = 0.5f;
     emitter.overLife.color = (mvfxColorOverLife){

@@ -170,7 +170,7 @@ static void TestExactRecords(Gpu* gpu, mvfxGpu* kernels)
         {.components = 2,
          .initial = {.kind = mvfx_sourceRange, .min = {-0.5f, 0}, .max = {1.5f, 1}}}};
     mvfxEmitterDef emitter = Sprite();
-    emitter.velocity.speed = (mvfxRange){0, 0};
+    emitter.velocity.speed = mvfxMakeRangeSource(0, 0);
     emitter.motion.gravity[1] = 0;
     emitter.color = (mvfxVectorSource){.kind = mvfx_sourceRange,
                                        .min = {0, steps[99], 0.5f, 0},
@@ -254,7 +254,7 @@ static void TestSortedRecords(Gpu* gpu, mvfxGpu* kernels)
                    .view = &amid},
             "records front to back by depth, cut");
     emitter.shape.radius = 0;
-    emitter.velocity.speed = (mvfxRange){0, 0};
+    emitter.velocity.speed = mvfxMakeRangeSource(0, 0);
     emitter.motion.gravity[1] = 0;
     emitter.sortMode = mvfx_sortBackToFront;
     Compare(gpu, kernels,

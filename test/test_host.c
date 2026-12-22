@@ -62,8 +62,9 @@ static void TestWorldSpawns(void)
     // own births go along X at 2 in its space, so along Y in the world.
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
     emitter.hostSpawnCapacity = 8;
-    emitter.velocity =
-        (mvfxVelocity){.mode = mvfx_directionFixed, .direction = {1, 0, 0}, .speed = {2.0f, 2.0f}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {1, 0, 0},
+                                      .speed = mvfxMakeRangeSource(2.0f, 2.0f)};
     emitter.color =
         (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, 0, 1}, .max = {0, 0, 0, 1}};
     emitter.lifetime = mvfxMakeRangeSource(5.0f, 5.0f);
@@ -124,7 +125,8 @@ static void TestDrawnFromCenterAndLocal(void)
         emitter.rate = 0.0f;
         emitter.space = (mvfxSimulationSpace)space;
         emitter.hostSpawnCapacity = 4;
-        emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFromCenter, .speed = {1.0f, 1.0f}};
+        emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFromCenter,
+                                          .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
         Scene scene = NewScene(&emitter);
         const double origin[3] = {space == 0 ? 50.0 : 0.0, 0.0, 0.0};
         CHECK(mvfxInstance_SetTransform(scene.context, scene.instance, origin,
@@ -168,7 +170,8 @@ static void TestEdges(void)
     emitter.lifetime = mvfxMakeRangeSource(5.0f, 5.0f);
     emitter.size =
         (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {1, 1, 1, 0}, .max = {1, 1, 1, 0}};
-    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFromCenter, .speed = {1.0f, 1.0f}};
+    emitter.velocity =
+        (mvfxVelocity){.mode = mvfx_directionFromCenter, .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     Scene scene = NewScene(&emitter);
     const float unturned[4] = {0, 0, 0, 1};
     const double far[3] = {2000.0, 0.0, 0.0};
@@ -202,7 +205,8 @@ static void TestEdges(void)
     mvfxDestroyContext(scene.context);
 
     // Along the shape's normal at the center: any way, at speed 1.
-    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionShapeNormal, .speed = {1.0f, 1.0f}};
+    emitter.velocity =
+        (mvfxVelocity){.mode = mvfx_directionShapeNormal, .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     emitter.inheritVelocity = 0.0f;
     scene = NewScene(&emitter);
     static const double center[3] = {0.0, 0.0, 0.0};
@@ -276,7 +280,7 @@ static void TestQueueAndRoom(void)
     static const float sizes[3] = {1, 1, 1};
     mvfxSpawnRequest bad[6] = {
         {.count = 0, .positions = places},
-        {.count = 1},
+        {.count = 1, .velocities = sizes},
         {.count = 1, .positions = far},
         {.count = 1, .positions = places, .velocities = nan},
         {.count = 1, .positions = places, .sizes = sizes},

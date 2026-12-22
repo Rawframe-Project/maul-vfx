@@ -1128,6 +1128,16 @@ extern "C"
         // all; a step owing more than its capacity (a long jump) drops the
         // rest.
         float ratePerDistance;
+        // The parameter whose x multiplies rate and ratePerDistance, an
+        // index below the effect's count; -1 for none. Each step reads it
+        // at its start and holds it over the step, below 0 as 0, and what
+        // the emitter owed by then stays owed, so a rate that changes loses
+        // and repeats no birth, and steps of any length give the same
+        // births between two changes. A value taking either rate past its
+        // limit is refused as a source's past its cap is
+        // (mvfxInstance_SetParameter). While its rate may rise from 0, an
+        // emitter still counts as spawning.
+        int32_t rateParameter;
         // The share of the instance's velocity its particles set off with,
         // from -10 to 10; only in world space.
         float inheritVelocity;

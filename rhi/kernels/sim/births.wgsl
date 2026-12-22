@@ -46,7 +46,8 @@ fn bornPlace(j: u32, withVelocity: bool, place: ptr<function, vec3<f32>>,
     let drawn = local_place + params.shapeOffset.xyz;
     var v = vec3<f32>(0.0);
     if (withVelocity) {
-        v = drawVelocity(draw(VELOCITY_SALT, k.x, k.y), local_place, normal);
+        v = drawVelocity(draw(VELOCITY_SALT, k.x, k.y), bitcast<f32>(birthWord(j, 2u).x),
+                         local_place, normal);
     }
     var p = drawn;
     let host = birthWord(j, 2u).y;

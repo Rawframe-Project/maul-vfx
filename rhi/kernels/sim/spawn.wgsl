@@ -405,7 +405,7 @@ fn sourceAgeAt(tick: u32) -> f32 {
 // mvfxHostVelocity: given; or drawn from the shape's normal at its place
 // (turned and scaled in the world's space, the instance's velocity
 // inherited), with a given one added.
-fn hostVelocity(h: u32, key: vec2<u32>, tick: u32) -> vec3<f32> {
+fn hostVelocity(h: u32, key: vec2<u32>, tick: u32, age: f32) -> vec3<f32> {
     let record = hostBirthAt(h);
     let given = bitcast<u32>(record.place.w);
     if ((given & HOST_GIVES_VELOCITY) != 0u) {
@@ -424,7 +424,7 @@ fn hostVelocity(h: u32, key: vec2<u32>, tick: u32) -> vec3<f32> {
         let shapeWords = draw(SHAPE_SALT, key.x, key.y);
         normal = randomDirection(shapeWords.x, shapeWords.y);
     }
-    var v = drawVelocity(draw(VELOCITY_SALT, key.x, key.y), local, normal);
+    var v = drawVelocity(draw(VELOCITY_SALT, key.x, key.y), age, local, normal);
     if (world) {
         v = rotate(rotation, v * scale) + params.shift.w * params.instanceVelocity.xyz;
     }
@@ -579,7 +579,7 @@ fn spawnMerge(@builtin(global_invocation_id) id: vec3<u32>) {
             // A host's particle or an event birth: its velocity drawn at
             // its key.
             let at = 6u * params.counts.x + 4u * b2.y + 1u;
-            births[at] = bitcast<vec4<u32>>(vec4<f32>(hostVelocity(b2.y, key, tick), 0.0));
+            births[at] = bitcast<vec4<u32>>(vec4<f32>(hostVelocity(b2.y, key, tick, age), 0.0));
         }
         births[3u * m] = b0;
         births[3u * m + 1u] = b1;

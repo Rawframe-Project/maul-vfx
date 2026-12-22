@@ -18,6 +18,7 @@
         .cookie = MVFX_EMITTER_DEF_COOKIE,                                                         \
         .capacity = 1024,                                                                          \
         .rate = 64.0f,                                                                             \
+        .rateParameter = -1,                                                                       \
         .lifetime = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}},                             \
         .shape =                                                                                   \
             {                                                                                      \

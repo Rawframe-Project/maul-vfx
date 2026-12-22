@@ -49,7 +49,8 @@ static void TestMoving(Gpu* gpu, mvfxGpu* kernels)
     emitters[1].lifetime = mvfxMakeRangeSource(0.2f, 0.3f);
     emitters[1].space = mvfx_spaceLocal;
     emitters[1].motion.gravitySpace = mvfx_spaceWorld;
-    emitters[1].velocity = (mvfxVelocity){.mode = mvfx_directionShapeNormal, .speed = {1, 2}};
+    emitters[1].velocity =
+        (mvfxVelocity){.mode = mvfx_directionShapeNormal, .speed = mvfxMakeRangeSource(1, 2)};
     emitters[1].burstCount = 0;
     Compare(gpu, kernels,
             &(Run){.emitters = emitters, .emitterCount = 2, .moving = true, .clearing = true},
@@ -90,9 +91,10 @@ static void TestSpeedHeld(Gpu* gpu, mvfxGpu* kernels)
     mvfxEmitterDef emitters[2] = {Sprite(), Sprite()};
     for (int32_t e = 0; e < 2; ++e)
     {
-        emitters[e].velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
-                                              .direction = {0, -1, 0},
-                                              .speed = {MVFX_MAX_EXTENT, MVFX_MAX_EXTENT}};
+        emitters[e].velocity =
+            (mvfxVelocity){.mode = mvfx_directionFixed,
+                           .direction = {0, -1, 0},
+                           .speed = mvfxMakeRangeSource(MVFX_MAX_EXTENT, MVFX_MAX_EXTENT)};
         emitters[e].forces = &strongest;
         emitters[e].forceCount = 1;
     }
@@ -677,6 +679,27 @@ static void TestSpawning(Gpu* gpu, mvfxGpu* kernels)
     Compare(gpu, kernels,
             &(Run){.emitters = &emitter, .emitterCount = 1, .moving = true, .pace = 0.1},
             "births by distance");
+    // A rate and a speed both read from a parameter that changes every
+    // step, below 0 at some; and a speed along a curve over the loop.
+    static const float parameters[4] = {1, 0, 0, 0};
+    emitter.rate = 300.0f;
+    emitter.rateParameter = 0;
+    emitter.velocity.speed =
+        (mvfxScalarSource){.kind = mvfx_sourceParameter, .range = {1.0f, 2.0f}, .parameter = 0};
+    Compare(gpu, kernels,
+            &(Run){.emitters = &emitter,
+                   .emitterCount = 1,
+                   .moving = true,
+                   .parameters = parameters,
+                   .parameterCount = 1,
+                   .aiming = true},
+            "births and speeds by a parameter");
+    emitter = Sprite();
+    emitter.duration = 0.3f;
+    emitter.velocity.speed = (mvfxScalarSource){
+        .kind = mvfx_sourceCurve, .range = {1.0f, 2.0f}, .curve = {.keys = keys, .keyCount = 3}};
+    Compare(gpu, kernels, &(Run){.emitters = &emitter, .emitterCount = 1, .moving = true},
+            "speeds along a curve");
 }
 
 static void TestHostSpawn(Gpu* gpu, mvfxGpu* kernels)
@@ -724,6 +747,15 @@ static void TestHostSpawn(Gpu* gpu, mvfxGpu* kernels)
     Compare(gpu, kernels,
             &(Run){.emitters = &emitter, .emitterCount = 1, .moving = true, .spawn = &drawn},
             "the host's particles with drawn velocities, in the instance's space");
+    // Bursts the host asks for, spread over the emitter's circle.
+    const mvfxSpawnRequest burst = {.count = 8};
+    emitter.space = mvfx_spaceWorld;
+    emitter.shape.kind = mvfx_shapeCircle;
+    emitter.shape.arc = 6.28f;
+    emitter.shape.arcMode = mvfx_arcBurstSpread;
+    Compare(gpu, kernels,
+            &(Run){.emitters = &emitter, .emitterCount = 1, .moving = true, .spawn = &burst},
+            "the host's bursts from the emitter's shape");
 }
 
 static void TestKillRules(Gpu* gpu, mvfxGpu* kernels)
@@ -822,7 +854,7 @@ static void TestDepth(Gpu* gpu, mvfxGpu* kernels)
     emitter.velocity.direction[1] = 0;
     emitter.velocity.direction[2] = -1;
     emitter.velocity.coneAngle = 0.3f;
-    emitter.velocity.speed = (mvfxRange){3, 5};
+    emitter.velocity.speed = mvfxMakeRangeSource(3, 5);
     emitter.lifetime = mvfxMakeRangeSource(0.6f, 0.9f);
     emitter.collision = (mvfxCollision){.enable = true,
                                         .restitution = 0.5f,
@@ -886,7 +918,7 @@ static void TestDepth(Gpu* gpu, mvfxGpu* kernels)
     emitter.velocity.direction[0] = 1;
     emitter.velocity.direction[1] = 0;
     emitter.velocity.coneAngle = 0.05f;
-    emitter.velocity.speed = (mvfxRange){20, 25};
+    emitter.velocity.speed = mvfxMakeRangeSource(20, 25);
     emitter.motion.gravity[1] = 0;
     emitter.collision = (mvfxCollision){.enable = true,
                                         .restitution = 0.5f,
@@ -1051,7 +1083,7 @@ static void TestGridColliders(Gpu* gpu, mvfxGpu* kernels)
     emitter.velocity.direction[0] = 1;
     emitter.velocity.direction[1] = 0.1f;
     emitter.velocity.coneAngle = 0.2f;
-    emitter.velocity.speed = (mvfxRange){15, 20};
+    emitter.velocity.speed = mvfxMakeRangeSource(15, 20);
     emitter.colliders = &teeth;
     emitter.colliderCount = 1;
     emitter.collision = (mvfxCollision){.enable = true, .restitution = 0.5f, .radius = 0.02f};
@@ -1202,7 +1234,7 @@ static void TestBoundaries(Gpu* gpu, mvfxGpu* kernels)
     emitter.burstCount = 0;
     emitter.motion.gravity[1] = 0.0f;
     emitter.motion.drag = 0.0f;
-    emitter.velocity.speed = (mvfxRange){0.001f, 0.002f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.001f, 0.002f);
     emitter.spin = (mvfxScalarSource){.kind = mvfx_sourceRange, .range = {1e-3f, 2e-3f}};
     emitter.overLife.rotation = (mvfxRotationOverLife){
         .enable = true, .scale = {.value = 1, .curve = {.keys = keys, .keyCount = 2}}};

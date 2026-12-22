@@ -19,12 +19,12 @@
 #define MVFX_GPU_GRIDS (MVFX_MAX_FORCES + 2 * MVFX_MAX_COLLIDERS)
 
 // The most baked tables an emitter reads: a curve and a gradient for each
-// of its 16 sources, a curve for each of its 6 values over life the step
+// of its 17 sources, a curve for each of its 6 values over life the step
 // reads, its colour's gradient over life, a curve for each of the 12
 // values over life its records read, its ribbons' width curve and colour
 // gradient, its pair force's strength curve and its rigid hull's
 // vertices and faces. The layout plan budgets them at 64.
-#define MVFX_GPU_TABLES 56
+#define MVFX_GPU_TABLES 58
 static_assert(MVFX_GPU_TABLES <= 64, "the baked tables within their 64 slots");
 
 // A baked table in the buffer: its values (the effect's, or the

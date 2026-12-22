@@ -84,7 +84,7 @@ Throttled instances spread their steps by their seeds, so many unseen instances 
 
 Between steps the program may:
 
-- spawn particles itself (`mvfxInstance_Spawn`): they are born at the start of the next step with the places, velocities and values given, up to the emitter's `hostSpawnCapacity`;
+- spawn particles itself (`mvfxInstance_Spawn`): they are born at the start of the next step with the places, velocities and values given, or as a burst from the emitter's own shape and sources, up to the emitter's `hostSpawnCapacity`;
 - set instance parameters (`mvfxInstance_SetParameter`), read by births from the next step;
 - give an emitter another mesh to spawn from (`mvfxInstance_SetEmitterMesh`), as for a skinned character;
 - set the colliders, the scene answers and the depth image the instance's emitters collide with ([collision](collision.md));

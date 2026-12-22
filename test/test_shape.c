@@ -116,8 +116,10 @@ static void Burst(const mvfxShape* shape, const mvfxVelocity* velocity, int32_t 
 // speed 1 along them, into s_normals; the same particles, drawn alike.
 static void Births(const mvfxShape* shape, int32_t count)
 {
-    const mvfxVelocity still = {.mode = mvfx_directionShapeNormal, .speed = {0.0f, 0.0f}};
-    const mvfxVelocity normal = {.mode = mvfx_directionShapeNormal, .speed = {1.0f, 1.0f}};
+    const mvfxVelocity still = {.mode = mvfx_directionShapeNormal,
+                                .speed = mvfxMakeRangeSource(0.0f, 0.0f)};
+    const mvfxVelocity normal = {.mode = mvfx_directionShapeNormal,
+                                 .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     Burst(shape, &still, count, s_positions, NULL);
     Burst(shape, &normal, count, NULL, s_normals);
 }
@@ -526,7 +528,8 @@ static void TestTurnAndOffset(void)
     Births(&plain, COUNT);
     memcpy(p, s_positions, sizeof p);
     memcpy(pn, s_normals, sizeof pn);
-    const mvfxVelocity center = {.mode = mvfx_directionFromCenter, .speed = {1.0f, 1.0f}};
+    const mvfxVelocity center = {.mode = mvfx_directionFromCenter,
+                                 .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     Burst(&plain, &center, COUNT, NULL, pc);
     Births(&turned, COUNT);
     Burst(&turned, &center, COUNT, NULL, qc);
@@ -590,7 +593,8 @@ static void TestArcModes(void)
     mvfxShape shape = BaseShape(mvfx_shapeCircle);
     shape.radius = 1.0f;
     shape.thickness = 0.0f;
-    const mvfxVelocity still = {.mode = mvfx_directionShapeNormal, .speed = {0.0f, 0.0f}};
+    const mvfxVelocity still = {.mode = mvfx_directionShapeNormal,
+                                .speed = mvfxMakeRangeSource(0.0f, 0.0f)};
     for (int32_t mode = 0; mode < 2; ++mode)
     {
         shape.arcMode = mode == 0 ? mvfx_arcLoop : mvfx_arcPingPong;
@@ -648,8 +652,9 @@ static void TestFixedAndCone(void)
     mvfxShape shape = VelocityShape();
 
     // Fixed: along the normalized direction, at a speed in its range.
-    mvfxVelocity fixed = {
-        .mode = mvfx_directionFixed, .direction = {0.0f, 3.0f, 4.0f}, .speed = {2.0f, 3.0f}};
+    mvfxVelocity fixed = {.mode = mvfx_directionFixed,
+                          .direction = {0.0f, 3.0f, 4.0f},
+                          .speed = mvfxMakeRangeSource(2.0f, 3.0f)};
     Burst(&shape, &fixed, SAMPLES, NULL, s_velocities);
     double sumSpeed = 0.0;
     int64_t speedBins[4] = {0};
@@ -674,7 +679,7 @@ static void TestFixedAndCone(void)
     mvfxVelocity cone = {.mode = mvfx_directionCone,
                          .direction = {-1.0f, 0.0f, 0.0f},
                          .coneAngle = 0.3f,
-                         .speed = {1.0f, 1.0f}};
+                         .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     Burst(&shape, &cone, SAMPLES, NULL, s_velocities);
     double sums[3] = {0.0};
     bool within = true;
@@ -698,7 +703,7 @@ static void TestFixedAndCone(void)
     mvfxVelocity down = {.mode = mvfx_directionCone,
                          .direction = {0.3f, 0.0f, -1.0f},
                          .coneAngle = 0.2f,
-                         .speed = {1.0f, 1.0f}};
+                         .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     Burst(&shape, &down, 2000, NULL, s_velocities);
     double axisLength = sqrt(0.09 + 1.0);
     bool aboutDown = true;
@@ -716,13 +721,14 @@ static void TestOutwardAndRandom(void)
     // From the center and along the normal: parallel to where the particle
     // is born on the sphere, the offset aside.
     mvfxShape shape = VelocityShape();
-    const mvfxVelocity still = {.mode = mvfx_directionShapeNormal, .speed = {0.0f, 0.0f}};
+    const mvfxVelocity still = {.mode = mvfx_directionShapeNormal,
+                                .speed = mvfxMakeRangeSource(0.0f, 0.0f)};
     Burst(&shape, &still, 2000, s_positions, NULL);
     static const mvfxDirectionMode radial[2] = {mvfx_directionFromCenter,
                                                 mvfx_directionShapeNormal};
     for (int32_t m = 0; m < 2; ++m)
     {
-        mvfxVelocity out = {.mode = radial[m], .speed = {5.0f, 5.0f}};
+        mvfxVelocity out = {.mode = radial[m], .speed = mvfxMakeRangeSource(5.0f, 5.0f)};
         Burst(&shape, &out, 2000, NULL, s_velocities);
         bool outward = true;
         for (int32_t i = 0; i < 2000; ++i)
@@ -743,7 +749,7 @@ static void TestOutwardAndRandom(void)
     mvfxVelocity fixed = {.mode = mvfx_directionFixed,
                           .direction = {0.0f, 3.0f, 4.0f},
                           .randomize = 1.0f,
-                          .speed = {2.0f, 3.0f}};
+                          .speed = mvfxMakeRangeSource(2.0f, 3.0f)};
     Burst(&shape, &fixed, SAMPLES, NULL, s_velocities);
     double mean[3] = {0.0};
     for (int32_t i = 0; i < SAMPLES; ++i)

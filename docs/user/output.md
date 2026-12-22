@@ -12,8 +12,9 @@ if (mvfxCreateContext(&contextDef, &context) != mvfx_success)
 mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
 emitter.capacity = 32;
 emitter.rate = 60.0f;
-emitter.velocity = (mvfxVelocity){
-    .mode = mvfx_directionFixed, .direction = {0.0f, 0.0f, 1.0f}, .speed = {1.0f, 3.0f}};
+emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                  .direction = {0.0f, 0.0f, 1.0f},
+                                  .speed = mvfxMakeRangeSource(1.0f, 3.0f)};
 emitter.sortMode = mvfx_sortBackToFront;
 emitter.sortMeasure = mvfx_sortByDepth;
 mvfxEffectDef effectDef = mvfxDefaultEffectDef();

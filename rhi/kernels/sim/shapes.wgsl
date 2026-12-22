@@ -393,8 +393,9 @@ fn turnByShape(v: vec3<f32>) -> vec3<f32> {
 
 // The initial velocity in the emitter's space from a sample's local place
 // and normal: from the center, in the cone, fixed, or along the normal;
-// blended toward a random direction by the randomize amount.
-fn drawVelocity(words: vec4<u32>, local: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+// blended toward a random direction by the randomize amount; its speed
+// read at a source age.
+fn drawVelocity(words: vec4<u32>, age: f32, local: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     var direction = normal;
     let mode = params.modes.x;
     if (mode == DIRECTION_FROM_CENTER) {
@@ -419,9 +420,7 @@ fn drawVelocity(words: vec4<u32>, local: vec3<f32>, normal: vec3<f32>) -> vec3<f
             direction = random;
         }
     }
-    // The speed from a word drawn afresh from the direction's, as the core
+    // The speed from words drawn afresh from the direction's, as the core
     // draws it.
-    let speedWord = pcg4d(words).x;
-    let speed = params.tangentB.w + (params.speed.x - params.tangentB.w) * unitFloat(speedWord);
-    return direction * speed;
+    return direction * drawVector(SOURCE_SPEED, age, pcg4d(words)).x;
 }

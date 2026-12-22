@@ -108,8 +108,10 @@ static mvfxEmitterDef Sprite(void)
     emitter.burstCount = 1;
     emitter.lifetime = mvfxMakeRangeSource(0.2f, 0.4f);
     emitter.shape = (mvfxShape){.kind = mvfx_shapeSphere, .rotation = {0, 0, 0, 1}, .radius = 0.5f};
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionCone, .direction = {0, 1, 0}, .coneAngle = 0.4f, .speed = {2, 4}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
+                                      .direction = {0, 1, 0},
+                                      .coneAngle = 0.4f,
+                                      .speed = mvfxMakeRangeSource(2, 4)};
     emitter.motion.gravity[1] = -9.8f;
     return emitter;
 }

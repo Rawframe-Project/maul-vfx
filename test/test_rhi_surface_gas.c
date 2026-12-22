@@ -59,7 +59,7 @@ static mvfxEmitterDef Drops(void)
     emitter.lifetime = mvfxMakeRangeSource(1.0f, 1.5f);
     emitter.shape.radius = 0.15f;
     emitter.velocity.direction[1] = -1.0f;
-    emitter.velocity.speed = (mvfxRange){0.2f, 0.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.2f, 0.5f);
     emitter.colliders = &s_floor;
     emitter.colliderCount = 1;
     emitter.collision = (mvfxCollision){.enable = true};

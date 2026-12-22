@@ -111,8 +111,8 @@ static const mvfxFileField s_fields_mvfxVelocity[] = {
     {2, offsetof(mvfxVelocity, direction), mvfx_fieldF32, 0, 3, nullptr, 0, 0, "direction"},
     {3, offsetof(mvfxVelocity, coneAngle), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "coneAngle"},
     {4, offsetof(mvfxVelocity, randomize), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "randomize"},
-    {5, offsetof(mvfxVelocity, speed), mvfx_fieldStruct, 0, 1, &s_mvfxRange, 0, 0, "speed"},
     {6, offsetof(mvfxVelocity, mode), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "mode"},
+    {7, offsetof(mvfxVelocity, speed), mvfx_fieldStruct, 0, 1, &s_mvfxScalarSource, 0, 0, "speed"},
 };
 static const mvfxFileType s_mvfxVelocity = MVFX_FILE_TYPE(mvfxVelocity, 5, MVFX_FILE_NO_DEFAULT);
 
@@ -718,9 +718,11 @@ static const mvfxFileField s_fields_mvfxEmitterDef[] = {
     {59, offsetof(mvfxEmitterDef, sortMeasure), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "sortMeasure"},
     {60, offsetof(mvfxEmitterDef, orientationMode), mvfx_fieldI32, 0, 1, nullptr, 0, 0,
      "orientationMode"},
+    {61, offsetof(mvfxEmitterDef, rateParameter), mvfx_fieldI32, 0, 1, nullptr, 0, 0,
+     "rateParameter"},
 };
 static const mvfxFileType s_mvfxEmitterDef =
-    MVFX_FILE_TYPE(mvfxEmitterDef, 56, offsetof(mvfxFileDefaultBlock, mvfxEmitterDef));
+    MVFX_FILE_TYPE(mvfxEmitterDef, 57, offsetof(mvfxFileDefaultBlock, mvfxEmitterDef));
 
 static const mvfxFileField s_fields_mvfxQualityLevel[] = {
     {1, offsetof(mvfxQualityLevel, capacityScale), mvfx_fieldF32, 0, 1, nullptr, 0, 0,

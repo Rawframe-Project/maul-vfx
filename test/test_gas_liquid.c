@@ -837,7 +837,7 @@ static int32_t Pour(int32_t capacity, float rate, float* places)
     mvfxEmitterDef emitter = Emitter(0.05f, &box, capacity);
     emitter.rate = rate;
     emitter.shape.radius = 0.1f;
-    emitter.velocity.speed = (mvfxRange){0.2f, 0.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.2f, 0.5f);
     emitter.motion.gravity[1] = -9.81f;
     s_origin[0] = (double)gas.center[0];
     s_origin[1] = (double)gas.center[1];

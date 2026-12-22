@@ -68,8 +68,9 @@ mvfxVelocity
     2   direction  f32[3]     = 00000000000000000000803f
     3   coneAngle  f32        = 00000000
     4   randomize  f32        = 00000000
-    5   speed      mvfxRange
+    retired 5
     6   mode  i32  = 00000000
+    7   speed      mvfxScalarSource
 
 mvfxMotion
     1   gravity       f32[3]            = 000000000000000000000000
@@ -516,6 +517,7 @@ mvfxEmitterDef
     58   sortMode  i32  = 00000000
     59   sortMeasure  i32  = 00000000
     60   orientationMode  i32  = 00000000
+    61  rateParameter      i32                        = ffffffff
 
 mvfxQualityLevel
     1   capacityScale  f32  = 00000000

@@ -126,8 +126,9 @@ static mvfxEmitterDef Thrown(void)
     emitter.bursts = &burst;
     emitter.burstCount = 1;
     emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {2, 1, 0}, .speed = {11.18034f, 11.18034f}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {2, 1, 0},
+                                      .speed = mvfxMakeRangeSource(11.18034f, 11.18034f)};
     emitter.motion.gravity[1] = -9.75f;
     emitter.motion.drag = 0.7f;
     return emitter;

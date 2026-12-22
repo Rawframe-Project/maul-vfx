@@ -110,7 +110,7 @@ static int32_t Sample(mvfxMeshId mesh, mvfxMeshMode mode, int32_t count)
     emitter.shape.mesh = mesh;
     emitter.shape.meshMode = mode;
     emitter.velocity.mode = mvfx_directionShapeNormal;
-    emitter.velocity.speed = (mvfxRange){1.0f, 1.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(1.0f, 1.0f);
     emitter.events = mvfx_eventMaskBirth;
     emitter.eventCapacity = count;
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();

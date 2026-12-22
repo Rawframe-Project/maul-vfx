@@ -279,7 +279,7 @@ static inline void BuildRigidScene(mvfxContext* context)
         emitter->lifetime = mvfxMakeRangeSource(2.0f, 2.0f);
         emitter->shape.kind = mvfx_shapeSphere;
         emitter->shape.radius = 0.5f;
-        emitter->velocity.speed = (mvfxRange){1.0f, 3.0f};
+        emitter->velocity.speed = mvfxMakeRangeSource(1.0f, 3.0f);
         emitter->motion.gravity[1] = -9.81f;
         emitter->orientationMode = mvfx_orientationRandom;
         emitter->angularVelocity =
@@ -340,7 +340,7 @@ static inline void BuildRigidScene(mvfxContext* context)
     resting->capacity = 2;
     resting->lifetime = mvfxMakeRangeSource(30.0f, 30.0f);
     resting->shape.offset[1] = 0.25f;
-    resting->velocity.speed = (mvfxRange){0.0f, 0.0f};
+    resting->velocity.speed = (mvfxScalarSource){0};
     resting->motion.gravity[1] = -9.81f;
     resting->size = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0.5f, 0.5f, 0.5f}, .max = {0.5f, 0.5f, 0.5f}};
@@ -531,7 +531,7 @@ static inline void BuildLiquidScene(mvfxContext* context)
         liquid->capacity = e == 0 ? 96 : 64;
         liquid->rate = 60.0f;
         liquid->lifetime = mvfxMakeRangeSource(1.2f, 1.6f);
-        liquid->velocity.speed = (mvfxRange){0.2f, 0.6f};
+        liquid->velocity.speed = mvfxMakeRangeSource(0.2f, 0.6f);
         liquid->motion.gravity[1] = -9.81f;
         liquid->collision.enable = true;
         liquid->liquid.enable = true;
@@ -627,8 +627,9 @@ static inline mvfxEmitterDef WaterFall(int32_t water, float rate, float y,
                                 .rotation = {0.0f, 0.0f, 0.0f, 1.0f},
                                 .halfExtents = {0.9f, 0.05f, 0.5f},
                                 .thickness = 1.0f};
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {0.0f, -1.0f, 0.0f}, .speed = {2.0f, 2.0f}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {0.0f, -1.0f, 0.0f},
+                                      .speed = mvfxMakeRangeSource(2.0f, 2.0f)};
     emitter.motion.gravity[1] = -9.81f;
     emitter.water = *coupling;
     emitter.water.water = water;
@@ -730,9 +731,13 @@ static inline void BuildScene(mvfxContext* context)
     mvfxGridId fieldGrid = {0};
     CHECK(mvfxCreateGrid(context, &gridDef, &fieldGrid) == mvfx_success, "scene grid");
     SceneGrid("scene grid", fieldGrid);
-    mvfxEmitterDef emitters[5] = {mvfxDefaultEmitterDef(), mvfxDefaultEmitterDef(),
-                                  mvfxDefaultEmitterDef(), mvfxDefaultEmitterDef(),
-                                  mvfxDefaultEmitterDef()};
+    // Static, as the web build's tests run on a 64 KB stack, which is there
+    // for the library.
+    static mvfxEmitterDef emitters[5];
+    for (int32_t i = 0; i < 5; ++i)
+    {
+        emitters[i] = mvfxDefaultEmitterDef();
+    }
     // The fifth is a beam aimed by parameter 0, bent through a control,
     // its noise moving, struck again every 0.3 seconds.
     emitters[4].rate = 0.0f;
@@ -806,7 +811,7 @@ static inline void BuildScene(mvfxContext* context)
     emitters[0].shape.kind = mvfx_shapeSphere;
     emitters[0].shape.radius = 1.5f;
     emitters[0].shape.thickness = 0.3f;
-    emitters[0].velocity.speed = (mvfxRange){1.0f, 4.0f};
+    emitters[0].velocity.speed = mvfxMakeRangeSource(1.0f, 4.0f);
     emitters[1].shape.kind = mvfx_shapeCone;
     emitters[1].shape.radius = 0.5f;
     emitters[1].shape.length = 2.0f;
@@ -817,7 +822,7 @@ static inline void BuildScene(mvfxContext* context)
     emitters[1].velocity.mode = mvfx_directionCone;
     emitters[1].velocity.coneAngle = 0.25f;
     emitters[1].velocity.randomize = 0.2f;
-    emitters[1].velocity.speed = (mvfxRange){5.0f, 6.0f};
+    emitters[1].velocity.speed = mvfxMakeRangeSource(5.0f, 6.0f);
     emitters[2].shape.kind = mvfx_shapeBox;
     emitters[2].shape.halfExtents[0] = 1.0f;
     emitters[2].shape.halfExtents[1] = 0.5f;
@@ -825,7 +830,7 @@ static inline void BuildScene(mvfxContext* context)
     emitters[2].shape.thickness = 0.0f;
     emitters[2].shape.offset[1] = 3.0f;
     emitters[2].velocity.mode = mvfx_directionFromCenter;
-    emitters[2].velocity.speed = (mvfxRange){0.5f, 0.5f};
+    emitters[2].velocity.speed = mvfxMakeRangeSource(0.5f, 0.5f);
     // Motion: gravity and drag, gravity in the emitter's space with a drag
     // per particle, and drag alone.
     emitters[0].motion.gravity[1] = -9.75f;
@@ -1071,7 +1076,7 @@ static inline void BuildScene(mvfxContext* context)
     emitters[3].boundsMax[1] = 6.0f;
     emitters[3].boundsMax[2] = 2.0f;
     emitters[3].lifetime = mvfxMakeRangeSource(0.05f, 0.3f);
-    emitters[3].velocity.speed = (mvfxRange){0.5f, 1.5f};
+    emitters[3].velocity.speed = mvfxMakeRangeSource(0.5f, 1.5f);
     emitters[3].events = mvfx_eventMaskDeath;
     // Each collision's sparks draw a ribbon of their own.
     emitters[3].ribbon.ids = mvfx_ribbonPerSource;
@@ -1155,18 +1160,18 @@ static inline void BuildScene(mvfxContext* context)
     lives[0].shape.arc = 4.0f;
     lives[0].shape.arcMode = mvfx_arcPingPong;
     lives[0].shape.arcSpeed = 1.5f;
-    lives[0].velocity.speed = (mvfxRange){2.0f, 2.0f};
+    lives[0].velocity.speed = mvfxMakeRangeSource(2.0f, 2.0f);
     lives[1].shape.kind = mvfx_shapeHemisphere;
     lives[1].shape.radius = 1.0f;
     lives[1].shape.thickness = 0.0f;
     lives[1].velocity.mode = mvfx_directionFixed;
     lives[1].velocity.direction[1] = 1.0f;
-    lives[1].velocity.speed = (mvfxRange){0.0f, 3.0f};
+    lives[1].velocity.speed = mvfxMakeRangeSource(0.0f, 3.0f);
     lives[2].shape.kind = mvfx_shapeLine;
     lives[2].shape.length = 4.0f;
     lives[2].shape.arcMode = mvfx_arcLoop;
     lives[2].shape.arcSpeed = 0.5f;
-    lives[2].velocity.speed = (mvfxRange){1.0f, 1.0f};
+    lives[2].velocity.speed = mvfxMakeRangeSource(1.0f, 1.0f);
     lives[2].capacity = 30;
     lives[2].rate = 50.0f;
     lives[2].startDelay = 1.0f;
@@ -1220,7 +1225,7 @@ static inline void BuildScene(mvfxContext* context)
         meshEmitters[i].shape.kind = mvfx_shapeMesh;
         meshEmitters[i].shape.mesh = mesh;
         meshEmitters[i].shape.meshMode = modes[i];
-        meshEmitters[i].velocity.speed = (mvfxRange){0.5f, 1.5f};
+        meshEmitters[i].velocity.speed = mvfxMakeRangeSource(0.5f, 1.5f);
     }
     // Initial values over them: a size and a gradient's color and a spin on
     // the surface; Euler angles, an angular velocity and frames on the edges;
@@ -1357,7 +1362,7 @@ static inline void BuildScene(mvfxContext* context)
     chainEmitters[1].rate = 3.0f;
     chainEmitters[1].capacity = 4 * 6;
     chainEmitters[1].lifetime = mvfxMakeRangeSource(0.8f, 1.6f);
-    chainEmitters[1].velocity.speed = (mvfxRange){1.0f, 3.0f};
+    chainEmitters[1].velocity.speed = mvfxMakeRangeSource(1.0f, 3.0f);
     chainEmitters[1].motion.gravity[1] = -4.0f;
     chainEmitters[1].motion.drag = 0.6f;
     static const mvfxForce push = {.kind = mvfx_forceAttractor,
@@ -1383,7 +1388,7 @@ static inline void BuildScene(mvfxContext* context)
     chainEmitters[5].rate = 0.0f;
     chainEmitters[5].capacity = 16;
     chainEmitters[5].lifetime = mvfxMakeRangeSource(0.3f, 0.5f);
-    chainEmitters[5].velocity.speed = (mvfxRange){0.5f, 1.5f};
+    chainEmitters[5].velocity.speed = mvfxMakeRangeSource(0.5f, 1.5f);
     chainEmitters[5].eventSpawn = (mvfxEventSpawn){.enable = true,
                                                    .source = 1,
                                                    .kind = mvfx_eventTear,
@@ -1436,7 +1441,7 @@ static inline void BuildScene(mvfxContext* context)
     chainEmitters[3].rate = 2.5f;
     chainEmitters[3].capacity = 4;
     chainEmitters[3].lifetime = mvfxMakeRangeSource(0.6f, 1.0f);
-    chainEmitters[3].velocity.speed = (mvfxRange){2.0f, 3.0f};
+    chainEmitters[3].velocity.speed = mvfxMakeRangeSource(2.0f, 3.0f);
     chainEmitters[3].events = mvfx_eventMaskBirth;
     chainEmitters[3].eventCapacity = 4;
     chainEmitters[3].angularVelocity = (mvfxVectorSource){

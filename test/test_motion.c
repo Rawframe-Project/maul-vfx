@@ -111,8 +111,9 @@ static void TestTurnAndScale(void)
     emitter.shape.offset[0] = 1.0f;
     emitter.events = mvfx_eventMaskBirth;
     emitter.eventCapacity = 64;
-    emitter.velocity =
-        (mvfxVelocity){.mode = mvfx_directionFixed, .direction = {1, 0, 0}, .speed = {1.0f, 1.0f}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {1, 0, 0},
+                                      .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     Scene scene = NewScene(&emitter);
     const double origin[3] = {5.0, 0.0, 0.0};
     const float quarter[4] = {0.0f, 0.0f, 0.70710678f, 0.70710678f};
@@ -144,7 +145,7 @@ static void TestTurnAndScale(void)
     // (the same turn), the shorter way, and from scale 1 to 3. The birth
     // half way is at an eighth of a turn, at scale 2.
     emitter.rate = 2.0f;
-    emitter.velocity.speed = (mvfxRange){0.0f, 0.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.0f, 0.0f);
     scene = NewScene(&emitter);
     const double home[3] = {0.0, 0.0, 0.0};
     const float negative[4] = {0.0f, 0.0f, -0.70710678f, -0.70710678f};

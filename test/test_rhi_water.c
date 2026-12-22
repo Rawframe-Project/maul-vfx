@@ -392,8 +392,9 @@ static void TestHeld(Gpu* gpu, mvfxGpu* kernels)
     pouring.shape = (mvfxShape){.kind = mvfx_shapePoint,
                                 .rotation = {0, 0, 0, 1},
                                 .offset = {0x1p-20f, 0x1p-15f, 0x1p-20f}};
-    pouring.velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {0, -1, 0}, .speed = {0x1p-8f, 0x1p-8f}};
+    pouring.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {0, -1, 0},
+                                      .speed = mvfxMakeRangeSource(0x1p-8f, 0x1p-8f)};
     pouring.water = (mvfxWaterCoupling){.enable = true, .radius = MVFX_MAX_EXTENT, .pour = true};
     Floats(gpu, kernels, pouring, &basin, (Run){.scale = 0x1p-19f, .steps = 8, .least = -1},
            "a basin poured into past binary32's range");
@@ -420,7 +421,7 @@ static void TestSplit(Gpu* gpu, mvfxGpu* kernels)
     emitter.lifetime = mvfxMakeRangeSource(1000.0f, 1000.0f);
     emitter.shape.radius = 0.1f;
     emitter.velocity.direction[1] = -1.0f;
-    emitter.velocity.speed = (mvfxRange){1.0f, 1.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(1.0f, 1.5f);
     emitter.motion.drag = 0.0f;
     emitter.colliders = &s_tank;
     emitter.colliderCount = 1;

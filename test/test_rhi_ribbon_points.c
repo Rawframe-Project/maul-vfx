@@ -196,7 +196,7 @@ static void TestSources(Gpu* gpu, mvfxGpu* kernels)
     emitters[1].rate = 120.0f;
     emitters[1].burstCount = 0;
     emitters[1].lifetime = mvfxMakeRangeSource(0.1f, 0.3f);
-    emitters[1].velocity.speed = (mvfxRange){0.5f, 1.0f};
+    emitters[1].velocity.speed = mvfxMakeRangeSource(0.5f, 1.0f);
     emitters[1].eventSpawn = (mvfxEventSpawn){.enable = true,
                                               .source = 0,
                                               .kind = mvfx_eventDeath,
@@ -492,7 +492,7 @@ static void TestAtRest(Gpu* gpu, mvfxGpu* kernels)
     const mvfxLayoutDef layout = PointLayout();
     mvfxEmitterDef emitter = Ribboned(mvfx_ribbonOne);
     emitter.shape = (mvfxShape){.kind = mvfx_shapePoint, .rotation = {0, 0, 0, 1}};
-    emitter.velocity.speed = (mvfxRange){0.0f, 0.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.0f, 0.0f);
     emitter.motion.gravity[1] = 0.0f;
     Compare(gpu, kernels,
             &(Run){.emitters = &emitter,

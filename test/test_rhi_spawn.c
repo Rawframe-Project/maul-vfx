@@ -22,7 +22,7 @@ static mvfxEmitterDef Child(int32_t source, mvfxEventKind kind)
     emitter.rate = 0.0f;
     emitter.burstCount = 0;
     emitter.lifetime = mvfxMakeRangeSource(0.1f, 0.3f);
-    emitter.velocity.speed = (mvfxRange){0.5f, 1.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.5f, 1.0f);
     emitter.eventSpawn = (mvfxEventSpawn){.enable = true,
                                           .source = source,
                                           .kind = kind,
@@ -225,6 +225,10 @@ static void TestOrderAndHost(Gpu* gpu, mvfxGpu* kernels)
     Compare(gpu, kernels,
             &(Run){.emitters = emitters, .emitterCount = 2, .moving = true, .spawn = &spawn},
             "a spawning emitter before its source, with the host's particles");
+    const mvfxSpawnRequest burst = {.count = 2};
+    Compare(gpu, kernels,
+            &(Run){.emitters = emitters, .emitterCount = 2, .moving = true, .spawn = &burst},
+            "a spawning emitter before its source, with the host's bursts");
 }
 
 static void Suite(Gpu* gpu, mvfxGpu* kernels)

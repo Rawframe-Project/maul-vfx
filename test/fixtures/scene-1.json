@@ -1,5 +1,5 @@
 {
-  "format": 8,
+  "format": 9,
   "effect": {
     "emitters": [
       {
@@ -40,8 +40,11 @@
         },
         "velocity": {
           "speed": {
-            "min": 2.0,
-            "max": 2.0
+            "range": {
+              "min": 2.0,
+              "max": 2.0
+            },
+            "kind": "mvfx_sourceRange"
           }
         },
         "forces": [
@@ -110,10 +113,13 @@
         },
         "velocity": {
           "direction": [0.0, 1.0, 1.0],
+          "mode": "mvfx_directionFixed",
           "speed": {
-            "max": 3.0
-          },
-          "mode": "mvfx_directionFixed"
+            "range": {
+              "max": 3.0
+            },
+            "kind": "mvfx_sourceRange"
+          }
         }
       },
       {
@@ -134,8 +140,11 @@
         },
         "velocity": {
           "speed": {
-            "min": 1.0,
-            "max": 1.0
+            "range": {
+              "min": 1.0,
+              "max": 1.0
+            },
+            "kind": "mvfx_sourceRange"
           }
         }
       }

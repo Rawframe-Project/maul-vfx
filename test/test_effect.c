@@ -481,13 +481,13 @@ static void TestShapeAndVelocityRefused(void)
             velocity->randomize = -0.5f;
             break;
         case 23:
-            velocity->speed = (mvfxRange){-1.0f, 1.0f};
+            velocity->speed = mvfxMakeRangeSource(NAN, 1.0f);
             break;
         case 24:
-            velocity->speed = (mvfxRange){2.0f, 1.0f};
+            velocity->speed = mvfxMakeRangeSource(2.0f, 1.0f);
             break;
         case 25:
-            velocity->speed = (mvfxRange){0.0f, MVFX_MAX_EXTENT * 2.0f};
+            velocity->speed = mvfxMakeRangeSource(0.0f, MVFX_MAX_EXTENT * 2.0f);
             break;
         case 26:
             velocity->direction[0] = INFINITY;
@@ -522,7 +522,7 @@ static void TestShapeAndVelocityRefused(void)
         edge.velocity.direction[0] = 1e-6f;
         edge.velocity.coneAngle = 3.14159265f;
         edge.velocity.randomize = 1.0f;
-        edge.velocity.speed = (mvfxRange){MVFX_MAX_EXTENT, MVFX_MAX_EXTENT};
+        edge.velocity.speed = mvfxMakeRangeSource(MVFX_MAX_EXTENT, MVFX_MAX_EXTENT);
         mvfxEffectDef def = OneEmitter(&edge);
         mvfxEffectId effect = {0};
         CHECK(mvfxCreateEffect(context, &def, &effect, NULL) == mvfx_success,
