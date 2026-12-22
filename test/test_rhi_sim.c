@@ -751,6 +751,7 @@ static void TestHostSpawn(Gpu* gpu, mvfxGpu* kernels)
     const mvfxSpawnRequest burst = {.count = 8};
     emitter.space = mvfx_spaceWorld;
     emitter.shape.kind = mvfx_shapeCircle;
+    emitter.shape.arc = 6.28f;
     emitter.shape.arcMode = mvfx_arcBurstSpread;
     Compare(gpu, kernels,
             &(Run){.emitters = &emitter, .emitterCount = 1, .moving = true, .spawn = &burst},
