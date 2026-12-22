@@ -39,14 +39,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_file  # noqa: E402
 
-VERSION = 5
+VERSION = 6
 
 # The JSON form's own format, which names fields where the binary form
 # places them: each format's names of every field (names()). Renaming a
 # field keeps the binary layout but not the JSON form: bump JSON_FORMAT
 # and record the new names under it. A change of the binary layout
 # changes the names' fingerprint too, so both move together then.
-JSON_FORMAT = 6
+JSON_FORMAT = 7
 NAMES = {
     1: "74fbb09047c22002",
     2: "bf3b95e3c138a4d7",
@@ -54,6 +54,7 @@ NAMES = {
     4: "aa64a80931323845",
     5: "fa23428c407ee465",
     6: "33658debbb947f0b",
+    7: "f455374860140ed9",
 }
 MAGIC = b"MVFX"
 HEADER = 24

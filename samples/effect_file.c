@@ -109,7 +109,7 @@ int main(int argc, char** argv)
     const mvfxForce swirl = {.kind = mvfx_forceVectorField,
                              .strength = {.kind = mvfx_sourceRange, .range = {4.0f, 4.0f}},
                              .grid = MakeField(context),
-                             .boxSize = {4.0f, 4.0f, 4.0f},
+                             .halfExtents = {2.0f, 2.0f, 2.0f},
                              .boxRotation = {0.0f, 0.0f, 0.0f, 1.0f}};
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
     emitter.capacity = CAPACITY;

@@ -160,7 +160,6 @@ static const mvfxFileField s_fields_mvfxForce[] = {
     {13, offsetof(mvfxForce, tightness), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "tightness"},
     {14, offsetof(mvfxForce, noise), mvfx_fieldStruct, 0, 1, &s_mvfxNoise, 0, 0, "noise"},
     {15, offsetof(mvfxForce, grid), mvfx_fieldGrid, 0, 1, nullptr, 0, 0, "grid"},
-    {16, offsetof(mvfxForce, boxSize), mvfx_fieldF32, 0, 3, nullptr, 0, 0, "boxSize"},
     {17, offsetof(mvfxForce, boxRotation), mvfx_fieldF32, 0, 4, nullptr, 0, 0, "boxRotation"},
     {19, offsetof(mvfxForce, gas), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "gas"},
     {20, offsetof(mvfxForce, strength), mvfx_fieldStruct, 0, 1, &s_mvfxScalarSource, 0, 0,
@@ -169,6 +168,7 @@ static const mvfxFileField s_fields_mvfxForce[] = {
     {22, offsetof(mvfxForce, space), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "space"},
     {23, offsetof(mvfxForce, fieldMode), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "fieldMode"},
     {24, offsetof(mvfxForce, border), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "border"},
+    {25, offsetof(mvfxForce, halfExtents), mvfx_fieldF32, 0, 3, nullptr, 0, 0, "halfExtents"},
 };
 static const mvfxFileType s_mvfxForce =
     MVFX_FILE_TYPE(mvfxForce, 17, offsetof(mvfxFileDefaultBlock, mvfxForce));
@@ -512,7 +512,8 @@ static const mvfxFileField s_fields_mvfxUnitDef[] = {
     {15, offsetof(mvfxUnitDef, tangentDrag), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "tangentDrag"},
     {16, offsetof(mvfxUnitDef, selfThickness), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "selfThickness"},
     {17, offsetof(mvfxUnitDef, selfFriction), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "selfFriction"},
-    {18, offsetof(mvfxUnitDef, selfContacts), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "selfContacts"},
+    {18, offsetof(mvfxUnitDef, maxSelfContacts), mvfx_fieldI32, 0, 1, nullptr, 0, 0,
+     "maxSelfContacts"},
     {19, offsetof(mvfxUnitDef, tearStrain), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "tearStrain"},
     {21, offsetof(mvfxUnitDef, attachFrameCapacity), mvfx_fieldI32, 0, 1, nullptr, 0, 0,
      "attachFrameCapacity"},
@@ -530,7 +531,8 @@ static const mvfxFileField s_fields_mvfxRigidDef[] = {
      "staticFriction"},
     {7, offsetof(mvfxRigidDef, dynamicFriction), mvfx_fieldF32, 0, 1, nullptr, 0, 0,
      "dynamicFriction"},
-    {8, offsetof(mvfxRigidDef, bodyContacts), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "bodyContacts"},
+    {8, offsetof(mvfxRigidDef, maxBodyContacts), mvfx_fieldI32, 0, 1, nullptr, 0, 0,
+     "maxBodyContacts"},
     {9, offsetof(mvfxRigidDef, hull), mvfx_fieldMesh, 0, 1, nullptr, 0, 0, "hull"},
     {10, offsetof(mvfxRigidDef, sleepSpeed), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "sleepSpeed"},
     {11, offsetof(mvfxRigidDef, sleepTime), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "sleepTime"},

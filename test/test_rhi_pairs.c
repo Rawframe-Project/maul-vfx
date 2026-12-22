@@ -29,7 +29,8 @@
 // itself, places moved by 2e-6 of themselves each step, parts 183 of 420
 // boxes in 40 steps where the GPU parts 204. Fewer bodies (150 a second)
 // keep the piles small and the bounds tight.
-static mvfxEmitterDef Thrown(mvfxRigidShape shape, const mvfxCollider* floor, int32_t bodyContacts)
+static mvfxEmitterDef Thrown(mvfxRigidShape shape, const mvfxCollider* floor,
+                             int32_t maxBodyContacts)
 {
     mvfxEmitterDef emitter = Sprite();
     emitter.size = (mvfxVectorSource){
@@ -57,7 +58,7 @@ static mvfxEmitterDef Thrown(mvfxRigidShape shape, const mvfxCollider* floor, in
                                    .restitution = 0.4f,
                                    .staticFriction = 0.5f,
                                    .dynamicFriction = 0.4f,
-                                   .bodyContacts = bodyContacts};
+                                   .maxBodyContacts = maxBodyContacts};
     emitter.events = mvfx_eventMaskBirth | mvfx_eventMaskDeath | mvfx_eventMaskCollision;
     emitter.eventCapacity = 4096;
     return emitter;

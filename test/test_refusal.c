@@ -419,7 +419,7 @@ static void TestFluidGridsNamed(void)
     mvfxForce force = {.kind = mvfx_forceVectorField,
                        .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}},
                        .grid = velocities,
-                       .boxSize = {1, 1, 1},
+                       .halfExtents = {0.5f, 0.5f, 0.5f},
                        .boxRotation = {0, 0, 0, 1}};
     parts.gas.obstacles = &obstacle;
     parts.gas.obstacleCount = 1;

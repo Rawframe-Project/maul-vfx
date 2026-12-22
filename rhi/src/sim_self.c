@@ -67,7 +67,7 @@ bool mvfxCreateSimSelf(mvfxGpuSim* sim, int32_t e)
     // counts.
     uint64_t c = (uint64_t)emitter->capacity;
     uint64_t blocks = mvfxSortBlocks(emitter->capacity);
-    uint64_t scratch = 4u * (7u + (uint64_t)view->unit.selfContacts) * c;
+    uint64_t scratch = 4u * (7u + (uint64_t)view->unit.maxSelfContacts) * c;
     mrhiBufferId* b = emitter->selfBuffers;
     return CreateBuffer(sim, MVFX_SELF_WORDS * 4u, mrhi_bufferUniform | mrhi_bufferCopyDestination,
                         &b[SELF_NUMBERS]) &&

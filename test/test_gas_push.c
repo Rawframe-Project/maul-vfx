@@ -286,7 +286,7 @@ static void TestField(void)
     const mvfxForce field = {.kind = mvfx_forceVectorField,
                              .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
                              .grid = grid,
-                             .boxSize = {4, 4, 4},
+                             .halfExtents = {2.0f, 2.0f, 2.0f},
                              .boxRotation = {0, 0, 0, 1}};
     mvfxGasDef def = Pushed(&field, 1);
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();

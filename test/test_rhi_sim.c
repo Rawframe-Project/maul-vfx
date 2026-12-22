@@ -339,7 +339,7 @@ static void TestVectorFields(Gpu* gpu, mvfxGpu* kernels)
     mvfxForce forces[1] = {{.kind = mvfx_forceVectorField,
                             .point = {0.2f, 0.5f, -0.1f},
                             .strength = {.kind = mvfx_sourceRange, .range = {3.0f, 3.0f}},
-                            .boxSize = {1.5f, 1.0f, 1.2f},
+                            .halfExtents = {0.75f, 0.5f, 0.6f},
                             .boxRotation = {0.0f, 0.38268343f, 0.0f, 0.92387953f},
                             .border = mvfx_borderRepeat}};
     mvfxEmitterDef emitter = Sprite();
@@ -351,7 +351,7 @@ static void TestVectorFields(Gpu* gpu, mvfxGpu* kernels)
             "a turned box repeating its grid, animated");
     // 4,096 points along an unturned box of 100 repeating, each cell a
     // sign's turn: the cells and shares of a fine grid.
-    forces[0].boxSize[0] = 100.0f;
+    forces[0].halfExtents[0] = 50.0f;
     forces[0].boxRotation[1] = 0.0f;
     forces[0].boxRotation[3] = 1.0f;
     forces[0].strength = mvfxMakeRangeSource(0.5f, 0.5f);
@@ -364,7 +364,7 @@ static void TestVectorFields(Gpu* gpu, mvfxGpu* kernels)
                             .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
                             .fieldMode = mvfx_fieldVelocity,
                             .tightness = 3.0f,
-                            .boxSize = {0.8f, 0.8f, 0.8f},
+                            .halfExtents = {0.4f, 0.4f, 0.4f},
                             .boxRotation = {0, 0, 0, 1},
                             .border = mvfx_borderClamp};
     // An odd count of halves (81): the last alone in its word.
@@ -377,7 +377,7 @@ static void TestVectorFields(Gpu* gpu, mvfxGpu* kernels)
     forces[0] = (mvfxForce){.kind = mvfx_forceVectorField,
                             .point = {0, 0.2f, 0},
                             .strength = {.kind = mvfx_sourceRange, .range = {6.0f, 6.0f}},
-                            .boxSize = {0.8f, 0.6f, 0.8f},
+                            .halfExtents = {0.4f, 0.3f, 0.4f},
                             .boxRotation = {0, 0, 0, 1},
                             .border = mvfx_borderNone};
     grid = FieldGrid(mvfx_gridFloat32, 4, 4, 3);

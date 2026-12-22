@@ -474,10 +474,10 @@ static const Row s_rows[] = {
     {"emitters[0].unit.points", 3, 0},
     {"emitters[0].unit.rows", 2, 0},
     {"emitters[0].unit.substeps", 4, 0},
-    {"emitters[0].unit.selfContacts", 4, 0},
+    {"emitters[0].unit.maxSelfContacts", 4, 0},
     {"emitters[0].unit.attachFrameCapacity", 2, 0},
     {"emitters[0].rigid.substeps", 1, 0},
-    {"emitters[0].rigid.bodyContacts", 0, 0},
+    {"emitters[0].rigid.maxBodyContacts", 0, 0},
     {"emitters[0].liquid.substeps", 4, 0},
     {"emitters[0].liquid.iterations", 3, 0},
     {"emitters[0].liquid.tensilePower", 4, 0},
@@ -614,9 +614,9 @@ static int32_t* KindField(Defs* d, int32_t r)
             // The border only a field's box has.
             d->force.kind = mvfx_forceVectorField;
             d->force.grid = s_fieldGrid;
-            d->force.boxSize[0] = 1.0f;
-            d->force.boxSize[1] = 1.0f;
-            d->force.boxSize[2] = 1.0f;
+            d->force.halfExtents[0] = 0.5f;
+            d->force.halfExtents[1] = 0.5f;
+            d->force.halfExtents[2] = 0.5f;
             d->force.boxRotation[3] = 1.0f;
         }
         int32_t* fields[5] = {&d->force.kind, &d->force.space, &d->force.falloff.kind,
@@ -809,15 +809,15 @@ static int32_t* MoreField(Defs* d, int32_t r)
                                   .downDirection = {0, 0, 1},
                                   .substeps = 8,
                                   .selfThickness = 0.1f,
-                                  .selfContacts = 4};
-        return r - MORE_ROWS == 4 ? &e[0].unit.rows : &e[0].unit.selfContacts;
+                                  .maxSelfContacts = 4};
+        return r - MORE_ROWS == 4 ? &e[0].unit.rows : &e[0].unit.maxSelfContacts;
     case 8:
     case 9:
         e[0].rigid.enable = true;
         e[0].rigid.shape = mvfx_rigidSphere;
         e[0].rigid.density = 1.0f;
         e[0].rigid.substeps = 1;
-        return r - MORE_ROWS == 8 ? &e[0].rigid.substeps : &e[0].rigid.bodyContacts;
+        return r - MORE_ROWS == 8 ? &e[0].rigid.substeps : &e[0].rigid.maxBodyContacts;
     case 10:
     case 11:
     case 12:

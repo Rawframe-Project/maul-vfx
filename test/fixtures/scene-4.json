@@ -1,5 +1,5 @@
 {
-  "format": 6,
+  "format": 7,
   "effect": {
     "emitters": [
       {
@@ -67,7 +67,7 @@
           "restitution": 0.3,
           "staticFriction": 0.5,
           "dynamicFriction": 0.3,
-          "bodyContacts": 8,
+          "maxBodyContacts": 8,
           "hull": "rigid hull",
           "sleepSpeed": 0.0,
           "sleepTime": 0.0,
@@ -148,7 +148,7 @@
           "restitution": 0.8,
           "staticFriction": 0.5,
           "dynamicFriction": 0.3,
-          "bodyContacts": 8,
+          "maxBodyContacts": 8,
           "hull": "rigid hull",
           "sleepSpeed": 0.0,
           "sleepTime": 0.0,
@@ -231,7 +231,7 @@
           "restitution": 0.3,
           "staticFriction": 0.5,
           "dynamicFriction": 0.3,
-          "bodyContacts": 8,
+          "maxBodyContacts": 8,
           "hull": "rigid hull",
           "sleepSpeed": 0.0,
           "sleepTime": 0.0
@@ -311,7 +311,7 @@
           "restitution": 0.3,
           "staticFriction": 0.5,
           "dynamicFriction": 0.3,
-          "bodyContacts": 8,
+          "maxBodyContacts": 8,
           "hull": "rigid hull",
           "sleepSpeed": 0.0,
           "sleepTime": 0.0,

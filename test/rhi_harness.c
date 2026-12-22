@@ -2663,7 +2663,7 @@ static bool SameSkipped(const mvfxEmitterDef* def, int32_t e)
          stats.selfContactCappedPointCount},
         {!rigid, MVFX_GPU_RIGID_CONTACTS_DROPPED, stats.rigidContactsDropped},
         {!rigid, MVFX_GPU_RIGID_SEARCH_STOP_COUNT, stats.rigidSearchStopCount},
-        {!rigid || def->rigid.bodyContacts == 0, MVFX_GPU_RIGID_CANDIDATE_CAPPED_BODY_COUNT,
+        {!rigid || def->rigid.maxBodyContacts == 0, MVFX_GPU_RIGID_CANDIDATE_CAPPED_BODY_COUNT,
          stats.rigidCandidateCappedBodyCount},
         {!def->rigid.enable || def->rigid.shape != mvfx_rigidHull, MVFX_GPU_VALUE_KILL_COUNT, 0}};
     bool same = true;
@@ -2849,7 +2849,7 @@ mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
             view.rigid.enable
                 ? 0.5f * sqrtf(most[0] * most[0] + most[1] * most[1] + most[2] * most[2])
                 : 0.0f;
-        s_bodiesMeet[e] = view.rigid.enable && view.rigid.bodyContacts > 0 &&
+        s_bodiesMeet[e] = view.rigid.enable && view.rigid.maxBodyContacts > 0 &&
                           (view.features & MVFX_FEATURE_COLLISION) != 0;
     }
     mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();

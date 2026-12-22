@@ -1343,7 +1343,7 @@ static bool SameBox(const mvfxPlannedForce* p, const mvfxForce* def, const Frame
     for (int32_t k = 0; k < 3; ++k)
     {
         same = same && Near(p->boxOrigin[k], place[k] - (double)def->point[k]) &&
-               p->boxSize[k] == def->boxSize[k];
+               p->boxSize[k] == 2.0f * def->halfExtents[k];
     }
     for (int32_t k = 0; k < 4; ++k)
     {
@@ -1415,7 +1415,7 @@ static void TestForces(void)
          .point = {3, -1, 2},
          .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}},
          .grid = grid,
-         .boxSize = {4, 2, 3},
+         .halfExtents = {2.0f, 1.0f, 1.5f},
          .boxRotation = {0, 0.6f, 0, 0.8f},
          .border = mvfx_borderRepeat},
         {.kind = mvfx_forceAttractor,

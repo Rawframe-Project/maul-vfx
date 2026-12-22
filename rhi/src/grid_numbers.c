@@ -46,7 +46,7 @@ void mvfxSelfNumbers(const mvfxEmitterView* view, const mvfxEmitterPlan* plan,
     uint32_t blocks = mvfxSortBlocks(plan->capacity);
     uint32_t groups = mvfxUpdateGroups(plan->capacity);
     const uint32_t head[12] = {(uint32_t)plan->capacity,
-                               (uint32_t)u->selfContacts,
+                               (uint32_t)u->maxSelfContacts,
                                blocks < 65535u ? (blocks > 0u ? blocks : 1u) : 65535u,
                                groups > 0u ? groups : 1u,
                                (uint32_t)view->unitPoints,

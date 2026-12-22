@@ -1031,7 +1031,7 @@ static void TestHeldSpeed(Gpu* gpu, mvfxGpu* kernels)
                .tolerance = 3e-2f,
                .mostApart = 1};
     Compare(gpu, kernels, &run, "boxes large beside their instance's scale, held");
-    emitter.rigid.bodyContacts = 8;
+    emitter.rigid.maxBodyContacts = 8;
     Compare(gpu, kernels, &run,
             "boxes large beside their instance's scale, held, in the pairs pass");
 }

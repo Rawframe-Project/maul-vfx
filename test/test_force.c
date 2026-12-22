@@ -589,7 +589,7 @@ static void TestVectorField(void)
     mvfxForce force = {.kind = mvfx_forceVectorField,
                        .point = {5, 0, 0},
                        .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
-                       .boxSize = {2, 4, 8},
+                       .halfExtents = {1.0f, 2.0f, 4.0f},
                        .boxRotation = {0, 0, 0.70710678f, 0.70710678f}};
     mvfxGridId grid = {0};
     Scene scene = NewFieldScene(&force, 1, mvfx_spaceWorld, &grid);
@@ -633,7 +633,7 @@ static void TestVectorField(void)
     force = (mvfxForce){.kind = mvfx_forceVectorField,
                         .space = mvfx_spaceLocal,
                         .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
-                        .boxSize = {4, 4, 4},
+                        .halfExtents = {2.0f, 2.0f, 2.0f},
                         .boxRotation = {0, 0, 0, 1}};
     scene = NewFieldScene(&force, 1, mvfx_spaceWorld, &grid);
     static const double origin[3] = {100.0, 0.0, 0.0};
@@ -660,7 +660,7 @@ static void TestVectorField(void)
                             .space = world != 0 ? mvfx_spaceWorld : mvfx_spaceLocal,
                             .point = {world != 0 ? 101.0f : 0.0f, 0, 0},
                             .strength = {.kind = mvfx_sourceRange, .range = {2.0f, 2.0f}},
-                            .boxSize = {4, 4, 4},
+                            .halfExtents = {2.0f, 2.0f, 2.0f},
                             .boxRotation = {0, 0, 0, 1}};
         scene = NewFieldScene(&force, 1, world != 0 ? mvfx_spaceLocal : mvfx_spaceWorld, &grid);
         CHECK(mvfxInstance_SetTransform(scene.context, scene.instance, first, none, 1.0f, true) ==
@@ -683,7 +683,7 @@ static void TestVectorField(void)
     // As a velocity, tightness 4.
     force = (mvfxForce){.kind = mvfx_forceVectorField,
                         .strength = {.kind = mvfx_sourceRange, .range = {1.0f, 1.0f}},
-                        .boxSize = {2, 2, 2},
+                        .halfExtents = {1.0f, 1.0f, 1.0f},
                         .boxRotation = {0, 0, 0, 1},
                         .fieldMode = mvfx_fieldVelocity,
                         .tightness = 4.0f};
@@ -911,15 +911,16 @@ static void TestRefusals(void)
         case 29:
         case 30:
         case 31:
-            force = (mvfxForce){
-                .kind = mvfx_forceVectorField, .boxSize = {1, 1, 1}, .boxRotation = {0, 0, 0, 1}};
+            force = (mvfxForce){.kind = mvfx_forceVectorField,
+                                .halfExtents = {0.5f, 0.5f, 0.5f},
+                                .boxRotation = {0, 0, 0, 1}};
             if (field == 28)
             {
-                force.boxSize[1] = 0.0f;
+                force.halfExtents[1] = 0.0f;
             }
             else if (field == 29)
             {
-                force.boxSize[2] = 2.0f * MVFX_MAX_EXTENT;
+                force.halfExtents[2] = 2.0f * MVFX_MAX_EXTENT;
             }
             else if (field == 30)
             {

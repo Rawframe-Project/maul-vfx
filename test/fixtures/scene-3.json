@@ -1,5 +1,5 @@
 {
-  "format": 6,
+  "format": 7,
   "effect": {
     "emitters": [
       {
@@ -40,7 +40,7 @@
           "pinFirst": true,
           "selfThickness": 0.5,
           "selfFriction": 0.3,
-          "selfContacts": 6,
+          "maxSelfContacts": 6,
           "kind": "mvfx_unitChain",
           "attach": "mvfx_attachInstance"
         }

@@ -816,7 +816,7 @@ static void Rigid(const mvfxEmitterView* view, const mvfxStepTables* tables, uin
         rigid[25 + 2 * k] = tables->recordLives[1 + k];
     }
     mvfxFloatWords(rigid + 32, r->restitution, r->staticFriction, r->dynamicFriction, 0.0f);
-    rigid[35] = (uint32_t)r->bodyContacts;
+    rigid[35] = (uint32_t)r->maxBodyContacts;
 }
 
 // The beam as resolved for the step (sim.wgsl's beam, beamNoise and

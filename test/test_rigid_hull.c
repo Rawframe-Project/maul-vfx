@@ -491,7 +491,7 @@ static void TestMeeting(void)
     OpenContext();
     mvfxMeshId cube = MeshOf(s_cube, 8);
     mvfxEmitterDef stack = Rigid(mvfx_rigidHull, cube, unit, turn, true);
-    stack.rigid.bodyContacts = 8;
+    stack.rigid.maxBodyContacts = 8;
     static const double stacked[9] = {0, 0.5, 0, 0, 1.501, 0, 0, 2.502, 0};
     PlayAt(&stack, 1, stacked, NULL, 3);
     Steps(180);
@@ -507,7 +507,7 @@ static void TestMeeting(void)
     OpenContext();
     cube = MeshOf(s_cube, 8);
     mvfxEmitterDef pair = Rigid(mvfx_rigidHull, cube, unit, turn, false);
-    pair.rigid.bodyContacts = 8;
+    pair.rigid.maxBodyContacts = 8;
     pair.rigid.restitution = 1.0f;
     pair.collision.enable = true;
     static const double apart[6] = {-1.5, 0, 0, 0, 0, 0};
@@ -670,7 +670,7 @@ static void TestPile(void)
     mvfxEmitterDef pile = Rigid(mvfx_rigidHull, lopsided, size, turn, true);
     pile.capacity = 8;
     pile.hostSpawnCapacity = 8;
-    pile.rigid.bodyContacts = 8;
+    pile.rigid.maxBodyContacts = 8;
     pile.colliders = &box;
     double places[18];
     for (int32_t i = 0; i < 6; ++i)
