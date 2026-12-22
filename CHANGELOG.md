@@ -26,6 +26,10 @@ have only in its binary or JSON form:
 3. Put the JSON files in one folder and write them with this release's
    tool: `python3 tools/effect_json.py --write folder`.
 
+From 0.16.1, make the JSON form with 0.16.1's tool, make the changes that
+step 2 of 0.17.0's notes lists, and set `format` to 10 instead of 9. From
+an older release, follow the notes of each release between first.
+
 ### Added
 
 - **A thick plume darkens on the side away from the light.** An effect
@@ -42,12 +46,19 @@ have only in its binary or JSON form:
   `mvfxInstance_GetCoverInfo` says where the map lies in the world. The
   map keeps still while the body moves slowly, so the shadow does not
   swim ([#408](https://github.com/Rawframe-Project/maul-vfx/pull/408)).
+  The first value of a cell is the depth, and `exp(-depth)` of the light
+  reaches the ground behind the body; the second is that depth times the
+  body's mean distance along the light, as a share of `away`. A cover's
+  `direction` points toward the light. The guide has the steps:
+  [Shade within a body and under it](https://github.com/Rawframe-Project/maul-vfx/blob/v0.18.0/docs/user/output.md#shade-within-a-body-and-under-it).
 
 Covers run on the CPU path. The GPU part refuses an effect with one
 (`MVFX_FEATURE_COVER`), and units, rigid bodies, ribbons and beams cannot
 name one yet. An effect without a cover pays nothing. With the default
-map, 1,900 large particles take 0.24 to 0.32 ms more a step on one core
-of a desktop CPU.
+map, a step of 1,900 large particles takes 0.24 to 0.32 ms on one core of
+a desktop CPU, where it takes 0.01 ms without a cover. Each cover of an
+instance holds 512 KiB by default, and 36 bytes for each particle its
+emitters can hold.
 
 ## [0.17.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.16.1...v0.17.0) (2026-12-22)
 
