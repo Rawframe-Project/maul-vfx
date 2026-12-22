@@ -157,8 +157,8 @@ static int32_t StepOf(double edge)
 // rest keeps its map whatever moves inside it.
 MVFX_NODISCARD static bool FitFrame(mvfxCoverState* state, int32_t size, int64_t count)
 {
-    double low[3] = {INFINITY, INFINITY, INFINITY};
-    double high[3] = {-INFINITY, -INFINITY, -INFINITY};
+    double low[3] = {HUGE_VAL, HUGE_VAL, HUGE_VAL};
+    double high[3] = {-HUGE_VAL, -HUGE_VAL, -HUGE_VAL};
     for (int64_t i = 0; i < count; ++i)
     {
         const mvfxCoverDisc* disc = &state->discs[i];
@@ -184,11 +184,11 @@ MVFX_NODISCARD static bool FitFrame(mvfxCoverState* state, int32_t size, int64_t
     state->sizeStep = held == MVFX_COVER_NO_SIZE || held < needed ? needed
                       : smaller < held                            ? smaller
                                                                   : held;
-    double cell = EdgeOf(state->sizeStep);
+    double cells = EdgeOf(-state->sizeStep);
     for (int32_t k = 0; k < 2; ++k)
     {
         double middle = 0.5 * low[k] + 0.5 * high[k];
-        state->corner[k] = floor(middle / cell) - 0.5 * (double)size;
+        state->corner[k] = floor(middle * cells) - 0.5 * (double)size;
     }
     state->nearest = low[2];
     state->length = high[2] - low[2];
@@ -209,24 +209,48 @@ typedef struct Drawn
     float share;
 } Drawn;
 
-static Drawn DrawnOf(const mvfxCoverState* state, const mvfxCoverDef* def, double cell,
-                     const mvfxCoverDisc* disc)
+// What a disc's place is taken with: the cells in a length, the corner,
+// and the slices from the nearest particle on in a length.
+typedef struct Grid
 {
-    float radius = (float)((double)disc->radius / cell);
-    float wide = fmaxf(radius, LEAST_RADIUS);
-    float thin = radius / wide;
-    Drawn drawn = {
-        .x = (float)(disc->at[0] / cell - state->corner[0]),
-        .y = (float)(disc->at[1] / cell - state->corner[1]),
-        .radius = wide,
-        .inverse = 1.0f / (wide * wide),
-        .units = disc->depth * (thin * thin) * MVFX_COVER_UNITS,
+    double cells;
+    double corner[2];
+    double nearest;
+    double slices;
+    int32_t lastSlice;
+} Grid;
+
+static Grid GridOf(const mvfxCoverState* state, const mvfxCoverDef* def)
+{
+    // The cell's inverse is its size step's opposite's edge.
+    return (Grid){
+        .cells = EdgeOf(-state->sizeStep),
+        .corner = {state->corner[0], state->corner[1]},
+        .nearest = state->nearest,
+        .slices = state->length > 0.0 ? (double)(def->slices - 1) / state->length : 0.0,
+        .lastSlice = def->slices - 1,
     };
-    float along = state->length > 0.0 ? (float)((disc->at[2] - state->nearest) / state->length) *
-                                            (float)(def->slices - 1)
-                                      : 0.0f;
+}
+
+static Drawn DrawnOf(const Grid* grid, const mvfxCoverDisc* disc)
+{
+    float radius = (float)((double)disc->radius * grid->cells);
+    float wide = radius > LEAST_RADIUS ? radius : LEAST_RADIUS;
+    float inverse = 1.0f / (wide * wide);
+    Drawn drawn = {
+        .x = (float)(disc->at[0] * grid->cells - grid->corner[0]),
+        .y = (float)(disc->at[1] * grid->cells - grid->corner[1]),
+        .radius = wide,
+        .inverse = inverse,
+        // Thinned by its area's share where it was widened.
+        .units = disc->depth * (radius * radius * inverse) * MVFX_COVER_UNITS,
+    };
+    float along = (float)((disc->at[2] - grid->nearest) * grid->slices);
+    // The last slice is after its last pair, its share then 1; a product
+    // rounded past it is held to it.
+    along = along < (float)grid->lastSlice ? along : (float)grid->lastSlice;
     int32_t slice = (int32_t)along;
-    drawn.slice = slice < def->slices - 2 ? slice : def->slices - 2;
+    drawn.slice = slice < grid->lastSlice - 1 ? slice : grid->lastSlice - 1;
     drawn.share = along - (float)drawn.slice;
     return drawn;
 }
@@ -276,17 +300,12 @@ static void CellsWithin(float middle, float reach, int32_t size, int32_t* first,
 static inline void DrawLanes(uint32_t* restrict before, uint32_t* restrict after, int32_t column,
                              float dy2, const Drawn* drawn)
 {
-    int32_t units[LANES];
-    int32_t farther[LANES];
     for (int32_t k = 0; k < LANES; ++k)
     {
-        units[k] = UnitsOf(drawn, column + k, dy2);
-        farther[k] = (int32_t)((float)units[k] * drawn->share);
-    }
-    for (int32_t k = 0; k < LANES; ++k)
-    {
-        before[k] = Held(before[k], units[k] - farther[k]);
-        after[k] = Held(after[k], farther[k]);
+        int32_t units = UnitsOf(drawn, column + k, dy2);
+        int32_t farther = (int32_t)((float)units * drawn->share);
+        before[k] = Held(before[k], units - farther);
+        after[k] = Held(after[k], farther);
     }
 }
 
@@ -295,16 +314,15 @@ static inline void DrawLanes(uint32_t* restrict before, uint32_t* restrict after
 static void Draw(uint32_t* map, int32_t size, const Drawn* drawn)
 {
     int32_t rows[2];
+    int32_t columns[2];
     CellsWithin(drawn->y, drawn->radius, size, &rows[0], &rows[1]);
+    CellsWithin(drawn->x, drawn->radius, size, &columns[0], &columns[1]);
     int64_t slice = (int64_t)size * size;
     uint32_t* before = map + slice * drawn->slice;
     uint32_t* after = before + slice;
     for (int32_t row = rows[0]; row <= rows[1]; ++row)
     {
         float dy2 = RowOf(drawn, row);
-        int32_t columns[2];
-        CellsWithin(drawn->x, sqrtf(fmaxf(drawn->radius * drawn->radius - dy2, 0.0f)), size,
-                    &columns[0], &columns[1]);
         for (int32_t column = columns[0] / LANES * LANES; column <= columns[1]; column += LANES)
         {
             int64_t at = (int64_t)row * size + column;
@@ -360,7 +378,7 @@ static float CoverAt(const uint32_t* map, int32_t size, const Drawn* drawn)
 // Fills cover c's map from the discs in its room.
 static void FillMap(mvfxCoverState* state, const mvfxCoverDef* def, int64_t count)
 {
-    double cell = EdgeOf(state->sizeStep);
+    Grid grid = GridOf(state, def);
     memset(state->map, 0,
            (size_t)def->size * (size_t)def->size * (size_t)def->slices * sizeof(uint32_t));
     for (int64_t i = 0; i < count; ++i)
@@ -368,7 +386,7 @@ static void FillMap(mvfxCoverState* state, const mvfxCoverDef* def, int64_t coun
         const mvfxCoverDisc* disc = &state->discs[i];
         if (disc->radius >= 0.0f && disc->depth > 0.0f)
         {
-            Drawn drawn = DrawnOf(state, def, cell, disc);
+            Drawn drawn = DrawnOf(&grid, disc);
             Draw(state->map, def->size, &drawn);
         }
     }
@@ -399,7 +417,7 @@ static void StepCover(mvfxInstance* instance, int32_t c)
     {
         mvfxResetCover(state);
     }
-    double cell = state->filled ? EdgeOf(state->sizeStep) : 1.0;
+    Grid grid = state->filled ? GridOf(state, def) : (Grid){0};
     const mvfxCoverDisc* disc = state->discs;
     for (int32_t e = 0; e < effect->emitterCount; ++e)
     {
@@ -413,7 +431,7 @@ static void StepCover(mvfxInstance* instance, int32_t c)
             covers[i] = 0.0f;
             if (state->filled && disc[i].radius >= 0.0f)
             {
-                Drawn drawn = DrawnOf(state, def, cell, &disc[i]);
+                Drawn drawn = DrawnOf(&grid, &disc[i]);
                 covers[i] = CoverAt(state->map, def->size, &drawn);
             }
         }
