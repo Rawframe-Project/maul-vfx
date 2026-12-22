@@ -50,7 +50,7 @@ static mvfxEmitterDef Hosted(int32_t capacity)
         emitter.color.min[k] = 1.0f;
         emitter.color.max[k] = 1.0f;
     }
-    emitter.cover = 0;
+    emitter.cover.enable = true;
     return emitter;
 }
 
@@ -231,56 +231,86 @@ static void TestAgainstTheSum(void)
     }
 }
 
-// The depth of a body of two emitters for the ground: its sum over the map is what the
-// discs add in all, the border is empty, and the mean distance lies
-// between the nearest particle and the farthest.
+// The ground's map of a body of two emitters, at the world's origin and
+// an Earth's radius from it under a low light: the border is empty, the
+// depth over the map is what the discs hide in all, and its cells put back
+// into the world by the info, each at its mean distance, have the body's
+// own center.
 static void TestGround(void)
 {
-    mvfxEmitterDef emitters[2] = {Hosted(400), Hosted(400)};
-    mvfxCoverDef cover = mvfxDefaultCoverDef();
-    CHECK(Open(emitters, 2, &cover, false), "opened");
-    s_draw = 3;
-    double whole = 0.0;
-    for (int32_t i = 0; i < 400; ++i)
+    static const double places[2][3] = {{0.0, 0.0, 0.0}, {0.0, 0.0, 6.4e6}};
+    static const float lights[2][3] = {{0.0f, 1.0f, 0.0f}, {0.0f, 0.3f, 1.0f}};
+    static const float unturned[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    for (int32_t far = 0; far < 2; ++far)
     {
-        float size = i % 2 == 0 ? 1.0f : 0.02f;
-        float alpha = i % 2 == 0 ? 0.2f : 0.9f;
-        double radius = 0.5 * (double)size;
-        whole += -log(1.0 - (double)alpha) * 0.5 * 3.14159265358979 * radius * radius;
-        // The second emitter over the first.
-        int32_t over = i % 4 < 2 ? 1 : 0;
-        Add(over, (double)(8.0f * Drawn()), 4.0 * over, (double)(8.0f * Drawn()), size, alpha);
-    }
-    Step();
-    mvfxCoverInfo info = Info();
-    CHECK(info.filled && info.size == 64, "a body in it");
-    const float* ground = Ground(info.size);
-    double side = sqrt((double)(info.edgeX[0] * info.edgeX[0] + info.edgeX[1] * info.edgeX[1] +
-                                info.edgeX[2] * info.edgeX[2]));
-    double cell = side / info.size;
-    double sum = 0.0;
-    double weighted = 0.0;
-    bool bordered = true;
-    for (int32_t y = 0; y < info.size; ++y)
-    {
-        for (int32_t x = 0; x < info.size; ++x)
+        mvfxEmitterDef emitters[2] = {Hosted(400), Hosted(400)};
+        emitters[0].space = mvfx_spaceLocal;
+        emitters[1].space = mvfx_spaceLocal;
+        mvfxCoverDef cover = mvfxDefaultCoverDef();
+        memcpy(cover.direction, lights[far], sizeof cover.direction);
+        CHECK(Open(emitters, 2, &cover, false), "opened");
+        CHECK(mvfxInstance_SetTransform(s_context, s_instance, places[far], unturned, 1.0f, true) ==
+                  mvfx_success,
+              "placed");
+        s_draw = 3;
+        double whole = 0.0;
+        double center[3] = {0.0, 0.0, 0.0};
+        for (int32_t i = 0; i < 400; ++i)
         {
-            const float* at = &ground[2 * (y * info.size + x)];
-            bool border = x == 0 || y == 0 || x == info.size - 1 || y == info.size - 1;
-            bordered = bordered && (!border || (at[0] == 0.0f && at[1] == 0.0f)) && at[1] >= 0.0f &&
-                       at[1] <= at[0];
-            sum += (double)at[0] * cell * cell;
-            weighted += (double)at[1] * cell * cell;
+            float size = i % 2 == 0 ? 1.0f : 0.02f;
+            float alpha = i % 2 == 0 ? 0.2f : 0.9f;
+            // The second emitter over the first.
+            int32_t over = i % 4 < 2 ? 1 : 0;
+            const double at[3] = {(double)(8.0f * Drawn()), 4.0 * over, (double)(8.0f * Drawn())};
+            double radius = 0.5 * (double)size;
+            double hidden = -log(1.0 - (double)alpha) * 0.5 * 3.14159265358979 * radius * radius;
+            whole += hidden;
+            for (int32_t k = 0; k < 3; ++k)
+            {
+                center[k] += hidden * at[k];
+            }
+            Add(over, at[0], at[1], at[2], size, alpha);
         }
+        Step();
+        mvfxCoverInfo info = Info();
+        CHECK(info.filled && info.size == 64, "a body in it");
+        const float* ground = Ground(info.size);
+        double cell = sqrt((double)(info.edgeX[0] * info.edgeX[0] + info.edgeX[1] * info.edgeX[1] +
+                                    info.edgeX[2] * info.edgeX[2])) /
+                      info.size;
+        double sum = 0.0;
+        double found[3] = {0.0, 0.0, 0.0};
+        bool bordered = true;
+        for (int32_t i = 0; i < info.size * info.size; ++i)
+        {
+            int32_t x = i % info.size;
+            int32_t y = i / info.size;
+            double depth = (double)ground[2 * i];
+            double distance = (double)ground[2 * i + 1];
+            bool border = x == 0 || y == 0 || x == info.size - 1 || y == info.size - 1;
+            bordered = bordered && (!border || (depth == 0.0 && distance == 0.0));
+            sum += depth;
+            for (int32_t k = 0; k < 3; ++k)
+            {
+                double place = info.corner[k] - places[far][k] +
+                               (double)info.edgeX[k] * (x + 0.5) / info.size +
+                               (double)info.edgeY[k] * (y + 0.5) / info.size;
+                found[k] += depth * place + distance * (double)info.away[k];
+            }
+        }
+        double off = 0.0;
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            double d = found[k] / sum - center[k] / whole;
+            off += d * d;
+        }
+        printf("ground: %.4f of %.4f, its center %.4f of a cell off\n", sum * cell * cell, whole,
+               sqrt(off) / cell);
+        CHECK(bordered, "an empty border");
+        CHECK(fabs(sum * cell * cell - whole) < 0.01 * whole, "the body's depth in all");
+        CHECK(sqrt(off) < 0.1 * cell, "where the body is");
+        mvfxDestroyContext(s_context);
     }
-    printf("ground: %.4f of %.4f, %.4f of the way\n", sum, whole, weighted / sum);
-    CHECK(bordered, "an empty border");
-    CHECK(fabs(sum - whole) < 0.01 * whole, "the body's depth in all");
-    CHECK(fabs(weighted / sum - 0.5) < 0.02, "half of what it hides in each layer");
-    // The plane through the corner is at the nearest layer, the farthest
-    // straight down from it.
-    CHECK(fabs(info.corner[1] - 4.0) < 1e-6 && fabsf(info.away[1] + 4.0f) < 1e-5f, "its place");
-    mvfxDestroyContext(s_context);
 }
 
 // The frame keeps still while a particle moves inside the body, and the
@@ -288,7 +318,7 @@ static void TestGround(void)
 static void TestSteadyFrame(void)
 {
     mvfxEmitterDef emitters[2] = {Hosted(4), Hosted(1)};
-    emitters[1].coverOpacity = 0.0f;
+    emitters[1].cover.opacity = 0.0f;
     mvfxCoverDef cover = mvfxDefaultCoverDef();
     CHECK(Open(emitters, 2, &cover, false), "opened");
     Add(0, -3.0, 0.0, -3.0, 1.0f, 0.5f);
@@ -398,10 +428,10 @@ static void Spoil(int32_t c, mvfxCoverDef* cover, mvfxEmitterDef* emitter)
         cover->slices = MVFX_MAX_COVER_SLICES + 1;
         break;
     case 5:
-        emitter->cover = 1;
+        emitter->cover.cover = 1;
         break;
     case 6:
-        emitter->coverOpacity = NAN;
+        emitter->cover.opacity = NAN;
         break;
     default:
         emitter->ribbon.ids = mvfx_ribbonOne;

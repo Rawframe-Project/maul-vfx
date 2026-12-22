@@ -933,6 +933,18 @@ static const FileLayout s_layoutCustomAttribute = {
     "mvfxCustomAttribute", sizeof(mvfxCustomAttribute), alignof(mvfxCustomAttribute), 4,
     s_layoutCustomAttributeFields};
 
+static const FileLayoutField s_layoutCoverCouplingFields[] = {
+    {1, "enable", offsetof(mvfxCoverCoupling, enable), sizeof(((mvfxCoverCoupling*)0)->enable),
+     fileFieldScalar, NULL, 0, 1, 0},
+    {2, "cover", offsetof(mvfxCoverCoupling, cover), sizeof(((mvfxCoverCoupling*)0)->cover),
+     fileFieldScalar, NULL, 0, 1, 0},
+    {3, "opacity", offsetof(mvfxCoverCoupling, opacity), sizeof(((mvfxCoverCoupling*)0)->opacity),
+     fileFieldScalar, NULL, 0, 1, 0},
+};
+static const FileLayout s_layoutCoverCoupling = {"mvfxCoverCoupling", sizeof(mvfxCoverCoupling),
+                                                 alignof(mvfxCoverCoupling), 3,
+                                                 s_layoutCoverCouplingFields};
+
 static const FileLayoutField s_layoutEmitterDefFields[] = {
     {0, "cookie", offsetof(mvfxEmitterDef, cookie), sizeof(((mvfxEmitterDef*)0)->cookie),
      fileFieldCookie, NULL, 0, 1, 0},
@@ -1057,12 +1069,10 @@ static const FileLayoutField s_layoutEmitterDefFields[] = {
     {61, "rateParameter", offsetof(mvfxEmitterDef, rateParameter),
      sizeof(((mvfxEmitterDef*)0)->rateParameter), fileFieldScalar, NULL, 0, 1, 0},
     {62, "cover", offsetof(mvfxEmitterDef, cover), sizeof(((mvfxEmitterDef*)0)->cover),
-     fileFieldScalar, NULL, 0, 1, 0},
-    {63, "coverOpacity", offsetof(mvfxEmitterDef, coverOpacity),
-     sizeof(((mvfxEmitterDef*)0)->coverOpacity), fileFieldScalar, NULL, 0, 1, 0},
+     fileFieldStruct, &s_layoutCoverCoupling, 0, 1, 0},
 };
 static const FileLayout s_layoutEmitterDef = {"mvfxEmitterDef", sizeof(mvfxEmitterDef),
-                                              alignof(mvfxEmitterDef), 59,
+                                              alignof(mvfxEmitterDef), 58,
                                               s_layoutEmitterDefFields};
 
 static const FileLayoutField s_layoutQualityLevelFields[] = {

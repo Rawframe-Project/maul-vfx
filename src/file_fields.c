@@ -626,6 +626,14 @@ static const mvfxFileField s_fields_mvfxCustomAttribute[] = {
 static const mvfxFileType s_mvfxCustomAttribute =
     MVFX_FILE_TYPE(mvfxCustomAttribute, 4, offsetof(mvfxFileDefaultBlock, mvfxCustomAttribute));
 
+static const mvfxFileField s_fields_mvfxCoverCoupling[] = {
+    {1, offsetof(mvfxCoverCoupling, enable), mvfx_fieldBool, 0, 1, nullptr, 0, 0, "enable"},
+    {2, offsetof(mvfxCoverCoupling, cover), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "cover"},
+    {3, offsetof(mvfxCoverCoupling, opacity), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "opacity"},
+};
+static const mvfxFileType s_mvfxCoverCoupling =
+    MVFX_FILE_TYPE(mvfxCoverCoupling, 3, MVFX_FILE_NO_DEFAULT);
+
 static const mvfxFileField s_fields_mvfxEmitterDef[] = {
     {0, offsetof(mvfxEmitterDef, cookie), mvfx_fieldCookie, 0, 1, nullptr, MVFX_EMITTER_DEF_COOKIE,
      0, "cookie"},
@@ -722,12 +730,11 @@ static const mvfxFileField s_fields_mvfxEmitterDef[] = {
      "orientationMode"},
     {61, offsetof(mvfxEmitterDef, rateParameter), mvfx_fieldI32, 0, 1, nullptr, 0, 0,
      "rateParameter"},
-    {62, offsetof(mvfxEmitterDef, cover), mvfx_fieldI32, 0, 1, nullptr, 0, 0, "cover"},
-    {63, offsetof(mvfxEmitterDef, coverOpacity), mvfx_fieldF32, 0, 1, nullptr, 0, 0,
-     "coverOpacity"},
+    {62, offsetof(mvfxEmitterDef, cover), mvfx_fieldStruct, 0, 1, &s_mvfxCoverCoupling, 0, 0,
+     "cover"},
 };
 static const mvfxFileType s_mvfxEmitterDef =
-    MVFX_FILE_TYPE(mvfxEmitterDef, 59, offsetof(mvfxFileDefaultBlock, mvfxEmitterDef));
+    MVFX_FILE_TYPE(mvfxEmitterDef, 58, offsetof(mvfxFileDefaultBlock, mvfxEmitterDef));
 
 static const mvfxFileField s_fields_mvfxQualityLevel[] = {
     {1, offsetof(mvfxQualityLevel, capacityScale), mvfx_fieldF32, 0, 1, nullptr, 0, 0,

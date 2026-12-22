@@ -527,6 +527,7 @@ typedef struct StatesAt
 {
     size_t gases;
     size_t waters;
+    size_t covers;
     size_t gasForces;
     size_t pours;
 } StatesAt;
@@ -547,6 +548,8 @@ static StatesAt AddFieldStates(mvfxLayout* layout, const mvfxEffect* effect)
                              alignof(mvfxGasState));
     at.waters = mvfxLayoutAdd(layout, (size_t)effect->waterCount, sizeof(mvfxWaterState),
                               alignof(mvfxWaterState));
+    at.covers = mvfxLayoutAdd(layout, (size_t)effect->coverCount, sizeof(mvfxCoverState),
+                              alignof(mvfxCoverState));
     at.gasForces = mvfxLayoutAdd(layout, (size_t)gasForces, sizeof(mvfxResolvedForce),
                                  alignof(mvfxResolvedForce));
     at.pours = mvfxLayoutAdd(layout, effect->gasCount > 0 ? (size_t)effect->emitterCount : 0,
@@ -602,6 +605,19 @@ static void StartPlans(mvfxInstance* instance, unsigned char* block, const size_
         instance->emitters[e].planHosts = (mvfxPlannedHostBirth*)(block + hostsAt[e]);
     }
     instance->stepped = HasLiquidGas(instance->effect);
+}
+
+// Gives an instance its effect's parameters' defaults.
+static void TakeDefaults(mvfxInstance* instance)
+{
+    const mvfxEffect* effect = instance->effect;
+    for (int32_t p = 0; p < effect->parameterCount; ++p)
+    {
+        for (int32_t c = 0; c < 4; ++c)
+        {
+            instance->parameters[p][c] = effect->parameters[p][c];
+        }
+    }
 }
 
 mvfxInstance* mvfxCreateInstanceBlock(mvfxEffect* effect, int32_t quality,
@@ -668,18 +684,13 @@ mvfxInstance* mvfxCreateInstanceBlock(mvfxEffect* effect, int32_t quality,
         .crossScratch = block + killsAt + largest,
         .gases = (mvfxGasState*)(block + statesOf.gases),
         .waters = (mvfxWaterState*)(block + statesOf.waters),
+        .covers = (mvfxCoverState*)(block + statesOf.covers),
         .gasForces = (mvfxResolvedForce*)(block + statesOf.gasForces),
         .gasPours = (mvfxGasPour*)(block + statesOf.pours),
         .blockBytes = layout.size,
         .planned = planned,
     };
-    for (int32_t p = 0; p < effect->parameterCount; ++p)
-    {
-        for (int32_t c = 0; c < 4; ++c)
-        {
-            instance->parameters[p][c] = effect->parameters[p][c];
-        }
-    }
+    TakeDefaults(instance);
     StartStates(instance, block, (mvfxBurstCursor*)(block + burstsAt), particlesAt, at, rooms);
     StartFields(instance, block, rooms, &fieldsAt);
     if (planned)

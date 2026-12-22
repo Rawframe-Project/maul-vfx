@@ -534,7 +534,7 @@ LAYOUTS = {
     5: "cf3b438811e7ce8f",
     6: "b125e4ebac50e7d4",
     7: "4faf0afe23932a5c",
-    8: "fe9a4c591901a8c1",
+    8: "e5f424edf34373dd",
 }
 
 

@@ -86,7 +86,7 @@ box: direction force instance
 read_format:
 water: allocator collide defaults force refusal
 cover: allocator defaults field_path refusal
-cover_step: appearance cover direction elementary force instance space
+cover_step: appearance cover elementary force instance space
 cover_read: context cover cover_step fpenv instance instance_api layout read_format refusal
 water_api: box context direction force fpenv instance instance_api layout read_format refusal water
 water_step: box elementary instance tasks water water_api water_shallow

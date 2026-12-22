@@ -1092,6 +1092,22 @@ extern "C"
         float drag;
     } mvfxWaterCoupling;
 
+    // An emitter's particles in one of its effect's covers (cover.h): each
+    // adds what it hides of the light and gets its mvfx_recordCover.
+    // Particles alone may be, not units, rigid bodies, ribbons nor a beam's
+    // points. A def not enabled is not read.
+    typedef struct mvfxCoverCoupling
+    {
+        bool enable;
+        // The cover: its index in mvfxEffectDef.covers.
+        int32_t cover;
+        // A particle hides this much (0 to 1; 1 in the default emitter def)
+        // times its alpha of the light at its middle, at most 0.99, falling
+        // to nothing at the edge of a disc as wide as the mean of its width
+        // and height.
+        float opacity;
+    } mvfxCoverCoupling;
+
     typedef struct mvfxEmitterDef
     {
         uint32_t cookie;
@@ -1261,14 +1277,8 @@ extern "C"
         // one to four components; NULL when customCount is 0.
         const mvfxCustomAttribute* custom;
         int32_t customCount;
-        // The effect's cover its particles add to and read, an index into
-        // mvfxEffectDef.covers, -1 for none: particles alone, not units,
-        // rigid bodies, ribbons nor a beam's points. A particle hides
-        // coverOpacity (0 to 1) times its alpha of the light at its
-        // middle, at most 0.99, falling to nothing at the edge of a disc
-        // as wide as the mean of its width and height.
-        int32_t cover;
-        float coverOpacity;
+        // The cover its particles shade each other in.
+        mvfxCoverCoupling cover;
     } mvfxEmitterDef;
 
 // The cookie of an emitter def, which its default sets and the effect's

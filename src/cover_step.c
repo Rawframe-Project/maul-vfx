@@ -5,7 +5,6 @@
 
 #include "appearance.h"
 #include "cover.h"
-#include "direction.h"
 #include "elementary.h"
 #include "force.h"
 #include "space.h"
@@ -39,24 +38,35 @@
 // Whether the light has a direction: away from it, and the map's two
 // edges, unit vectors at right angles that turn with it without a jump but
 // where it passes through the horizon (Duff et al., "Building an
-// Orthonormal Basis, Revisited", 2017, about Y).
+// Orthonormal Basis, Revisited", 2017, about Y). In binary64 throughout: a
+// place put together again from its parts along them is off by their
+// rounding times its distance from the world's origin.
 MVFX_NODISCARD static bool FrameOf(const mvfxInstance* instance, const mvfxCoverDef* def,
                                    double axes[3][3])
 {
-    float to[3];
+    double to[3];
+    double square = 0.0;
     for (int32_t k = 0; k < 3; ++k)
     {
-        to[k] = def->directionParameter < 0 ? def->direction[k]
-                                            : instance->parameters[def->directionParameter][k];
+        to[k] = (double)(def->directionParameter < 0
+                             ? def->direction[k]
+                             : instance->parameters[def->directionParameter][k]);
+        // A binary32 number's square neither overflows nor vanishes here.
+        square += to[k] * to[k];
     }
-    if (!mvfxNormalize(to))
+    if (!(square > 0.0) || !isfinite(square))
     {
         return false;
     }
+    double length = sqrt(square);
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        to[k] /= length;
+    }
     // The axis Y, then Z and X in its cycle.
-    double n = (double)to[1];
-    double p = (double)to[2];
-    double q = (double)to[0];
+    double n = to[1];
+    double p = to[2];
+    double q = to[0];
     double sign = n >= 0.0 ? 1.0 : -1.0;
     double a = -1.0 / (sign + n);
     double b = p * q * a;
@@ -68,7 +78,7 @@ MVFX_NODISCARD static bool FrameOf(const mvfxInstance* instance, const mvfxCover
     axes[1][1] = -q;
     for (int32_t k = 0; k < 3; ++k)
     {
-        axes[2][k] = -(double)to[k];
+        axes[2][k] = -to[k];
     }
     return true;
 }

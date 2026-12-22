@@ -42,8 +42,7 @@
                    .tileLength = 1.0f,                                                             \
                    .normal = {0.0f, 0.0f, 1.0f},                                                   \
                    .width = {.value = 1.0f}},                                                      \
-        .cover = -1,                                                                               \
-        .coverOpacity = 1.0f,                                                                      \
+        .cover = {.opacity = 1.0f},                                                                \
     }
 
 #define MVFX_DEFAULT_GAS_DEF                                                                       \
