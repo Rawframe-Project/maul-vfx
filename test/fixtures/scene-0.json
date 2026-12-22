@@ -1,5 +1,5 @@
 {
-  "format": 8,
+  "format": 9,
   "effect": {
     "emitters": [
       {
@@ -18,8 +18,11 @@
         },
         "velocity": {
           "speed": {
-            "min": 1.0,
-            "max": 4.0
+            "range": {
+              "min": 1.0,
+              "max": 4.0
+            },
+            "kind": "mvfx_sourceRange"
           }
         },
         "motion": {
@@ -156,11 +159,14 @@
         "velocity": {
           "coneAngle": 0.25,
           "randomize": 0.2,
+          "mode": "mvfx_directionCone",
           "speed": {
-            "min": 5.0,
-            "max": 6.0
-          },
-          "mode": "mvfx_directionCone"
+            "range": {
+              "min": 5.0,
+              "max": 6.0
+            },
+            "kind": "mvfx_sourceRange"
+          }
         },
         "motion": {
           "gravity": [0.0, 0.0, 3.0],
@@ -393,11 +399,14 @@
           "kind": "mvfx_shapeBox"
         },
         "velocity": {
+          "mode": "mvfx_directionFromCenter",
           "speed": {
-            "min": 0.5,
-            "max": 0.5
-          },
-          "mode": "mvfx_directionFromCenter"
+            "range": {
+              "min": 0.5,
+              "max": 0.5
+            },
+            "kind": "mvfx_sourceRange"
+          }
         },
         "motion": {
           "drag": 30.0
@@ -489,8 +498,11 @@
         },
         "velocity": {
           "speed": {
-            "min": 0.5,
-            "max": 1.5
+            "range": {
+              "min": 0.5,
+              "max": 1.5
+            },
+            "kind": "mvfx_sourceRange"
           }
         },
         "eventCapacity": 16,

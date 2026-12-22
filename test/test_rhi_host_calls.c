@@ -178,8 +178,10 @@ static void TestCallsBackIn(Gpu* gpu, mvfxGpu* kernels)
     emitter.bursts = &s_burst;
     emitter.burstCount = 1;
     emitter.shape = (mvfxShape){.kind = mvfx_shapeSphere, .rotation = {0, 0, 0, 1}, .radius = 0.5f};
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionCone, .direction = {0, 1, 0}, .coneAngle = 0.4f, .speed = {2, 4}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
+                                      .direction = {0, 1, 0},
+                                      .coneAngle = 0.4f,
+                                      .speed = mvfxMakeRangeSource(2, 4)};
     emitter.hostSpawnCapacity = 64;
     mvfxContextDef contextDef = mvfxDefaultContextDef();
     mvfxContext* context = NULL;

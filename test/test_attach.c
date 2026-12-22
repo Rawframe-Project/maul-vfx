@@ -377,7 +377,7 @@ static void TestSources(void)
     emitters[0].lifetime = mvfxMakeRangeSource(0.3f, 1.2f);
     emitters[0].shape.kind = mvfx_shapeSphere;
     emitters[0].shape.radius = 0.1f;
-    emitters[0].velocity.speed = (mvfxRange){3.0f, 3.0f};
+    emitters[0].velocity.speed = mvfxMakeRangeSource(3.0f, 3.0f);
     emitters[0].events = mvfx_eventMaskBirth;
     emitters[0].eventCapacity = 16;
     static const mvfxEventSpawn fromZero = {.enable = true,

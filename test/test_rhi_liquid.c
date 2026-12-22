@@ -38,7 +38,7 @@ static mvfxEmitterDef Poured(void)
     emitter.burstCount = 0;
     emitter.lifetime = mvfxMakeRangeSource(1.5f, 2.0f);
     emitter.shape.radius = 0.08f;
-    emitter.velocity.speed = (mvfxRange){0.2f, 0.4f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.2f, 0.4f);
     emitter.velocity.direction[1] = -1.0f;
     emitter.motion.drag = 0.0f;
     emitter.colliders = &s_floor;
@@ -116,7 +116,7 @@ static mvfxEmitterDef Pour(void)
     emitter.burstCount = 0;
     emitter.lifetime = mvfxMakeRangeSource(1000.0f, 1000.0f);
     emitter.shape.radius = 0.1f;
-    emitter.velocity.speed = (mvfxRange){0.1f, 0.3f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.1f, 0.3f);
     emitter.motion.drag = 0.0f;
     emitter.colliders = &s_tank;
     emitter.colliderCount = 1;
@@ -142,7 +142,7 @@ static void TestLiquidGas(Gpu* gpu, mvfxGpu* kernels)
     // Poured down onto the tank's floor, where the particles pool and
     // slide along it.
     emitter.velocity.direction[1] = -1.0f;
-    emitter.velocity.speed = (mvfxRange){1.0f, 1.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(1.0f, 1.5f);
     Compared(gpu, kernels,
              &(Run){.mostApart = 4, .emitters = &emitter, .gases = &gas, .gasCount = 1},
              "a liquid gas poured onto a tank's floor");
@@ -159,7 +159,7 @@ static void TestSplit(Gpu* gpu, mvfxGpu* kernels)
     mvfxGasDef gas = Tank(0.2f);
     mvfxEmitterDef emitter = Pour();
     emitter.velocity.direction[1] = -1.0f;
-    emitter.velocity.speed = (mvfxRange){1.0f, 1.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(1.0f, 1.5f);
     Run run = {.mostApart = 4,
                .emitters = &emitter,
                .emitterCount = 1,
@@ -198,7 +198,7 @@ static void TestSplitRecords(Gpu* gpu, mvfxGpu* kernels)
     mvfxGasDef gas = Tank(0.2f);
     mvfxEmitterDef emitter = Pour();
     emitter.velocity.direction[1] = -1.0f;
-    emitter.velocity.speed = (mvfxRange){1.0f, 1.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(1.0f, 1.5f);
     emitter.lifetime = mvfxMakeRangeSource(2.0f, 3.0f);
     emitter.overLife =
         (mvfxOverLife){.color = {.enable = true,
@@ -260,7 +260,7 @@ static void TestSplitBeside(Gpu* gpu, mvfxGpu* kernels)
     emitters[1].burstCount = 0;
     emitters[1].lifetime = mvfxMakeRangeSource(0.3f, 0.6f);
     emitters[1].shape.radius = 0.3f;
-    emitters[1].velocity.speed = (mvfxRange){0.5f, 1.0f};
+    emitters[1].velocity.speed = mvfxMakeRangeSource(0.5f, 1.0f);
     emitters[1].motion.gravity[1] = 0.0f;
     emitters[1].forces = &pushed;
     emitters[1].forceCount = 1;
@@ -290,7 +290,7 @@ static void TestSplitEvents(Gpu* gpu, mvfxGpu* kernels)
     mvfxGasDef gas = Tank(0.2f);
     mvfxEmitterDef emitters[3] = {Pour(), Sprite(), Sprite()};
     emitters[0].velocity.direction[1] = -1.0f;
-    emitters[0].velocity.speed = (mvfxRange){1.0f, 1.5f};
+    emitters[0].velocity.speed = mvfxMakeRangeSource(1.0f, 1.5f);
     emitters[1].capacity = 512;
     emitters[1].rate = 600.0f;
     emitters[1].burstCount = 0;

@@ -230,6 +230,7 @@ void mvfxSourcesOf(const mvfxEmitterView* view, mvfxSourceView sources[MVFX_GPU_
         sources[MVFX_SOURCE_CUSTOM + i] = view->custom[i];
     }
     sources[MVFX_SOURCE_LIFE] = view->lifetime;
+    sources[MVFX_SOURCE_SPEED] = view->velocity.speed;
 }
 
 uint32_t mvfxSpawnFirst(int32_t capacity, int32_t eventCapacity)
@@ -951,8 +952,7 @@ void mvfxStepNumbers(const mvfxEmitterView* view, const mvfxEmitterPlan* plan, i
     const mvfxVelocityView* v = &view->velocity;
     mvfxFloatWords(words + 44, v->direction[0], v->direction[1], v->direction[2], v->coneCosine);
     mvfxFloatWords(words + 48, v->tangentA[0], v->tangentA[1], v->tangentA[2], v->randomize);
-    mvfxFloatWords(words + 52, v->tangentB[0], v->tangentB[1], v->tangentB[2], v->speedMin);
-    mvfxFloatWords(words + 56, v->speedMax, 0.0f, 0.0f, 0.0f);
+    mvfxFloatWords(words + 52, v->tangentB[0], v->tangentB[1], v->tangentB[2], 0.0f);
     Place(words + 60, &plan->from, after);
     Place(words + 68, &plan->to, after);
     mvfxFloatWords(words + 76, plan->velocity[0], plan->velocity[1], plan->velocity[2], 0.0f);

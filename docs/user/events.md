@@ -23,15 +23,16 @@ mvfxEmitterDef emitters[3] = {mvfxDefaultEmitterDef(), mvfxDefaultEmitterDef(),
 emitters[0].capacity = 8;
 emitters[0].rate = 2.0f;
 emitters[0].lifetime = mvfxMakeRangeSource(1.0f, 1.0f);
-emitters[0].velocity = (mvfxVelocity){
-    .mode = mvfx_directionFixed, .direction = {0.0f, 1.0f, 0.0f}, .speed = {10.0f, 10.0f}};
+emitters[0].velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {0.0f, 1.0f, 0.0f},
+                                      .speed = mvfxMakeRangeSource(10.0f, 10.0f)};
 emitters[0].events = mvfx_eventMaskDeath;
 emitters[0].eventCapacity = 8;
 // Sparks: 20 from each rocket's death, with half its velocity.
 emitters[1].capacity = 256;
 emitters[1].rate = 0.0f;
 emitters[1].lifetime = mvfxMakeRangeSource(0.5f, 0.8f);
-emitters[1].velocity.speed = (mvfxRange){2.0f, 4.0f};
+emitters[1].velocity.speed = mvfxMakeRangeSource(2.0f, 4.0f);
 emitters[1].eventSpawn = (mvfxEventSpawn){.enable = true,
                                           .source = 0,
                                           .kind = mvfx_eventDeath,
@@ -80,7 +81,7 @@ return made;
 
 ## The program's own births
 
-`mvfxInstance_Spawn` queues particles for an emitter between steps, with the places, velocities and values the program gives: bullet impacts, footsteps, a spell's hit point. A colour or size past what the emitter's particles may store is refused ([limits](effects.md#limits-of-what-particles-show)). They are born at the start of the next step, before the emitter's other births, and take serials and room like any birth. An emitter reserves `hostSpawnCapacity` for them in every instance.
+`mvfxInstance_Spawn` queues particles for an emitter between steps, with the places, velocities and values the program gives: bullet impacts, footsteps, a spell's hit point. Without `positions` the program names only a count: each particle then draws its place, velocity and values from the emitter's own shape and sources, as a burst's would, on the CPU path and in plans. A colour or size past what the emitter's particles may store is refused ([limits](effects.md#limits-of-what-particles-show)). They are born at the start of the next step, before the emitter's other births, and take serials and room like any birth. An emitter reserves `hostSpawnCapacity` for them in every instance.
 
 ## Scene queries
 

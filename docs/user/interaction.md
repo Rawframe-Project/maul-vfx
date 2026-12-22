@@ -46,7 +46,7 @@ emitter.shape.thickness = 1.0f;
 emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                   .direction = {1.0f, 0.0f, 0.0f},
                                   .coneAngle = 1.5f,
-                                  .speed = {1.0f, 1.0f}};
+                                  .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
 // Each sees the rest of its own emitter within 4, in every direction.
 emitter.neighbors =
     (mvfxNeighborDef){.enable = true, .source = -1, .radius = 4.0f, .maxNeighbors = 32};

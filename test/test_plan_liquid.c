@@ -49,7 +49,7 @@ static mvfxEmitterDef Emitter(void)
     emitter.capacity = 256;
     emitter.rate = 120.0f;
     emitter.lifetime = mvfxMakeRangeSource(1000.0f, 1000.0f);
-    emitter.velocity.speed = (mvfxRange){1.0f, 2.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(1.0f, 2.0f);
     emitter.motion.gravity[1] = -9.81f;
     emitter.liquid.enable = true;
     emitter.liquid.solver = mvfx_liquidGrid;

@@ -676,7 +676,7 @@ static void ResetEmitter(mvfxInstance* instance, int32_t e)
     state->count = 0;
     state->owed = 0;
     state->birthsDropped = 0;
-    state->rate = (mvfxRateCursor){0};
+    state->rate = (mvfxRateCursor){.scale = instance->rateScale};
     state->hostCount = 0;
     state->killCount = 0;
     state->valueKillCount = 0;

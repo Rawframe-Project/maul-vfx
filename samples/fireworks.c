@@ -37,7 +37,7 @@ static mvfxEffectId MakeEffect(mvfxContext* context)
     rockets->velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                        .direction = {0.0f, 1.0f, 0.0f},
                                        .coneAngle = 0.3f,
-                                       .speed = {12.0f, 14.0f}};
+                                       .speed = mvfxMakeRangeSource(12.0f, 14.0f)};
     rockets->motion.gravity[1] = -9.8f;
     rockets->events = mvfx_eventMaskDeath;
     rockets->eventCapacity = 4;
@@ -48,7 +48,7 @@ static mvfxEffectId MakeEffect(mvfxContext* context)
     sparks->capacity = 512;
     sparks->rate = 0.0f;
     sparks->lifetime = mvfxMakeRangeSource(1.0f, 1.5f);
-    sparks->velocity.speed = (mvfxRange){3.0f, 5.0f};
+    sparks->velocity.speed = mvfxMakeRangeSource(3.0f, 5.0f);
     sparks->motion.gravity[1] = -9.8f;
     sparks->motion.drag = 0.8f;
     sparks->eventSpawn = (mvfxEventSpawn){.enable = true,

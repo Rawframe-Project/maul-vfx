@@ -126,8 +126,9 @@ static int RunRain(const char* name, float rate, bool meets, bool pushes)
                              .rotation = {0.0f, 0.0f, 0.0f, 1.0f},
                              .halfExtents = {6.0f, 0.1f, 6.0f},
                              .thickness = 1.0f};
-    rain.velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {0.0f, -1.0f, 0.0f}, .speed = {4.0f, 4.0f}};
+    rain.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                   .direction = {0.0f, -1.0f, 0.0f},
+                                   .speed = mvfxMakeRangeSource(4.0f, 4.0f)};
     rain.water = (mvfxWaterCoupling){.enable = meets,
                                      .radius = 0.01f,
                                      .push = pushes ? 0.002f : 0.0f,

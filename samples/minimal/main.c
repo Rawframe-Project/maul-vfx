@@ -41,8 +41,7 @@ int main(void)
     emitter.velocity.direction[1] = 1.0f;
     emitter.velocity.direction[2] = 0.0f;
     emitter.velocity.coneAngle = 0.2f;
-    emitter.velocity.speed.min = 3.0f;
-    emitter.velocity.speed.max = 4.0f;
+    emitter.velocity.speed = mvfxMakeRangeSource(3.0f, 4.0f);
     emitter.motion.gravity[1] = -9.8f;
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
     effectDef.emitters = &emitter;

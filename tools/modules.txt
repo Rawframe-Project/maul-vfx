@@ -24,7 +24,7 @@ slots: allocator invariant
 direction: elementary random
 mesh: allocator direction hull random refusal
 shape: direction elementary field_path mesh random refusal
-velocity: direction elementary refusal shape
+velocity: direction elementary refusal shape value
 value: curve gradient random refusal
 life: curve refusal value
 liquid_kernel:

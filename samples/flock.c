@@ -49,7 +49,8 @@ static mvfxEffectId MakeEffect(mvfxContext* context)
     birds.shape.offset[0] = HALF;
     birds.shape.radius = 1.5f;
     birds.shape.thickness = 1.0f;
-    birds.velocity = (mvfxVelocity){.mode = mvfx_directionFromCenter, .speed = {1.0f, 2.0f}};
+    birds.velocity =
+        (mvfxVelocity){.mode = mvfx_directionFromCenter, .speed = mvfxMakeRangeSource(1.0f, 2.0f)};
     birds.neighbors =
         (mvfxNeighborDef){.enable = true, .source = -1, .radius = 5.0f, .maxNeighbors = 32};
     birds.steering = (mvfxSteeringDef){

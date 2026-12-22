@@ -50,7 +50,7 @@ static inline uint32_t mvfxWordOf(int16_t array)
 
 // The sources: the births' size, colour, angle, spin, orientation,
 // angular velocity, drag scale, custom values and lifetime.
-#define MVFX_GPU_SOURCES        16
+#define MVFX_GPU_SOURCES        17
 #define MVFX_SOURCE_SIZE        0
 #define MVFX_SOURCE_COLOR       1
 #define MVFX_SOURCE_ANGLE       2
@@ -60,6 +60,7 @@ static inline uint32_t mvfxWordOf(int16_t array)
 #define MVFX_SOURCE_DRAG        6
 #define MVFX_SOURCE_CUSTOM      7
 #define MVFX_SOURCE_LIFE        15
+#define MVFX_SOURCE_SPEED       16
 
 // The values over life the kernels read: the rotation speed, then the
 // velocity modules' speed limit, motion scale, added speed, radial speed

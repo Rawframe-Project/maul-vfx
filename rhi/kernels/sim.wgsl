@@ -134,11 +134,11 @@ struct Step {
     shapeOffset: vec4<f32>,
     shapeExtra: vec4<f32>,
     // the velocity's direction and cone cosine, tangents with randomize
-    // and the least speed, the greatest speed
+    // in the first; unused
     direction: vec4<f32>,
     tangentA: vec4<f32>,
     tangentB: vec4<f32>,
-    speed: vec4<f32>,
+    unusedVelocity: vec4<f32>,
     // the instance at the plan's start and end: origin from the anchor
     // after, scale; rotations; its velocity
     fromOrigin: vec4<f32>,
@@ -196,8 +196,8 @@ struct Step {
     // The rules.
     kills: array<KillRule, 8>,
     // The sources: the births' size, colour, angle, spin, orientation,
-    // angular velocity, drag scale, custom values and lifetime.
-    sources: array<Source, 16>,
+    // angular velocity, drag scale, custom values, lifetime and speed.
+    sources: array<Source, 17>,
     // The frame's and the mesh index's draws: first, last, whether random.
     draws: array<vec4<u32>, 2>,
     // The bounds' growth by size: the most the size over life scales each

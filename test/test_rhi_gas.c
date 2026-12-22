@@ -872,7 +872,7 @@ static void TestSplats(Gpu* gpu, mvfxGpu* kernels)
     splatter.burstCount = 0;
     splatter.lifetime = mvfxMakeRangeSource(0.3f, 0.6f);
     splatter.shape.radius = 0.3f;
-    splatter.velocity.speed = (mvfxRange){0.5f, 1.0f};
+    splatter.velocity.speed = mvfxMakeRangeSource(0.5f, 1.0f);
     splatter.motion.gravity[1] = 0.0f;
     splatter.space = mvfx_spaceLocal;
     splatter.gasSplat = (mvfxGasSplat){

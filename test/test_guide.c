@@ -40,7 +40,7 @@ static bool FirstEffect(void)
     emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                       .direction = {0.0f, 1.0f, 0.0f},
                                       .coneAngle = 0.2f,
-                                      .speed = {3.0f, 4.0f}};
+                                      .speed = mvfxMakeRangeSource(3.0f, 4.0f)};
     emitter.motion.gravity[1] = -9.8f;
 
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
@@ -214,8 +214,9 @@ static bool Output(void)
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
     emitter.capacity = 32;
     emitter.rate = 60.0f;
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {0.0f, 0.0f, 1.0f}, .speed = {1.0f, 3.0f}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                      .direction = {0.0f, 0.0f, 1.0f},
+                                      .speed = mvfxMakeRangeSource(1.0f, 3.0f)};
     emitter.sortMode = mvfx_sortBackToFront;
     emitter.sortMeasure = mvfx_sortByDepth;
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
@@ -369,15 +370,16 @@ static bool Events(void)
     emitters[0].capacity = 8;
     emitters[0].rate = 2.0f;
     emitters[0].lifetime = mvfxMakeRangeSource(1.0f, 1.0f);
-    emitters[0].velocity = (mvfxVelocity){
-        .mode = mvfx_directionFixed, .direction = {0.0f, 1.0f, 0.0f}, .speed = {10.0f, 10.0f}};
+    emitters[0].velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                          .direction = {0.0f, 1.0f, 0.0f},
+                                          .speed = mvfxMakeRangeSource(10.0f, 10.0f)};
     emitters[0].events = mvfx_eventMaskDeath;
     emitters[0].eventCapacity = 8;
     // Sparks: 20 from each rocket's death, with half its velocity.
     emitters[1].capacity = 256;
     emitters[1].rate = 0.0f;
     emitters[1].lifetime = mvfxMakeRangeSource(0.5f, 0.8f);
-    emitters[1].velocity.speed = (mvfxRange){2.0f, 4.0f};
+    emitters[1].velocity.speed = mvfxMakeRangeSource(2.0f, 4.0f);
     emitters[1].eventSpawn = (mvfxEventSpawn){.enable = true,
                                               .source = 0,
                                               .kind = mvfx_eventDeath,
@@ -449,7 +451,7 @@ static bool Flock(void)
     emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                       .direction = {1.0f, 0.0f, 0.0f},
                                       .coneAngle = 1.5f,
-                                      .speed = {1.0f, 1.0f}};
+                                      .speed = mvfxMakeRangeSource(1.0f, 1.0f)};
     // Each sees the rest of its own emitter within 4, in every direction.
     emitter.neighbors =
         (mvfxNeighborDef){.enable = true, .source = -1, .radius = 4.0f, .maxNeighbors = 32};

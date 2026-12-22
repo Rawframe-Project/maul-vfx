@@ -78,7 +78,7 @@ emitter.lifetime = mvfxMakeRangeSource(2.0f, 2.0f);
 emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                   .direction = {0.0f, 1.0f, 0.0f},
                                   .coneAngle = 0.2f,
-                                  .speed = {3.0f, 4.0f}};
+                                  .speed = mvfxMakeRangeSource(3.0f, 4.0f)};
 emitter.motion.gravity[1] = -9.8f;
 
 mvfxEffectDef effectDef = mvfxDefaultEffectDef();

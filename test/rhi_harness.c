@@ -2276,8 +2276,10 @@ mvfxEmitterDef Sprite(void)
     emitter.burstCount = 1;
     emitter.lifetime = mvfxMakeRangeSource(0.2f, 0.4f);
     emitter.shape = (mvfxShape){.kind = mvfx_shapeSphere, .rotation = {0, 0, 0, 1}, .radius = 0.5f};
-    emitter.velocity = (mvfxVelocity){
-        .mode = mvfx_directionCone, .direction = {0, 1, 0}, .coneAngle = 0.4f, .speed = {2, 4}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
+                                      .direction = {0, 1, 0},
+                                      .coneAngle = 0.4f,
+                                      .speed = mvfxMakeRangeSource(2, 4)};
     emitter.motion.gravity[1] = -9.8f;
     emitter.motion.drag = 0.5f;
     return emitter;
@@ -2285,13 +2287,13 @@ mvfxEmitterDef Sprite(void)
 
 // Queues a run's host particles for both instances at step s: a little
 // further each step, about the instance's origin for a world-space
-// emitter.
+// emitter; places the request leaves out stay out.
 static void SpawnFor(const Run* run, int32_t s)
 {
     double positions[3 * 64];
     mvfxSpawnRequest request = *run->spawn;
     bool world = run->emitters[0].space == mvfx_spaceWorld;
-    for (int32_t i = 0; i < request.count; ++i)
+    for (int32_t i = 0; request.positions != NULL && i < request.count; ++i)
     {
         for (int32_t k = 0; k < 3; ++k)
         {
@@ -2299,7 +2301,7 @@ static void SpawnFor(const Run* run, int32_t s)
                 run->spawn->positions[3 * i + k] + (world ? s_origin[k] : 0.0) + 0.01 * (double)s;
         }
     }
-    request.positions = positions;
+    request.positions = request.positions != NULL ? positions : NULL;
     mvfxInstanceId both[2] = {s_cpu, s_planned};
     for (int32_t i = 0; i < 2; ++i)
     {

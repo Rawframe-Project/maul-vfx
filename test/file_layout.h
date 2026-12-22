@@ -166,10 +166,10 @@ static const FileLayoutField s_layoutVelocityFields[] = {
      fileFieldScalar, NULL, 0, 1, 0},
     {4, "randomize", offsetof(mvfxVelocity, randomize), sizeof(((mvfxVelocity*)0)->randomize),
      fileFieldScalar, NULL, 0, 1, 0},
-    {5, "speed", offsetof(mvfxVelocity, speed), sizeof(((mvfxVelocity*)0)->speed), fileFieldStruct,
-     &s_layoutRange, 0, 1, 0},
     {6, "mode", offsetof(mvfxVelocity, mode), sizeof(((mvfxVelocity*)0)->mode), fileFieldScalar,
      NULL, 0, 1, 0},
+    {7, "speed", offsetof(mvfxVelocity, speed), sizeof(((mvfxVelocity*)0)->speed), fileFieldStruct,
+     &s_layoutScalarSource, 0, 1, 0},
 };
 static const FileLayout s_layoutVelocity = {"mvfxVelocity", sizeof(mvfxVelocity),
                                             alignof(mvfxVelocity), 5, s_layoutVelocityFields};
@@ -1054,9 +1054,11 @@ static const FileLayoutField s_layoutEmitterDefFields[] = {
      sizeof(((mvfxEmitterDef*)0)->sortMeasure), fileFieldScalar, NULL, 0, 1, 0},
     {60, "orientationMode", offsetof(mvfxEmitterDef, orientationMode),
      sizeof(((mvfxEmitterDef*)0)->orientationMode), fileFieldScalar, NULL, 0, 1, 0},
+    {61, "rateParameter", offsetof(mvfxEmitterDef, rateParameter),
+     sizeof(((mvfxEmitterDef*)0)->rateParameter), fileFieldScalar, NULL, 0, 1, 0},
 };
 static const FileLayout s_layoutEmitterDef = {"mvfxEmitterDef", sizeof(mvfxEmitterDef),
-                                              alignof(mvfxEmitterDef), 56,
+                                              alignof(mvfxEmitterDef), 57,
                                               s_layoutEmitterDefFields};
 
 static const FileLayoutField s_layoutQualityLevelFields[] = {

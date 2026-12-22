@@ -212,7 +212,7 @@ static mvfxEmitterDef Thrown(void)
     emitter.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
                                       .direction = {0.0f, 1.0f, 0.0f},
                                       .coneAngle = 0.7f,
-                                      .speed = {1.3f, 3.7f}};
+                                      .speed = mvfxMakeRangeSource(1.3f, 3.7f)};
     emitter.motion.gravity[1] = -9.81f;
     emitter.motion.drag = 0.37f;
     // Subnormal, so not 0, which its view's features compare.
@@ -523,7 +523,7 @@ static void Strips(Out* out)
     emitters[0].capacity = 64;
     emitters[0].rate = 30.0f;
     emitters[0].lifetime = mvfxMakeRangeSource(0.7f, 0.9f);
-    emitters[0].velocity.speed = (mvfxRange){0.3f, 0.7f};
+    emitters[0].velocity.speed = mvfxMakeRangeSource(0.3f, 0.7f);
     emitters[0].ribbon.ids = mvfx_ribbonOne;
     emitters[0].ribbon.pieces = 3;
     emitters[0].ribbon.pinHead = true;
@@ -953,7 +953,7 @@ static void Plans(Out* out)
     emitters[1].capacity = 128;
     emitters[1].rate = 120.0f;
     emitters[1].lifetime = mvfxMakeRangeSource(1000.0f, 1000.0f);
-    emitters[1].velocity.speed = (mvfxRange){1.0f, 2.0f};
+    emitters[1].velocity.speed = mvfxMakeRangeSource(1.0f, 2.0f);
     emitters[1].motion.gravity[1] = -9.81f;
     emitters[1].liquid.enable = true;
     emitters[1].liquid.solver = mvfx_liquidGrid;

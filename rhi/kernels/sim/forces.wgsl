@@ -13,6 +13,7 @@ const SOURCE_ANGULAR: u32 = 5u;
 const SOURCE_DRAG: u32 = 6u;
 const SOURCE_CUSTOM: u32 = 7u;
 const SOURCE_LIFE: u32 = 15u;
+const SOURCE_SPEED: u32 = 16u;
 const LIFE_ROTATION: u32 = 0u;
 const LIFE_SPEED_LIMIT: u32 = 1u;
 const LIFE_MOTION_SCALE: u32 = 2u;

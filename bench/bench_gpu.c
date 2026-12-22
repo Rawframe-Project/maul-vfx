@@ -172,7 +172,8 @@ static mvfxEmitterDef Emitter(const mvfxCollider* colliders, int32_t colliderCou
     emitter.burstCount = 1;
     emitter.lifetime = mvfxMakeRangeSource(100.0f, 100.0f);
     emitter.shape = (mvfxShape){.kind = mvfx_shapeSphere, .rotation = {0, 0, 0, 1}, .radius = 0.5f};
-    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionShapeNormal, .speed = {speed, speed}};
+    emitter.velocity = (mvfxVelocity){.mode = mvfx_directionShapeNormal,
+                                      .speed = mvfxMakeRangeSource(speed, speed)};
     emitter.colliders = colliders;
     emitter.colliderCount = colliderCount;
     emitter.collision = (mvfxCollision){

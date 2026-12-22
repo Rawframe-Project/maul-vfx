@@ -252,7 +252,7 @@ static void TestSplatDrag(void)
     emitter.velocity.mode = mvfx_directionFixed;
     emitter.velocity.direction[0] = 1.0f;
     emitter.velocity.direction[2] = 0.0f;
-    emitter.velocity.speed = (mvfxRange){2.0f, 2.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(2.0f, 2.0f);
     emitter.gasSplat = (mvfxGasSplat){.enable = true, .drag = 20.0f};
     mvfxGasDef gas = Still();
     Open(&emitter, &gas, s_unturned);

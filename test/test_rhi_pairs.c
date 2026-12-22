@@ -196,8 +196,8 @@ static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
         }
         emitter.rigid.density = 1e-30f;
         emitter.shape.radius *= 0x1p-40f;
-        emitter.velocity.speed.min *= 0x1p-40f;
-        emitter.velocity.speed.max *= 0x1p-40f;
+        emitter.velocity.speed.range.min *= 0x1p-40f;
+        emitter.velocity.speed.range.max *= 0x1p-40f;
         emitter.motion.gravity[1] *= 0x1p-40f;
         Met(gpu, kernels, &(Run){.emitters = &emitter}, names[shape]);
     }

@@ -118,7 +118,7 @@ int main(int argc, char** argv)
     emitter.shape.kind = mvfx_shapeSphere;
     emitter.shape.radius = 1.0f;
     emitter.shape.thickness = 0.5f;
-    emitter.velocity.speed = (mvfxRange){0.2f, 0.5f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.2f, 0.5f);
     emitter.forces = &swirl;
     emitter.forceCount = 1;
     emitter.overLife.color.enable = true;

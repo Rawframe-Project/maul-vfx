@@ -618,7 +618,7 @@ static void TestShapesThroughTheStep(void)
     emitter.shape.thickness = 0.0f;
     emitter.shape.offset[2] = 1.0f;
     emitter.shape.arcMode = mvfx_arcBurstSpread;
-    emitter.velocity.speed = (mvfxRange){3.0f, 3.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(3.0f, 3.0f);
     Scene scene = NewScene(&emitter);
     CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 4) == mvfx_success, "step");
     TestParticle particles[9];
@@ -680,7 +680,7 @@ static void TestEvenDraws(void)
     emitter.shape.halfExtents[1] = 2.0f;
     emitter.shape.halfExtents[2] = 3.0f;
     emitter.shape.thickness = 0.0f;
-    emitter.velocity.speed = (mvfxRange){0.0f, 0.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.0f, 0.0f);
     Draw(&emitter);
     int64_t on[3] = {0};
     int64_t negative[3] = {0};
@@ -708,7 +708,7 @@ static void TestEvenDraws(void)
     emitter.velocity.direction[0] = 1.0f;
     emitter.velocity.direction[1] = 0.0f;
     emitter.velocity.direction[2] = 0.0f;
-    emitter.velocity.speed = (mvfxRange){2.0f, 3.0f};
+    emitter.velocity.speed = mvfxMakeRangeSource(2.0f, 3.0f);
     Draw(&emitter);
     int64_t odd256 = 0;
     int64_t odd128 = 0;
