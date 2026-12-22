@@ -6,6 +6,17 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.19.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.18.0...v0.19.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **output:** `mvfxCoverCoupling` has a mask `covers` in place of `enable` and `cover`: write `covers = 1u << c` for the cover `c` it named. An emitter's depth is now in the component of its cover: one that named cover `c` above 0 is read from component `c`, so give the layout's `mvfx_recordCover` at least `c + 1` components, or it reads 0. Effect files are of version 9 and their JSON form of version 11. Write files again from their defs or their JSON form: in the JSON form, raise `format` from 10 to 11 and, in an emitter's `cover`, replace `enable` and `cover` with `covers`, 1 for cover 0, 2 for cover 1, 4 for cover 2, 8 for cover 3, and leave it out where `enable` was off. A file kept only in its binary form first gets a JSON form from 0.18.0's `tools/effect_json.py to-json`, since this release's tool refuses version 8.
+
+### Added
+
+* **output:** shade an emitter's particles in several covers ([#411](https://github.com/Rawframe-Project/maul-vfx/issues/411)) ([223643b](https://github.com/Rawframe-Project/maul-vfx/commit/223643b207900df1819ca9e85e87d5ace23f908d))
+
 ## [0.18.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.17.0...v0.18.0) (2026-12-22)
 
 This release shades a body of particles by itself and gives the shadow it
