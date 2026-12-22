@@ -74,6 +74,7 @@ ARRAYS = {
     ("mvfxEffectDef", "qualityLevels"): ("qualityLevelCount", "MVFX_MAX_QUALITY_LEVELS", 1),
     ("mvfxEffectDef", "gases"): ("gasCount", "MVFX_MAX_GASES", 1),
     ("mvfxEffectDef", "waters"): ("waterCount", "MVFX_MAX_WATERS", 1),
+    ("mvfxEffectDef", "covers"): ("coverCount", "MVFX_MAX_COVERS", 1),
     ("mvfxEmitterDef", "bursts"): ("burstCount", "MVFX_MAX_BURSTS", 1),
     ("mvfxEmitterDef", "forces"): ("forceCount", "MVFX_MAX_FORCES", 1),
     ("mvfxEmitterDef", "killRules"): ("killRuleCount", "MVFX_MAX_KILL_RULES", 1),
@@ -101,6 +102,7 @@ COOKIES = {
     "mvfxEmitterDef": "MVFX_EMITTER_DEF_COOKIE",
     "mvfxGasDef": "MVFX_GAS_DEF_COOKIE",
     "mvfxWaterDef": "MVFX_WATER_DEF_COOKIE",
+    "mvfxCoverDef": "MVFX_COVER_DEF_COOKIE",
 }
 
 # The structs whose defaults their own function gives, by the initializer
@@ -112,6 +114,7 @@ DEFAULTS = {
     "mvfxEmitterDef": "MVFX_DEFAULT_EMITTER_DEF",
     "mvfxGasDef": "MVFX_DEFAULT_GAS_DEF",
     "mvfxWaterDef": "MVFX_DEFAULT_WATER_DEF",
+    "mvfxCoverDef": "MVFX_DEFAULT_COVER_DEF",
 }
 
 
@@ -531,6 +534,7 @@ LAYOUTS = {
     5: "cf3b438811e7ce8f",
     6: "b125e4ebac50e7d4",
     7: "4faf0afe23932a5c",
+    8: "e5f424edf34373dd",
 }
 
 

@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "effect": {
     "emitters": [
       {
@@ -137,7 +137,10 @@
           "kind": "mvfx_sourceRange"
         },
         "events": 7,
-        "sortMode": "mvfx_sortBackToFront"
+        "sortMode": "mvfx_sortBackToFront",
+        "cover": {
+          "enable": true
+        }
       },
       {
         "capacity": 64,
@@ -580,6 +583,13 @@
         "capacityScale": 0.6,
         "rateScale": 0.7,
         "omitted": 8
+      }
+    ],
+    "covers": [
+      {
+        "direction": [0.3, 1.0, -0.7],
+        "size": 32,
+        "slices": 16
       }
     ]
   }

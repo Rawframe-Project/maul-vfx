@@ -456,6 +456,11 @@ mvfxCustomAttribute
     3   scaledOverLife  bool              = 00
     4   overLife        mvfxLifeCurve
 
+mvfxCoverCoupling
+    1   enable   bool  = 00
+    2   cover    i32   = 00000000
+    3   opacity  f32   = 00000000 mvfxEmitterDef.cover.opacity=0000803f
+
 mvfxEmitterDef
     1   capacity           i32                        = 00040000
     2   rate               f32                        = 00008042
@@ -518,6 +523,7 @@ mvfxEmitterDef
     59   sortMeasure  i32  = 00000000
     60   orientationMode  i32  = 00000000
     61  rateParameter      i32                        = ffffffff
+    62  cover  mvfxCoverCoupling
 
 mvfxQualityLevel
     1   capacityScale  f32  = 00000000
@@ -609,9 +615,16 @@ mvfxWaterDef
     17   closedWalls  u32  = 0f000000
     18   model  i32  = 00000000
 
+mvfxCoverDef
+    1   direction           f32[3]  = 000000000000803f00000000
+    2   directionParameter  i32     = ffffffff
+    3   size                i32     = 40000000
+    4   slices              i32     = 20000000
+
 mvfxEffectDef
     1   emitters       array mvfxEmitterDef    = 0000000000000000
     2   parameters     array f32[4]            = 0000000000000000
     3   qualityLevels  array mvfxQualityLevel  = 0000000000000000
     4   gases          array mvfxGasDef        = 0000000000000000
     5   waters         array mvfxWaterDef      = 0000000000000000
+    6   covers         array mvfxCoverDef      = 0000000000000000

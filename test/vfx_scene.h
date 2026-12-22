@@ -767,6 +767,14 @@ static inline void BuildScene(mvfxContext* context)
     emitters[0].color = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0.1f, 0.3f, 0.5f, 0.4f}, .max = {0.9f, 0.7f, 0.6f, 1.0f}};
     emitters[0].rate = 37.5f;
+    // Its particles shade each other.
+    emitters[0].cover.enable = true;
+    static mvfxCoverDef shade;
+    shade = mvfxDefaultCoverDef();
+    shade.direction[0] = 0.3f;
+    shade.direction[2] = -0.7f;
+    shade.size = 32;
+    shade.slices = 16;
     emitters[0].lifetime = mvfxMakeRangeSource(0.25f, 1.5f);
     emitters[1].capacity = 64;
     // Each emitter's quads turn their own way.
@@ -1098,6 +1106,8 @@ static inline void BuildScene(mvfxContext* context)
     mvfxEffectDef def = mvfxDefaultEffectDef();
     def.emitters = emitters;
     def.emitterCount = 5;
+    def.covers = &shade;
+    def.coverCount = 1;
     static const float beamEnd[4] = {3.0f, 1.0f, 2.0f, 0.0f};
     def.parameters = beamEnd;
     def.parameterCount = 1;

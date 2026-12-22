@@ -11,7 +11,8 @@ The words this library uses in its headers, code and documentation, with the mea
 | **capacity** | The most of something an object holds at once, fixed when it is made: particles, events, scene queries, births from events. |
 | **context** | The owner object: the host's allocator and task hooks, and the tables of everything made through it. |
 | **def** | The struct a creation takes, started from its default function, which sets its cookie. |
-| **effect** | A compiled def: emitters, gases, water surfaces, parameters, quality levels. Never changes after creation. |
+| **cover** | A map facing a light, of how much of it a body of particles hides from itself and from the ground. |
+| **effect** | A compiled def: emitters, gases, water surfaces, covers, parameters, quality levels. Never changes after creation. |
 | **emitter** | The part of an effect that spawns particles and decides how they live. |
 | **emitter view** | An effect's compiled emitter as a simulation elsewhere reads it (`mvfxEffect_GetEmitterView`). |
 | **event** | A record of what a particle did in a step: born, died, collided, tore, crossed water. |

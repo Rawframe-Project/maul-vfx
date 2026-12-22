@@ -139,7 +139,12 @@ static Scene NewScene(void)
     water.size[0] = 8;
     water.size[1] = 8;
     water.cellSize = 0.1f;
+    emitter.cover.enable = true;
+    mvfxCoverDef cover = mvfxDefaultCoverDef();
+    cover.size = 16;
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.covers = &cover;
+    effectDef.coverCount = 1;
     effectDef.emitters = &emitter;
     effectDef.emitterCount = 1;
     effectDef.parameters = s_parameter;
@@ -251,6 +256,12 @@ static void TestConstCallsRunNoHostCode(void)
     mvfxWaterSample waterSamples[MOST];
     ANSWERS(mvfxInstance_SampleWater(c, i, 0, points, MOST, waterSamples) == mvfx_success,
             "mvfxInstance_SampleWater");
+    mvfxCoverInfo coverInfo;
+    ANSWERS(mvfxInstance_GetCoverInfo(c, i, 0, &coverInfo) == mvfx_success && coverInfo.filled,
+            "mvfxInstance_GetCoverInfo");
+    mvfxCoverRead coverRead = {.format = mvfx_formatFloat32};
+    ANSWERS(mvfxInstance_ReadCover(c, i, 0, &coverRead, read, sizeof read) == mvfx_success,
+            "mvfxInstance_ReadCover");
     static mvfxEmitterView emitterView;
     ANSWERS(mvfxEffect_GetEmitterView(c, s.effect, 0, &emitterView) == mvfx_success,
             "mvfxEffect_GetEmitterView");

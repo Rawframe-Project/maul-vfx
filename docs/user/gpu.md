@@ -148,6 +148,7 @@ For the same reason a box collider's half sizes and a sphere's radius that an em
 - **Host modules and scene queries**, which are the program's code and its scene, on the CPU.
 - **Contacts beside anything that kills within a step** (kill rules, colliders that kill, an attractor's kill radius), and **contacts beside ribbons and beams**, whose order the CPU path's contacts depend on.
 - **Rigid particles beside anything that kills within a step.**
+- **Covers**, the shade of a body's particles on each other ([output](output.md#shade-within-a-body-and-under-it)).
 
 Rigid bodies that meet each other step in one workgroup, as the CPU path solves them in order, so they use one compute unit of the device.
 

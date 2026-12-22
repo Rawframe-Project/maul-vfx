@@ -87,12 +87,13 @@ return made;
 - [Order](#order)
 - [Quads for renderers without instancing](#quads-for-renderers-without-instancing)
 - [Lights](#lights)
+- [Shade within a body and under it](#shade-within-a-body-and-under-it)
 - [Bounds and draw order](#bounds-and-draw-order)
 - [More output](#more-output)
 
 ## Layouts
 
-A layout (`mvfxCreateLayout`) names the fields of a record, each at an offset with a format and a component count, and the stride between records. Fields cover what a particle is (position, size, colour, angle, orientation, velocity, age, flipbook frame, mesh index, custom attributes, serial), what its neighbors are ([interaction](interaction.md)), and what ribbon and quad vertices need (tangent, width, length, place along, side, face normal, corner). Formats are `float32`, `float16`, `unorm8`, `snorm8`, `unorm16`, `snorm16` and `uint32`.
+A layout (`mvfxCreateLayout`) names the fields of a record, each at an offset with a format and a component count, and the stride between records. Fields cover what a particle is (position, size, colour, angle, orientation, velocity, age, flipbook frame, mesh index, custom attributes, serial), what its neighbors are ([interaction](interaction.md)), how much of a light its body keeps from it ([below](#shade-within-a-body-and-under-it)), and what ribbon and quad vertices need (tangent, width, length, place along, side, face normal, corner). Formats are `float32`, `float16`, `unorm8`, `snorm8`, `unorm16`, `snorm16` and `uint32`.
 
 The library converts values itself, by integer arithmetic, so a record has the same bytes on every platform: half floats round to nearest even, and normalized integers clamp and round to nearest. A colour field in `unorm8` can be written as sRGB; `mvfxGetSrgbSteps` gives the exact thresholds for a GPU path that must write the same bytes.
 
@@ -118,6 +119,17 @@ A refused output call gives counts of 0 and zeroes the buffers it was given over
 ## Lights
 
 `mvfxInstance_WriteLights` writes the lights an emitter's particles carry (`mvfxLightDef`): every n-th particle by serial carries one, its colour the particle's own times an intensity, its radius a base plus a share of the particle's size. A buffer of n lights takes the first n, so a renderer bounds its light count by its buffer.
+
+## Shade within a body and under it
+
+A thick plume is dark on the side away from the sun because its own particles stand in the light. An effect lists maps for this (`mvfxEffectDef.covers`, each from `mvfxDefaultCoverDef`), each facing one light far away, and an emitter names the one its particles are in (`cover`, a `mvfxCoverCoupling`). Emitters that name the same map shade each other. How much a particle hides at its middle is `cover.opacity` times its alpha.
+
+- **Within the body**, the record field `cover` is the optical depth between a particle and the light, 1 float. The light that reaches it is `exp(-cover)`, by which the shader multiplies the light's colour. A program that finds the plume too dark scales the depth, not the light, so that its edge stays lit.
+- **On the ground**, `mvfxInstance_ReadCover` writes what the whole body hides, two values a cell, for a two-channel texture of `float16` or `float32`, and `mvfxInstance_GetCoverInfo` says where the map lies in the world. A shader takes a point's offset from `corner` along `edgeX` and `edgeY` for its place on the map, samples with a clamped address (the border is empty), and keeps `exp(-r)` of the light, `r` the first value. The second over the first is the body's mean distance along the light, as a share of `away`: a point nearer the light than that lies within the body or before it, and gets less of the shadow or none.
+
+The map holds the body as the last step left it. A light that turns reads an instance parameter (`directionParameter`). A cell keeps its size and its place on a lattice fixed in the world while the body moves slowly, so the shadow does not swim.
+
+The map tells apart what its cells and slices do: with the default 64 by 64 cells in 32 slices, the light left a particle is within about 0.05 of the sum over every particle before it, root mean square, for bodies of particles wider than a cell. Dust finer than a cell has its neighborhood's light, right on average. An effect without a map does and holds nothing for this. With one, an instance holds `size` x `size` x `slices` words (512 KiB by default), and each step draws every particle's disc into two slices: 1,900 particles, each up to a third of the plume wide, take about 0.3 ms on one core of a desktop CPU. The GPU part does not run it yet.
 
 ## Bounds and draw order
 

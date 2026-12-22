@@ -13,6 +13,7 @@ makes a default from constants, computing no float:
     mvfxDefaultLayoutDef
     mvfxDefaultMeshDef
     mvfxDefaultWaterDef
+    mvfxDefaultCoverDef
 
 reports a stored count, tick, flag, identity, name or the version, computing no float:
     mvfxGetVersion

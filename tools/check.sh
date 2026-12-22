@@ -243,10 +243,19 @@ build fuzz --target fuzz_file fuzz_step test_golden
 for target in "$out"/check-fuzz/fuzz_*; do
     name=$(basename "$target")
     corpus=$out/corpus/$name
-    mkdir -p "$corpus"
-    tar -xzf "test/corpus/$name.tar.gz" -C "$corpus"
+    committed=$out/corpus/$name-committed
+    rm -rf "$committed"
+    mkdir -p "$corpus" "$committed"
+    tar -xzf "test/corpus/$name.tar.gz" -C "$committed"
+    # The committed seeds alone first: a target of which none makes an
+    # effect fails here.
+    "$target" -runs=0 "$committed" >"$out/$name.log" 2>&1 ||
+        {
+            tail -30 "$out/$name.log"
+            exit 1
+        }
     [ "$name" = fuzz_file ] && "$out/check-fuzz/test_golden" --seeds "$corpus" >/dev/null
-    "$target" -max_total_time=$fuzz_seconds "$corpus" >"$out/$name.log" 2>&1 ||
+    "$target" -max_total_time=$fuzz_seconds "$corpus" "$committed" >"$out/$name.log" 2>&1 ||
         {
             tail -30 "$out/$name.log"
             exit 1
