@@ -14,6 +14,7 @@
 #include "force.h"
 #include "gas_splat.h"
 #include "rigid_shape.h"
+#include "way.h"
 
 #include "maul-vfx/instance.h"
 #include "maul-vfx/plan.h"
@@ -129,14 +130,6 @@ typedef struct mvfxPlexusRoom
     int32_t* links;
     int32_t linkCount;
 } mvfxPlexusRoom;
-
-// What a distance curve owes at an instance's start (distanceCarry). The half
-// keeps a whole number of births a stretch away from where the curve falls to
-// 0, however its rate and period round. The sliver, far under a tick's way,
-// does so for every other fraction: a birth due exactly there would come a
-// stretch late where a step's sum rounds down. The carry keeps both, through
-// any travel or rate the host sets.
-#define MVFX_CURVED_CARRY (0.5 + 0x1p-20)
 
 typedef struct mvfxEmitterState
 {
@@ -315,13 +308,12 @@ typedef struct mvfxEmitterState
     // how many it takes, and the next of those to be born.
     double distanceCarry;
     double distanceDelta;
-    // With a distance curve: where in its stretch the step starts, and the
-    // births the stretch owes by there, unscaled.
-    double distanceAt;
-    double distanceBefore;
     double distanceSkip;
     uint64_t distanceTake;
     uint64_t distanceNext;
+    // With a distance curve its count along the way, in place of the first
+    // two.
+    mvfxWayCursor way;
 } mvfxEmitterState;
 
 // Where an instance is: its origin, rotation (x, y, z, w) and scale.

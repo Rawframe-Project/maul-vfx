@@ -54,7 +54,8 @@ integrate: collide depth direction effect elementary event force gas_api instanc
 host_module: appearance effect instance random rigid_shape
 hull: allocator
 appearance: effect gradient instance life over_life
-instance: allocator collide cover depth effect force gas gas_pressure gas_splat kill rigid_shape
+way: curve_integral effect
+instance: allocator collide cover depth effect force gas gas_pressure gas_splat kill rigid_shape way
 death_heap: invariant
 spawn: direction instance random
 space: force instance

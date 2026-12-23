@@ -270,20 +270,28 @@ static bool InBeats(const Scene* scene, int32_t want, float first)
     return same;
 }
 
-static void TestDistanceCurve(void)
+// The curve falls from 1 to 0 within one of its baked samples.
+static const mvfxCurveKey s_beat[4] = {
+    {.time = 0.0f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+    {.time = 0.5f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+    {.time = 0.501f, .value = 0.0f, .interpolation = mvfx_interpolationLinear},
+    {.time = 1.0f, .value = 0.0f, .interpolation = mvfx_interpolationLinear}};
+
+// An emitter of four births a stretch of 2 units, all in its first half.
+static mvfxEmitterDef Beating(void)
 {
-    // The curve falls from 1 to 0 within one of its baked samples.
-    static const mvfxCurveKey keys[4] = {
-        {.time = 0.0f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
-        {.time = 0.5f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
-        {.time = 0.501f, .value = 0.0f, .interpolation = mvfx_interpolationLinear},
-        {.time = 1.0f, .value = 0.0f, .interpolation = mvfx_interpolationLinear}};
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
     emitter.rate = 0.0f;
     emitter.ratePerDistance = 4.0f;
-    emitter.distanceCurve = (mvfxCurve){keys, 4, mvfx_tangentsGiven};
+    emitter.distanceCurve = (mvfxCurve){s_beat, 4, mvfx_tangentsGiven};
     emitter.distancePeriod = 2.0f;
     emitter.lifetime = mvfxMakeRangeSource(100.0f, 100.0f);
+    return emitter;
+}
+
+static void TestDistanceCurve(void)
+{
+    mvfxEmitterDef emitter = Beating();
 
     // Nine units and a half in steps of 1/60 and of 1/12 of a second.
     for (int32_t way = 0; way < 2; ++way)
@@ -299,31 +307,120 @@ static void TestDistanceCurve(void)
         CHECK(InBeats(&scene, 20, 0.125f), "four a stretch, all in its first half");
         mvfxDestroyContext(scene.context);
     }
+}
 
-    // Two and a half a stretch: every fifth is due where the curve falls to
-    // 0, and stays there in steps of any length. An instance whose curve is
-    // 0 everywhere has no births ahead.
-    static const float uneven[13] = {0.2f, 0.6f, 1.0f, 2.4f, 2.8f, 4.2f, 4.6f,
-                                     5.0f, 6.4f, 6.8f, 8.2f, 8.6f, 9.0f};
-    emitter.ratePerDistance = 2.5f;
-    for (int32_t steps = 1; steps <= 400; steps += 7)
+static void TestUnevenBeats(void)
+{
+    mvfxEmitterDef emitter = Beating();
+    // Counts a stretch that are no whole number: 2.5 and 4.7 owe some birth
+    // where the curve falls to 0, 1.3 and 7.7 all but one as floats round.
+    // Steps of any length give each where one step does.
+    static const float rates[4] = {2.5f, 4.7f, 1.3f, 7.7f};
+    for (int32_t r = 0; r < 4; ++r)
     {
-        Scene scene = NewScene(&emitter);
-        for (int32_t s = 1; s <= steps; ++s)
+        static float whole[256];
+        int32_t count = 0;
+        emitter.ratePerDistance = rates[r];
+        for (int32_t steps = 1; steps <= 700; steps += steps < 20 ? 1 : 37)
         {
-            MoveTo(&scene, 9.5 * (double)s / (double)steps, 0.0, 0.0, false);
-            CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 16) == mvfx_success,
+            Scene scene = NewScene(&emitter);
+            for (int32_t s = 1; s <= steps; ++s)
+            {
+                MoveTo(&scene, 61.7 * (double)s / (double)steps, 0.0, 0.0, false);
+                CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 16) ==
+                          mvfx_success,
+                      "step");
+            }
+            for (int32_t k = 0; steps == 1 && k < Read(&scene); ++k)
+            {
+                whole[k] = s_particles[k].position[0];
+                count = k + 1;
+            }
+            CHECK(count >= 40 && AtPlaces(&scene, whole, count), "none a stretch late");
+            mvfxDestroyContext(scene.context);
+        }
+    }
+
+    // Two gaps a stretch: a birth due where the first begins, whose place
+    // solved from the curve's integral alone rounds to where it ends.
+    const mvfxCurveKey gaps[7] = {
+        {.time = 0.0f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.149854511f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.151854515f, .value = 0.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.494237691f, .value = 0.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.49623769f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.749072194f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.751072168f, .value = 0.0f, .interpolation = mvfx_interpolationLinear}};
+    emitter.ratePerDistance = 7.5f;
+    emitter.distanceCurve = (mvfxCurve){gaps, 7, mvfx_tangentsGiven};
+    Scene gap = NewScene(&emitter);
+    CHECK(mvfxInstance_SetTravel(gap.context, gap.instance, 2e6) == mvfx_success, "set");
+    MoveTo(&gap, 32.0, 0.0, 0.0, false);
+    CHECK(mvfxContext_StepTicks(gap.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
+    CHECK(Read(&gap) > 88 && fabsf(s_particles[87].position[0] - 28.3f) <= 0.01f,
+          "where the gap begins");
+    mvfxDestroyContext(gap.context);
+    emitter.distanceCurve = (mvfxCurve){s_beat, 4, mvfx_tangentsGiven};
+
+    // A travel set where the steps before end at another rounding of one
+    // place: the fourth birth from there on is due where the curve falls.
+    emitter.ratePerDistance = 4.0f;
+    for (int32_t steps = 1; steps <= 40; ++steps)
+    {
+        Scene set = NewScene(&emitter);
+        double x = 0.0;
+        for (int32_t s = 0; s <= steps; ++s)
+        {
+            x += s < steps ? 0.5 / (double)steps : 1.5;
+            if (s == steps)
+            {
+                CHECK(mvfxInstance_SetTravel(set.context, set.instance, 0.125) == mvfx_success,
+                      "set");
+            }
+            MoveTo(&set, x, 0.0, 0.0, false);
+            CHECK(mvfxContext_StepTicks(set.context, MVFX_TICKS_PER_SECOND / 16) == mvfx_success,
                   "step");
         }
-        CHECK(AtPlaces(&scene, uneven, 13), "none a stretch late");
-        mvfxDestroyContext(scene.context);
+        CHECK(Read(&set) == 6, "two, then four");
+        mvfxDestroyContext(set.context);
     }
-    emitter.distanceCurve = (mvfxCurve){&keys[3], 1, mvfx_tangentsGiven};
+
+    // Far along the way, where its sums round most: 2.5 a stretch, counted
+    // in each stretch's second half, for five minutes at 60 steps a second.
+    // A travel set in between starts each time from another sum of steps.
+    emitter.ratePerDistance = 2.5f;
+    emitter.lifetime = mvfxMakeRangeSource(0.1f, 0.1f);
+    for (int32_t again = 0; again < 2; ++again)
+    {
+        Scene far = NewScene(&emitter);
+        bool counted = mvfxInstance_SetTravel(far.context, far.instance, 2e6) == mvfx_success;
+        for (int32_t s = 1; s <= 18000 && counted; ++s)
+        {
+            MoveTo(&far, 0.1 * (double)s, 0.0, 0.0, false);
+            counted =
+                mvfxContext_StepTicks(far.context, MVFX_TICKS_PER_SECOND / 60) == mvfx_success;
+            mvfxEmitterStats stats;
+            counted = counted && mvfxInstance_GetEmitterStats(far.context, far.instance, 0,
+                                                              &stats) == mvfx_success;
+            uint64_t stretches = (uint64_t)(s / 20) + 1;
+            counted = counted && (s % 20 != 15 || stats.owed == (stretches * 5 + 1) / 2);
+            if (again == 1 && s % 20 == 17)
+            {
+                counted = counted &&
+                          mvfxInstance_SetTravel(far.context, far.instance, 1.7) == mvfx_success;
+            }
+        }
+        CHECK(counted, "none late after a long way");
+        mvfxDestroyContext(far.context);
+    }
+    emitter.lifetime = mvfxMakeRangeSource(100.0f, 100.0f);
+
+    emitter.distanceCurve = (mvfxCurve){&s_beat[3], 1, mvfx_tangentsGiven};
     Scene silent = NewScene(&emitter);
     CHECK(mvfxContext_StepTicks(silent.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
     CHECK(mvfxInstance_IsFinished(silent.context, silent.instance), "finished");
     mvfxDestroyContext(silent.context);
-    emitter.distanceCurve = (mvfxCurve){keys, 4, mvfx_tangentsGiven};
+    emitter.distanceCurve = (mvfxCurve){s_beat, 4, mvfx_tangentsGiven};
 
     // Four a stretch of a length and a rate that no float holds: they stay
     // four in each, not three and one late.
@@ -342,7 +439,11 @@ static void TestDistanceCurve(void)
     mvfxDestroyContext(wheel.context);
     emitter.distancePeriod = 2.0f;
     emitter.ratePerDistance = 4.0f;
+}
 
+static void TestTravel(void)
+{
+    mvfxEmitterDef emitter = Beating();
     // The host's travel sets the place in the stretch, from either side of
     // 0 and however far; a teleport adds nothing, and a restart begins anew.
     static const double travels[3] = {1.5, -0.5, 2e6 + 1.5};
@@ -622,6 +723,8 @@ int main(void)
     TestTurnAndScale();
     TestDistance();
     TestDistanceCurve();
+    TestUnevenBeats();
+    TestTravel();
     TestHugeJumps();
     TestInheritedVelocity();
     TestRebase();

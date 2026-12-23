@@ -141,23 +141,6 @@ MVFX_NODISCARD static bool IsSpawning(const mvfxInstance* instance,
            (emitter->loops == 0 || tick <= LoopStart(emitter, (uint64_t)emitter->loops));
 }
 
-// The share of the step's way at which a distance curve has owed reach
-// births, unscaled, since the stretch the step starts in began.
-static double CurvedShare(const mvfxInstance* instance, int32_t emitter, double reach)
-{
-    const mvfxCompiledEmitter* compiled = &instance->effect->emitters[emitter];
-    const mvfxRateCurve* curve = compiled->distanceCurve;
-    // A birth at a stretch's very end is that stretch's.
-    double stretches = ceil(reach / compiled->periodIntegral) - 1.0;
-    stretches = stretches > 0.0 ? stretches : 0.0;
-    double whole = curve->integral.cumulative[MVFX_CURVE_SAMPLES - 1];
-    double rest = (reach - stretches * compiled->periodIntegral) / compiled->distancePeriod;
-    double age =
-        mvfxCurveIntegralTime(&curve->table, &curve->integral, rest < whole ? rest : whole);
-    double place = (stretches + (age > 0.0 ? age : 0.0)) * compiled->distancePeriod;
-    return (place - instance->emitters[emitter].distanceAt) / instance->stepDistance;
-}
-
 // The tick of the next distance birth the step takes, passing over those
 // that fall where the emitter does not spawn; MVFX_NO_TICK when none is
 // left. The loop is bounded by the step's take, at most the capacity.
@@ -171,13 +154,9 @@ static int64_t PeekDistance(const mvfxInstance* instance, int32_t emitter, mvfxB
         // The birth's place along the step: where carry plus its share of
         // the step's integral reaches its index in the step plus 1.
         double index = state->distanceSkip + (double)births->distanceNext;
-        double owed = index + 1.0 - state->distanceCarry;
-        double share = owed / state->distanceDelta;
-        if (compiled->distanceCurve != nullptr)
-        {
-            share = CurvedShare(instance, emitter,
-                                owed / (double)state->rate.scale + state->distanceBefore);
-        }
+        double share = compiled->distanceCurve != nullptr
+                           ? mvfxWayShare(compiled, &state->way, index + 1.0)
+                           : (index + 1.0 - state->distanceCarry) / state->distanceDelta;
         share = share < 1.0 ? share : 1.0;
         int64_t tick = instance->stepStart + (int64_t)ceil(share * (double)span);
         tick = tick <= instance->stepStart ? instance->stepStart + 1 : tick;
@@ -342,38 +321,22 @@ void mvfxScaleRate(mvfxInstance* instance, int32_t emitter)
                                .integral = integral};
 }
 
-// The births a distance curve owes over the step, unscaled: its integral
-// from where in a stretch the step starts, which the state notes.
-static double CurvedBirths(const mvfxInstance* instance, const mvfxCompiledEmitter* compiled,
-                           mvfxEmitterState* state)
-{
-    const mvfxRateCurve* curve = compiled->distanceCurve;
-    double period = compiled->distancePeriod;
-    double at = instance->travel - floor(instance->travel / period) * period;
-    // Rounding may leave the quotient a stretch off.
-    at = at > 0.0 && at < period ? at : 0.0;
-    double end = (at + instance->stepDistance) / period;
-    double stretches = floor(end);
-    state->distanceAt = at;
-    state->distanceBefore =
-        period * mvfxCurveIntegralAt(&curve->table, &curve->integral, at / period);
-    double by = stretches * compiled->periodIntegral +
-                period * mvfxCurveIntegralAt(&curve->table, &curve->integral, end - stretches);
-    return by > state->distanceBefore ? by - state->distanceBefore : 0.0;
-}
-
 void mvfxPlanDistance(mvfxInstance* instance, int32_t emitter)
 {
     const mvfxCompiledEmitter* compiled = &instance->effect->emitters[emitter];
     mvfxEmitterState* state = &instance->emitters[emitter];
-    double births = compiled->distanceCurve == nullptr
-                        ? instance->stepDistance * (double)compiled->ratePerDistance
-                        : CurvedBirths(instance, compiled, state);
-    state->distanceDelta = births * (double)state->rate.scale;
+    state->distanceDelta =
+        instance->stepDistance * (double)compiled->ratePerDistance * (double)state->rate.scale;
     state->distanceSkip = 0.0;
     state->distanceTake = 0;
     state->distanceNext = 0;
     double owed = floor(state->distanceCarry + state->distanceDelta);
+    if (compiled->distanceCurve != nullptr)
+    {
+        mvfxCountWay(compiled, &state->way, instance->travel, instance->stepDistance,
+                     (double)state->rate.scale);
+        owed = state->way.owed;
+    }
     if (!(owed >= 1.0))
     {
         return;
@@ -397,6 +360,7 @@ void mvfxPlanDistance(mvfxInstance* instance, int32_t emitter)
 void mvfxEndDistance(mvfxInstance* instance, int32_t emitter)
 {
     mvfxEmitterState* state = &instance->emitters[emitter];
+    mvfxEndWay(&state->way);
     double total = state->distanceCarry + state->distanceDelta;
     // The fraction past the last birth; none after a jump too long for a
     // binary64 to hold one.
@@ -430,6 +394,13 @@ MVFX_NODISCARD static bool SourceMayWrite(const mvfxInstance* instance, int32_t 
            mvfxHasBirthsAhead(instance, source);
 }
 
+// Whether the way an emitter goes may owe births.
+MVFX_NODISCARD static bool OwesAlong(const mvfxCompiledEmitter* emitter)
+{
+    return emitter->ratePerDistance > 0.0f &&
+           (emitter->distanceCurve == nullptr || emitter->periodIntegral > 0.0);
+}
+
 bool mvfxHasBirthsAhead(const mvfxInstance* instance, int32_t emitter)
 {
     const mvfxCompiledEmitter* compiled = &instance->effect->emitters[emitter];
@@ -452,9 +423,7 @@ bool mvfxHasBirthsAhead(const mvfxInstance* instance, int32_t emitter)
     {
         return false;
     }
-    bool travels = compiled->ratePerDistance > 0.0f &&
-                   (compiled->distanceCurve == nullptr || compiled->periodIntegral > 0.0);
-    if (travels || compiled->beam.enable)
+    if (OwesAlong(compiled) || compiled->beam.enable)
     {
         // It spawns whenever the instance moves, or strikes its beam again.
         return true;

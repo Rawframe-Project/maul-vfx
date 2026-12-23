@@ -118,6 +118,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/water.c
     src/water_api.c
     src/water_step.c
+    src/way.c
     src/water_shallow.c
     src/water_ground.c
     src/water_couple.c
