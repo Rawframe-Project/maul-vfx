@@ -9,25 +9,60 @@
 fn update(@builtin(global_invocation_id) id: vec3<u32>) {
     let live = counts[0];
     for (var i = id.x; i < live; i += params.modes.z * 64u) {
-        moveLive(i);
+        var m = Move();
+        if (moveLive(i, &m)) {
+            settleLive(i, m, unmet(m.inverseLife, m.death));
+        }
     }
 }
 
-// A live particle shifted with the anchor and moved over the plan; whether
-// it outlives the plan. One whose life ends within the plan is taken out
+// Update for an emitter whose particles collide.
+@compute @workgroup_size(64, 1, 1)
+fn updateColliding(@builtin(global_invocation_id) id: vec3<u32>) {
+    let live = counts[0];
+    for (var i = id.x; i < live; i += params.modes.z * 64u) {
+        _ = collideLive(i);
+    }
+}
+
+// Update for the particles a liquid gas carries, apart since they follow
+// the colliders a second time, which no other emitter runs.
+@compute @workgroup_size(64, 1, 1)
+fn updateCarried(@builtin(global_invocation_id) id: vec3<u32>) {
+    let live = counts[0];
+    for (var i = id.x; i < live; i += params.modes.z * 64u) {
+        moveCarried(i);
+    }
+}
+
+// A live particle's move over the plan before it meets anything: its place
+// from the anchor after and those its forces take it to, its life, and how
+// it touches a water surface.
+struct Move {
+    start: vec3<f32>,
+    place: vec3<f32>,
+    velocity: vec3<f32>,
+    birth: vec2<u32>,
+    death: vec2<u32>,
+    inverseLife: f32,
+    touch: Touch,
+}
+
+// A live particle shifted with the anchor and moved over the plan; false
+// for one another pass moves, or whose life ends. One whose life ends within the plan is taken out
 // unmoved, as the CPU path takes the ended out before the moves: it dies
 // where the step found it, marked LIVE_ENDED.
 // The alive word's bits: kept (bit 0), and taken out unmoved, ended before
 // the moves (bit 1), which the ribbons pass tells from killed.
 const LIVE_ENDED: u32 = 2u;
 
-fn moveLive(i: u32) {
+fn moveLive(i: u32, m: ptr<function, Move>) -> bool {
     let c = params.counts.x;
     let ending = liveDeath(i);
     if (!outlives(ending.x, ending.y)) {
         source[params.words.alive * c + i] = LIVE_ENDED;
         noteFacts(i, EVENT_ENDED, Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0)), 0.0);
-        return;
+        return false;
     }
     let start = readVector(0u, i, params.words.place) + params.shift.xyz;
     if (unitPoints() > 1u || params.rigid.y > 0u || params.liquid.x != 0u) {
@@ -35,7 +70,7 @@ fn moveLive(i: u32) {
         // here, moved by the unit pass (sim/units.wgsl), the rigid pass
         // (sim/rigid.wgsl) or the liquid's passes (liquid.wgsl) after.
         holdUnitPoint(i, start);
-        return;
+        return false;
     }
     var a = vec3<f32>(0.0);
     var wind = 0.0;
@@ -58,29 +93,46 @@ fn moveLive(i: u32) {
     let v0 = limitSpeed(carried, age, params.angular.z);
     // The water's lift last: solved with the move it makes.
     waterLift(touch, v0, f.y, f.z, &a);
-    var p = moveByModules(start, start + v0 * f.y + a * f.z, age, seconds);
-    var v = v0 * f.x + a * f.y;
-    let fate = meet(start, &p, &v, birth, inverseLife, death);
-    v = holdSpeed(v);
+    (*m).start = start;
+    (*m).place = moveByModules(start, start + v0 * f.y + a * f.z, age, seconds);
+    (*m).velocity = v0 * f.x + a * f.y;
+    (*m).birth = birth;
+    (*m).death = death;
+    (*m).inverseLife = inverseLife;
+    (*m).touch = touch;
+    return true;
+}
+
+// Moves live particle i and meets the colliders; as moveLive.
+fn collideLive(i: u32) -> bool {
+    var m = Move();
+    if (!moveLive(i, &m)) {
+        return false;
+    }
+    var place = m.place;
+    var velocity = m.velocity;
+    let fate = meet(m.start, &place, &velocity, m.birth, m.inverseLife, m.death);
+    m.place = place;
+    m.velocity = velocity;
+    settleLive(i, m, fate);
+    return true;
+}
+
+// Stores live particle i after its move and what it met.
+fn settleLive(i: u32, m: Move, fate: Fate) {
+    let c = params.counts.x;
+    let start = m.start;
+    let p = m.place;
+    let birth = m.birth;
+    let v = holdSpeed(m.velocity);
     // A crossing of the water surface after the collisions, as the
     // core's MoveParticle meets it.
-    let crossing = waterMeet(touch, start, p);
+    let crossing = waterMeet(m.touch, start, p);
     noteFacts(i, select(0u, EVENT_CONTACT, fate.contacted) | select(0u, EVENT_CROSSED, crossing.crossed),
-              fate.first, inverseLife);
+              fate.first, m.inverseLife);
     noteCrossing(i, crossing);
-    var placed = p;
-    if (params.liquid.w != NONE) {
-        // A liquid gas's particle (the core's mvfxMoveGridLiquid): moved
-        // by the velocity the gas gave it, followed along the colliders.
-        placed = start + carried * seconds;
-        if (params.collisionHead.z != 0u) {
-            var way = placed - start;
-            var first = Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-            _ = collideWith(start, &placed, &way, &first, vec4<f32>(0.0));
-        }
-    }
     for (var k = 0u; k < 3u; k++) {
-        source[(params.words.place + k) * c + i] = bitcast<u32>(placed[k]);
+        source[(params.words.place + k) * c + i] = bitcast<u32>(p[k]);
         source[(params.words.velocity + k) * c + i] = bitcast<u32>(v[k]);
     }
     let collisions = params.words.collisions;
@@ -103,6 +155,27 @@ fn moveLive(i: u32) {
     source[params.words.alive * c + i] =
         select(0u, 1u, outlives(fate.death.x, fate.death.y) && !fate.killed && !poured &&
                            !killed(start, p, v, ageTicks, contacts));
+}
+
+// A liquid gas's particle (the core's mvfxMoveGridLiquid): moved as any
+// other, then placed by the velocity the gas gave it, followed along the
+// colliders.
+fn moveCarried(i: u32) {
+    let c = params.counts.x;
+    let start = readVector(0u, i, params.words.place) + params.shift.xyz;
+    let way = readVector(0u, i, params.words.velocity) * secondsOf(vec2<u32>(params.counts.z, 0u));
+    if (!collideLive(i) || params.liquid.w == NONE) {
+        return;
+    }
+    var placed = start + way;
+    if (params.collisionHead.z != 0u) {
+        var along = placed - start;
+        var first = Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0));
+        _ = collideWith(start, &placed, &along, &first, vec4<f32>(0.0));
+    }
+    for (var k = 0u; k < 3u; k++) {
+        source[(params.words.place + k) * c + i] = bitcast<u32>(placed[k]);
+    }
 }
 
 // A live unit's point at the plan's start: its place shifted with the

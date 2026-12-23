@@ -830,7 +830,9 @@ bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p, mvf
                          uint32_t groups)
 {
     static const uint32_t none[4] = {0};
-    return mvfxRecordSimDispatch(sim, emitter, emitter->passes[p], kernel, groups, none);
+    return mvfxRecordSimDispatch(sim, emitter, emitter->passes[p],
+                                 mvfxFormOf(&sim->views[emitter - sim->emitters], kernel), groups,
+                                 none);
 }
 
 bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,

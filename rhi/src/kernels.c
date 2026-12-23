@@ -198,6 +198,14 @@ static const Kernel s_kernels[MVFX_KERNEL_COUNT] = {
     {mvfx_containerSurfaceMesh, "meshRefuse"},
     {mvfx_containerSurfaceMesh, "meshIndices"},
     {mvfx_containerSim, "scatterBirths"},
+    {mvfx_containerSim, "killRigidBirths"},
+    {mvfx_containerSim, "scatterRigidBirths"},
+    {mvfx_containerSim, "eventRigidWrite"},
+    {mvfx_containerSim, "updateCarried"},
+    {mvfx_containerSim, "updateColliding"},
+    {mvfx_containerSim, "killCollidingBirths"},
+    {mvfx_containerSim, "scatterCollidingBirths"},
+    {mvfx_containerSim, "eventCollidingWrite"},
 };
 
 // How far a kernel's pipeline is: nobody asked for it, it waits for room

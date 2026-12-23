@@ -21,4 +21,11 @@ MVFX_NODISCARD bool mvfxMeetsBodies(const mvfxEmitterView* view);
 mvfxResult mvfxAddKernelNeeds(const mvfxContext* context, mvfxEffectId effect,
                               bool needs[MVFX_KERNEL_COUNT]);
 
+// The form of a kernel an emitter runs: update and those of the births
+// have one for particles that collide (updateColliding and the like), one
+// for rigid emitters' births (killRigidBirths and the like), and update one
+// for the particles a liquid gas carries (updateCarried); the kernel itself
+// for any other emitter, and for a kernel without forms.
+mvfxKernel mvfxFormOf(const mvfxEmitterView* view, mvfxKernel kernel);
+
 #endif

@@ -370,6 +370,10 @@ static void TestEffects(void)
     mvfxDestroyGpuSim(sim);
     CHECK(AskFor(&gpu, kernels, context, &ribbon, &effect) == 5, "a ribbon's beside them");
     CHECK(AskFor(&gpu, kernels, context, &events, &effect) == 4, "the events' beside them");
+    // The rigid step, and its own forms of the two kernels of births.
+    mvfxEmitterDef rigid = sprites;
+    rigid.rigid = (mvfxRigidDef){.enable = true, .density = 500.0f, .substeps = 4};
+    CHECK(AskFor(&gpu, kernels, context, &rigid, &effect) == 3, "a rigid body's beside them");
     // A new object has none of them.
     mvfxDestroyGpu(kernels);
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "another object");

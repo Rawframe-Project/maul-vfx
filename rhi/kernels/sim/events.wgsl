@@ -388,20 +388,19 @@ fn writeLiveEvents(i: u32, g: vec4<u32>, at: ptr<function, vec4<u32>>) {
     }
 }
 
-// Birth j's events of its groups, at their places.
-fn writeBirthEvents(j: u32, g: vec4<u32>, at: ptr<function, vec4<u32>>) {
+// The events of birth j, as one of the born functions made it, of its groups,
+// at their places.
+fn writeBirthEvents(j: u32, made: Birth, g: vec4<u32>, at: ptr<function, vec4<u32>>) {
     let b0 = birthWord(j, 0u);
     let b1 = birthWord(j, 1u);
-    var born = vec3<f32>(0.0);
-    var bornVelocity = vec3<f32>(0.0);
-    var place = vec3<f32>(0.0);
-    var velocity = vec3<f32>(0.0);
-    var turning = Turning();
-    let fate = bornFacts(j, &born, &bornVelocity, &place, &velocity, &turning);
+    let born = made.born;
+    let place = made.place;
+    let velocity = made.velocity;
+    let fate = made.fate;
     var birth = vec2<u32>(0u);
     var death = vec2<u32>(0u);
     birthTicks(b0, b1, &birth, &death);
-    var e = Event(EVENT_BIRTH, false, birthSerial(j), b0.z, b0.z, born, bornVelocity, vec3<f32>(0.0),
+    var e = Event(EVENT_BIRTH, false, birthSerial(j), b0.z, b0.z, born, made.bornVelocity, vec3<f32>(0.0),
                   bornColor(j), bornSize(j), birth, bitcast<f32>(b1.y));
     if (writes(EVENT_BIRTH)) {
         writeEvent((*at).z, e);
@@ -457,8 +456,74 @@ fn eventWrite(@builtin(local_invocation_index) local: u32,
     if (!scans()) {
         return;
     }
+    var mine = eventPlaces(local, group.x);
+    for (var k = 0u; k < ITEMS; k++) {
+        let e = mine.first + k;
+        if (writesAny(k, &mine)) {
+            var made = Birth();
+            if (e >= mine.live) {
+                made = bornFree(e - mine.live);
+            }
+            writeElement(e, k, &mine, made);
+        }
+    }
+}
+
+// Event write for an emitter whose particles collide.
+@compute @workgroup_size(256, 1, 1)
+fn eventCollidingWrite(@builtin(local_invocation_index) local: u32,
+                        @builtin(workgroup_id) group: vec3<u32>) {
+    if (!scans()) {
+        return;
+    }
+    var mine = eventPlaces(local, group.x);
+    for (var k = 0u; k < ITEMS; k++) {
+        let e = mine.first + k;
+        if (writesAny(k, &mine)) {
+            var made = Birth();
+            if (e >= mine.live) {
+                made = bornColliding(e - mine.live);
+            }
+            writeElement(e, k, &mine, made);
+        }
+    }
+}
+
+// Event write for a rigid emitter.
+@compute @workgroup_size(256, 1, 1)
+fn eventRigidWrite(@builtin(local_invocation_index) local: u32,
+                   @builtin(workgroup_id) group: vec3<u32>) {
+    if (!scans()) {
+        return;
+    }
+    var mine = eventPlaces(local, group.x);
+    for (var k = 0u; k < ITEMS; k++) {
+        let e = mine.first + k;
+        if (writesAny(k, &mine)) {
+            var made = Birth();
+            if (e >= mine.live) {
+                made = bornRigid(e - mine.live);
+            }
+            writeElement(e, k, &mine, made);
+        }
+    }
+}
+
+// An invocation's elements in the lists: the first, the live particles',
+// how many each has in each group, which crossed a surface (a bit each),
+// and the places the next go to.
+struct EventPlaces {
+    first: u32,
+    live: u32,
+    counts: array<vec4<u32>, ITEMS>,
+    crossed: u32,
+    at: vec4<u32>,
+    crossingAt: u32,
+}
+
+fn eventPlaces(local: u32, block: u32) -> EventPlaces {
     let live = counts[1];
-    let first = group.x * BLOCK + local * ITEMS;
+    let first = block * BLOCK + local * ITEMS;
     var mine: array<vec4<u32>, ITEMS>;
     var sum = vec4<u32>(0u);
     // Its elements' crossings, a bit each, and how many.
@@ -473,44 +538,50 @@ fn eventWrite(@builtin(local_invocation_index) local: u32,
     }
     var at = vec4<u32>(0u);
     for (var g = 0u; g < 4u; g++) {
-        at[g] = counts[30u + g] + events[eventBlocks() + SCAN_GROUPS * group.x + g] +
+        at[g] = counts[30u + g] + events[eventBlocks() + SCAN_GROUPS * block + g] +
                 exclusiveScan(local, sum[g]);
     }
-    var crossingAt = events[eventBlocks() + SCAN_GROUPS * group.x + 4u] +
+    var crossingAt = events[eventBlocks() + SCAN_GROUPS * block + 4u] +
                      exclusiveScan(local, crossings);
-    for (var k = 0u; k < ITEMS; k++) {
-        let e = first + k;
-        let g = mine[k];
-        if (g.x + g.y + g.z + g.w > 0u) {
-            if (e < live) {
-                writeLiveEvents(e, g, &at);
-            } else {
-                writeBirthEvents(e - live, g, &at);
-            }
+    return EventPlaces(first, live, mine, crossed, at, crossingAt);
+}
+
+// Whether element k writes an event or a crossing.
+fn writesAny(k: u32, mine: ptr<function, EventPlaces>) -> bool {
+    let g = (*mine).counts[k];
+    return g.x + g.y + g.z + g.w > 0u || (((*mine).crossed >> k) & 1u) != 0u;
+}
+
+// Element e, an invocation's k-th: its events and its crossing at their
+// places; made is a birth's, unread for a live particle.
+fn writeElement(e: u32, k: u32, mine: ptr<function, EventPlaces>, made: Birth) {
+    let live = (*mine).live;
+    let g = (*mine).counts[k];
+    if (g.x + g.y + g.z + g.w > 0u) {
+        var at = (*mine).at;
+        if (e < live) {
+            writeLiveEvents(e, g, &at);
+        } else {
+            writeBirthEvents(e - live, made, g, &at);
         }
-        if (((crossed >> k) & 1u) != 0u) {
-            writeCrossing(e, live, crossingAt);
-            crossingAt += 1u;
-        }
+        (*mine).at = at;
+    }
+    if ((((*mine).crossed >> k) & 1u) != 0u) {
+        writeCrossing(e, live, (*mine).crossingAt, made);
+        (*mine).crossingAt += 1u;
     }
 }
 
 // Element e's crossing into the list at its place: where it met the
 // surface (X and Z of the surface's frame), a live particle's from its
 // facts, a birth's found again from its move.
-fn writeCrossing(e: u32, live: u32, at: u32) {
+fn writeCrossing(e: u32, live: u32, at: u32, made: Birth) {
     var on = vec2<f32>(0.0);
     if (e < live) {
         let facts = params.waterCross.z + 6u * e;
         on = vec2<f32>(bitcast<f32>(events[facts + 4u]), bitcast<f32>(events[facts + 5u]));
     } else {
-        var born = vec3<f32>(0.0);
-        var bornVelocity = vec3<f32>(0.0);
-        var place = vec3<f32>(0.0);
-        var velocity = vec3<f32>(0.0);
-        var turning = Turning();
-        _ = bornFacts(e - live, &born, &bornVelocity, &place, &velocity, &turning);
-        on = waterMeet(waterTouch(born), born, place).at;
+        on = waterMeet(waterTouch(made.born), made.born, made.place).at;
     }
     let w = params.waterCross.w + CROSSING_HEAD + 2u * at;
     events[w] = bitcast<u32>(on.x);

@@ -237,6 +237,20 @@ typedef enum mvfxKernel
     // An emitter's kept births spawned, the pass before its scatter
     // (sim.wgsl).
     mvfx_kernelScatterBirths = 120,
+    // Kill births, scatter's births and event write for a rigid emitter
+    // (sim.wgsl): apart, since a birth of theirs compiles a whole rigid
+    // substep that no other emitter runs.
+    mvfx_kernelKillRigidBirths = 121,
+    mvfx_kernelScatterRigidBirths = 122,
+    mvfx_kernelEventRigidWrite = 123,
+    // Update for the particles a liquid gas carries (sim.wgsl).
+    mvfx_kernelUpdateCarried = 124,
+    // Update, kill births, scatter's births and event write for an emitter
+    // whose particles collide (sim.wgsl).
+    mvfx_kernelUpdateColliding = 125,
+    mvfx_kernelKillCollidingBirths = 126,
+    mvfx_kernelScatterCollidingBirths = 127,
+    mvfx_kernelEventCollidingWrite = 128,
     MVFX_KERNEL_COUNT
 } mvfxKernel;
 

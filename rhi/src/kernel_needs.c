@@ -26,6 +26,40 @@ bool mvfxMeetsBodies(const mvfxEmitterView* view)
     return (view->features & MVFX_FEATURE_COLLISION) != 0 && view->rigid.maxBodyContacts > 0;
 }
 
+mvfxKernel mvfxFormOf(const mvfxEmitterView* view, mvfxKernel kernel)
+{
+    static const mvfxKernel colliding[4] = {
+        mvfx_kernelUpdateColliding, mvfx_kernelKillCollidingBirths,
+        mvfx_kernelScatterCollidingBirths, mvfx_kernelEventCollidingWrite};
+    static const mvfxKernel rigid[4] = {mvfx_kernelUpdate, mvfx_kernelKillRigidBirths,
+                                        mvfx_kernelScatterRigidBirths, mvfx_kernelEventRigidWrite};
+    int32_t k = kernel == mvfx_kernelUpdate          ? 0
+                : kernel == mvfx_kernelKillBirths    ? 1
+                : kernel == mvfx_kernelScatterBirths ? 2
+                : kernel == mvfx_kernelEventWrite    ? 3
+                                                     : -1;
+    if (k < 0)
+    {
+        return kernel;
+    }
+    if (view->rigid.enable)
+    {
+        return rigid[k];
+    }
+    // Update only holds a unit's points and a liquid's particles, which
+    // passes of their own move after it, as the rigid one does its bodies.
+    if (k == 0 && (view->unitPoints > 1 ||
+                   (view->liquid.enable && view->liquid.solver == mvfx_liquidParticles)))
+    {
+        return kernel;
+    }
+    if (k == 0 && view->liquid.enable && view->liquid.solver == mvfx_liquidGrid)
+    {
+        return mvfx_kernelUpdateCarried;
+    }
+    return (view->features & MVFX_FEATURE_COLLISION) != 0 ? colliding[k] : kernel;
+}
+
 static void MarkSort(bool* needs)
 {
     Mark(needs, mvfx_kernelSortOffsets, mvfx_kernelSortScatter);
@@ -103,8 +137,10 @@ static void MarkRecords(bool* needs, const mvfxEmitterView* view)
 
 static void MarkEmitter(bool* needs, const mvfxEmitterView* view)
 {
-    Mark(needs, mvfx_kernelUpdate, mvfx_kernelKillBirths);
-    needs[mvfx_kernelScatterBirths] = true;
+    needs[mvfxFormOf(view, mvfx_kernelUpdate)] = true;
+    Mark(needs, mvfx_kernelRoom, mvfx_kernelMeasure);
+    needs[mvfxFormOf(view, mvfx_kernelKillBirths)] = true;
+    needs[mvfxFormOf(view, mvfx_kernelScatterBirths)] = true;
     if (view->eventSpawn.enable)
     {
         Mark(needs, mvfx_kernelSpawnCount, mvfx_kernelSpawnMerge);
@@ -112,7 +148,8 @@ static void MarkEmitter(bool* needs, const mvfxEmitterView* view)
     // Events, and an emitter coupled to a surface lists its crossings.
     if (view->events != 0 || view->water.enable)
     {
-        Mark(needs, mvfx_kernelEventCount, mvfx_kernelEventWrite);
+        Mark(needs, mvfx_kernelEventCount, mvfx_kernelEventOffsets);
+        needs[mvfxFormOf(view, mvfx_kernelEventWrite)] = true;
     }
     needs[mvfx_kernelEventValues] = needs[mvfx_kernelEventValues] || view->events != 0;
     MarkSolvers(needs, view);

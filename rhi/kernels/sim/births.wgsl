@@ -40,15 +40,18 @@ fn birthTicks(b0: vec4<u32>, b1: vec4<u32>, birth: ptr<function, vec2<u32>>,
                        params.start.y + b1.x + select(0u, 1u, deathLow < params.start.x));
 }
 
-// A birth of the plan drawn, placed, and moved from its tick to the plan's
-// end under its forces at its birth place and met with the colliders: its
-// place and velocity then, and its fate, killed too when an attractor
-// kills it on the way.
-fn bornAt(j: u32, place: ptr<function, vec3<f32>>, velocity: ptr<function, vec3<f32>>) -> Fate {
-    var born = vec3<f32>(0.0);
-    var bornVelocity = vec3<f32>(0.0);
-    var turning = Turning();
-    return bornFacts(j, &born, &bornVelocity, place, velocity, &turning);
+// A birth of the plan drawn and moved to the plan's end: its place and
+// velocity at its tick, before its move, as its birth event gives them;
+// those at the end; a rigid body's turn and spin after its substeps
+// (none for others, whose turn spawnAt draws); and its fate, killed too
+// when an attractor kills it on the way.
+struct Birth {
+    born: vec3<f32>,
+    bornVelocity: vec3<f32>,
+    place: vec3<f32>,
+    velocity: vec3<f32>,
+    turning: Turning,
+    fate: Fate,
 }
 
 // A birth's place at its tick, before its move, and its velocity then
@@ -99,30 +102,65 @@ fn bornPlace(j: u32, withVelocity: bool, place: ptr<function, vec3<f32>>,
     *velocity = v;
 }
 
-// bornAt with the birth's place and velocity at its tick, before its
-// move, as its birth event gives them; a rigid body's turn after its
-// substeps (the birth's as drawn for other particles, turned after) and
-// its velocity held, as the core's.
-fn bornFacts(j: u32, born: ptr<function, vec3<f32>>, bornVelocity: ptr<function, vec3<f32>>,
-             place: ptr<function, vec3<f32>>, velocity: ptr<function, vec3<f32>>,
-             turning: ptr<function, Turning>) -> Fate {
-    let b0 = birthWord(j, 0u);
-    let b1 = birthWord(j, 1u);
+// Birth j of a rigid emitter, moved by the rest of its step's substeps, its
+// velocity held, as the core's. Only the entries of rigid emitters call it
+// (killRigidBirths and the like): a driver compiles a call in its place,
+// and a rigid substep is by far the most of a birth.
+fn bornRigid(j: u32) -> Birth {
+    var out = Birth();
     var p = vec3<f32>(0.0);
     var v = vec3<f32>(0.0);
     bornPlace(j, true, &p, &v);
-    *born = p;
-    *bornVelocity = v;
-    if (params.rigid.y > 0u) {
-        // A rigid body takes the rest of its step's substeps.
-        var b = Body();
-        let fate = rigidNewborn(j, p, v, &b);
-        *place = b.moving.place;
-        *velocity = holdSpeed(b.moving.velocity);
-        *turning = b.moving.turning;
-        return fate;
-    }
-    *turning = bornTurning(j);
+    out.born = p;
+    out.bornVelocity = v;
+    var b = Body();
+    out.fate = rigidNewborn(j, p, v, &b);
+    out.place = b.moving.place;
+    out.velocity = holdSpeed(b.moving.velocity);
+    out.turning = b.moving.turning;
+    return out;
+}
+
+// Birth j of an emitter whose particles collide.
+fn bornColliding(j: u32) -> Birth {
+    var out = bornMoved(j);
+    var birth = vec2<u32>(0u);
+    var death = vec2<u32>(0u);
+    birthTicks(birthWord(j, 0u), birthWord(j, 1u), &birth, &death);
+    var place = out.place;
+    var velocity = out.velocity;
+    out.fate = meet(out.born, &place, &velocity, birth, out.fate.inverseLife, death);
+    out.place = place;
+    out.velocity = velocity;
+    return bornSettled(j, out);
+}
+
+// Birth j of any other emitter.
+fn bornFree(j: u32) -> Birth {
+    return bornSettled(j, bornMoved(j));
+}
+
+// A birth after its move: its speed held to the most, and killed by the
+// rules and the attractors.
+fn bornSettled(j: u32, moved: Birth) -> Birth {
+    var out = moved;
+    out.velocity = holdSpeed(moved.velocity);
+    let age = vec2<u32>(params.counts.z - birthWord(j, 0u).z, 0u);
+    out.fate.killed = moved.fate.killed ||
+                      killed(moved.born, moved.place, out.velocity, age, moved.fate.contacts);
+    return out;
+}
+
+// Birth j moved under its forces at its birth place, nothing met.
+fn bornMoved(j: u32) -> Birth {
+    let b0 = birthWord(j, 0u);
+    let b1 = birthWord(j, 1u);
+    var out = Birth();
+    var p = vec3<f32>(0.0);
+    var v = vec3<f32>(0.0);
+    bornPlace(j, true, &p, &v);
+    out.born = p;
+    out.bornVelocity = v;
     var a = vec3<f32>(0.0);
     var wind = 0.0;
     forcesAt(p, secondsOf(vec2<u32>(b0.z, 0u)), &a, &wind);
@@ -135,16 +173,13 @@ fn bornFacts(j: u32, born: ptr<function, vec3<f32>>, bornVelocity: ptr<function,
     // Born at age 0, its speed limit's decay its own.
     v = limitSpeed(v, 0.0, factors(bitcast<f32>(params.turns.w), seconds).x);
     waterLift(touch, v, f.y, f.z, &a);
-    *place = moveByModules(p, p + v * f.y + a * f.z, 0.0, seconds);
-    *velocity = v * f.x + a * f.y;
+    out.place = moveByModules(p, p + v * f.y + a * f.z, 0.0, seconds);
+    out.velocity = v * f.x + a * f.y;
     var birth = vec2<u32>(0u);
     var death = vec2<u32>(0u);
     birthTicks(b0, b1, &birth, &death);
-    var fate = meet(p, place, velocity, birth, bitcast<f32>(b1.y), death);
-    *velocity = holdSpeed(*velocity);
-    let age = vec2<u32>(params.counts.z - b0.z, 0u);
-    fate.killed = fate.killed || killed(p, *place, *velocity, age, fate.contacts);
-    return fate;
+    out.fate = unmet(bitcast<f32>(b1.y), death);
+    return out;
 }
 
 // A host's particle of the plan after the births' room (twice the
@@ -167,17 +202,16 @@ fn hostBirthAt(h: u32) -> HostBirth {
 const HOST_GIVES_COLOR: u32 = 1u;
 const HOST_GIVES_SIZE: u32 = 2u;
 
-// A birth written to place at of the other buffer; its place.
-fn spawnAt(j: u32, at: u32) -> vec3<f32> {
+// Birth j, as one of the born functions made it, written to place at of the
+// other buffer.
+fn spawnAt(j: u32, at: u32, made: Birth) {
     let c = params.counts.x;
     let b0 = birthWord(j, 0u);
     let b1 = birthWord(j, 1u);
-    var moved_place = vec3<f32>(0.0);
-    var moved_velocity = vec3<f32>(0.0);
-    var born = vec3<f32>(0.0);
-    var bornVelocity = vec3<f32>(0.0);
-    var turning = Turning();
-    let fate = bornFacts(j, &born, &bornVelocity, &moved_place, &moved_velocity, &turning);
+    let born = made.born;
+    let fate = made.fate;
+    var moved_place = made.place;
+    var moved_velocity = made.velocity;
     if (params.unitArrays.x != NONE && isPinned(j % unitPoints())) {
         // A pinned point stays where it was born, as the core's AppendPoint
         // (its move's contacts and kills still count).
@@ -216,7 +250,7 @@ fn spawnAt(j: u32, at: u32) -> vec3<f32> {
     }
     if (params.rigid.y > 0u) {
         // Turned by its substeps, awake, as the core's births.
-        storeTurning(1u, at, turning);
+        storeTurning(1u, at, made.turning);
         for (var k = 0u; params.rigid.z != NONE && k < 4u; k++) {
             moved[(params.rigid.z + k) * c + at] = 0u;
         }
@@ -226,7 +260,6 @@ fn spawnAt(j: u32, at: u32) -> vec3<f32> {
         turn(1u, at, angular, lifeAt(LIFE_ROTATION, 0.0));
     }
     storeBirthPlaces(j, born, moved_place);
-    return moved_place;
 }
 
 // A born unit point's anchor, its place at birth, as the core's
@@ -634,39 +667,75 @@ fn bornSize(j: u32) -> vec3<f32> {
 // the births as update's over the particles.
 @compute @workgroup_size(64, 1, 1)
 fn killBirths(@builtin(global_invocation_id) id: vec3<u32>) {
-    let hulls = params.rigid.y > 0u && params.rigid.x == RIGID_HULL;
-    if (params.forceHead.y == 0u && params.collisionHead.z == 0u && params.fateHead.x == 0u &&
-        params.water.x == NONE && !hulls) {
+    if (!mayKillBirths()) {
         return;
     }
     for (var j = id.x; j < birthCount(); j += params.modes.z * 64u) {
-        if (accepted[j] != 1u) {
-            continue;
+        if (accepted[j] == 1u) {
+            markBirth(j, bornFree(j));
         }
-        var p = vec3<f32>(0.0);
-        var v = vec3<f32>(0.0);
-        var born = vec3<f32>(0.0);
-        var bornVelocity = vec3<f32>(0.0);
-        var turning = Turning();
-        let fate = bornFacts(j, &born, &bornVelocity, &p, &v, &turning);
-        // Its crossing of the water surface, a pour killing it.
-        let crossed = waterMeet(waterTouch(born), born, p).crossed;
-        var mark = 1u;
-        if (fate.killed || !outlives(fate.death.x, fate.death.y) ||
-            (crossed && params.waterCross.y != 0u)) {
-            mark = 2u;
-            // Kept by no scatter: its places for the ribbons pass.
-            storeBirthPlaces(j, born, p);
-        }
-        // Its contacts make an event (BIRTH_CONTACT), and its crossing
-        // of the water surface (BIRTH_CROSSED), for the events' count; a
-        // rigid body's contacts dropped past the most above, which offsets
-        // sums (MVFX_GPU_RIGID_CONTACTS_DROPPED).
-        // A hull born past its reach (BIRTH_HUGE), counted with the
-        // values past their limits (MVFX_GPU_VALUE_KILL_COUNT).
-        let huge = hulls && pastReach(bornSize(j));
-        accepted[j] = mark | select(0u, BIRTH_CONTACT, fate.contacted) |
-                      select(0u, BIRTH_CROSSED, crossed) | select(0u, BIRTH_HUGE, huge) |
-                      (min(fate.capped, 0xFFFFu) << 8u) | (min(fate.searches, 0xFFu) << 24u);
     }
+}
+
+// Kill births for an emitter whose particles collide.
+@compute @workgroup_size(64, 1, 1)
+fn killCollidingBirths(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!mayKillBirths()) {
+        return;
+    }
+    for (var j = id.x; j < birthCount(); j += params.modes.z * 64u) {
+        if (accepted[j] == 1u) {
+            markBirth(j, bornColliding(j));
+        }
+    }
+}
+
+// Kill births for a rigid emitter.
+@compute @workgroup_size(64, 1, 1)
+fn killRigidBirths(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!mayKillBirths()) {
+        return;
+    }
+    for (var j = id.x; j < birthCount(); j += params.modes.z * 64u) {
+        if (accepted[j] == 1u) {
+            markBirth(j, bornRigid(j));
+        }
+    }
+}
+
+// Whether an emitter's births are hulls, which may be too large.
+fn bornHulls() -> bool {
+    return params.rigid.y > 0u && params.rigid.x == RIGID_HULL;
+}
+
+// Whether anything may kill a birth on its way, or count it.
+fn mayKillBirths() -> bool {
+    return params.forceHead.y != 0u || params.collisionHead.z != 0u || params.fateHead.x != 0u ||
+           params.water.x != NONE || bornHulls();
+}
+
+// Birth j's mark, as kill births leaves it.
+fn markBirth(j: u32, made: Birth) {
+    let born = made.born;
+    let p = made.place;
+    let fate = made.fate;
+    // Its crossing of the water surface, a pour killing it.
+    let crossed = waterMeet(waterTouch(born), born, p).crossed;
+    var mark = 1u;
+    if (fate.killed || !outlives(fate.death.x, fate.death.y) ||
+        (crossed && params.waterCross.y != 0u)) {
+        mark = 2u;
+        // Kept by no scatter: its places for the ribbons pass.
+        storeBirthPlaces(j, born, p);
+    }
+    // Its contacts make an event (BIRTH_CONTACT), and its crossing
+    // of the water surface (BIRTH_CROSSED), for the events' count; a
+    // rigid body's contacts dropped past the most above, which offsets
+    // sums (MVFX_GPU_RIGID_CONTACTS_DROPPED).
+    // A hull born past its reach (BIRTH_HUGE), counted with the
+    // values past their limits (MVFX_GPU_VALUE_KILL_COUNT).
+    let huge = bornHulls() && pastReach(bornSize(j));
+    accepted[j] = mark | select(0u, BIRTH_CONTACT, fate.contacted) |
+                  select(0u, BIRTH_CROSSED, crossed) | select(0u, BIRTH_HUGE, huge) |
+                  (min(fate.capped, 0xFFFFu) << 8u) | (min(fate.searches, 0xFFu) << 24u);
 }
