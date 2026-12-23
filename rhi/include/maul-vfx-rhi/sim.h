@@ -101,16 +101,18 @@ extern "C"
     // a kind it is not, from MVFX_GPU_EVENT_SERIALS on) holds 0. A slot
     // past the live count is undefined, and a host reads none: only the
     // first live count of each array. A world-space emitter's places are
-    // offsets from its anchor (its plan's anchor after). Its events of the
-    // frame, when it writes any (a null buffer otherwise; a frame split
-    // into steps gives theirs one after another, as the CPU path's
-    // context step): from word
+    // offsets from its anchor: the anchor after of the plan of the last
+    // recorded step, which the host keeps where it draws a frame without a
+    // step, as a later plan may have moved on. Its events of the frame,
+    // when it writes any (a null buffer otherwise; a frame split into
+    // steps gives theirs one after another, as the CPU path's context
+    // step): from word
     // eventFirst of the events buffer, MVFX_GPU_EVENT_WORDS words each, as
     // many as the statistics record's word MVFX_GPU_EVENTS_WRITTEN (at
     // most eventCapacity; those past it in the next word; the entries
     // after them undefined, not to be read): kind | killed
     // << 8, serial, tick (low, high word), place (binary32 offsets from the
-    // plan's anchor after, in the world), velocity, normal, colour, size,
+    // same anchor, in the world), velocity, normal, colour, size,
     // then eight words the part uses; in the order the CPU path's
     // mvfxInstance_GetEvents gives them. Contacts are decided on places,
     // which the GPU holds to a tolerance of the CPU path's: a particle
