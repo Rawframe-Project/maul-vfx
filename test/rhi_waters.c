@@ -13,8 +13,13 @@
 #include <stdio.h>
 #include <string.h>
 
+// The depth from which shallow water's velocities are compared in full.
+#define FILM 1e-3f
+
 static float s_cpu[WATER_CELLS];
 static float s_gpu[WATER_CELLS];
+// The deeper of both paths' depths, a cell each.
+static float s_deep[WATER_CELLS];
 static float s_worst;
 static float s_moved;
 static double s_poured;
@@ -162,14 +167,26 @@ static bool SameField(Gpu* gpu, mvfxGpuSim* sim, int32_t w, const mvfxWaterDef* 
         printf("surface %d: field %d not read\n", w, field);
         return false;
     }
+    bool flows = def->model == mvfx_waterShallow && field >= mvfx_waterVelocityX &&
+                 field <= mvfx_waterVelocityZ;
     bool same = true;
     for (int64_t i = 0; i < cells; ++i)
     {
+        if (field == mvfx_waterDepth)
+        {
+            s_deep[i] = fmaxf(s_cpu[i], s_gpu[i]);
+        }
         if (field >= mvfx_waterVelocityX && field <= mvfx_waterVelocityZ)
         {
             s_moved = fmaxf(s_moved, fabsf(s_cpu[i]));
         }
         float apart = fabsf(s_gpu[i] - s_cpu[i]) / (1.0f + fabsf(s_cpu[i]));
+        if (flows)
+        {
+            // A film counts for the share of FILM it carries: over a ridge at
+            // the depth taken for dry, a last bit decides how fast it runs.
+            apart *= fminf(s_deep[i] / FILM, 1.0f);
+        }
         s_worst = fmaxf(s_worst, apart);
         if (same && !(apart <= tolerance))
         {
@@ -224,7 +241,8 @@ bool SameWaters(Gpu* gpu, mvfxGpuSim* sim, const Run* run, float tolerance)
     bool same = true;
     for (int32_t w = 0; same && w < run->waterCount; ++w)
     {
-        for (int32_t f = mvfx_waterHeight; same && f <= mvfx_waterDepth; ++f)
+        // The depths first, which the flows are weighed by.
+        for (int32_t f = mvfx_waterDepth; same && f >= mvfx_waterHeight; --f)
         {
             same = SameField(gpu, sim, w, &run->waters[w], (mvfxWaterField)f, tolerance);
         }

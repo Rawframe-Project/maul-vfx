@@ -31,7 +31,8 @@ bool ReadWaterGpu(Gpu* gpu, mvfxGpuSim* sim, int32_t water, const mvfxWaterRead*
                   uint64_t bytes, uint64_t offset, uint8_t fill, void* out);
 
 // Whether each field of each of the run's surfaces is the CPU path's,
-// relative to one more than its size within the tolerance, and its counts
+// relative to one more than its size within the tolerance (shallow water's
+// velocities by the share of a millimetre that stands there), and its counts
 // and reach as the planned instance's reports left them (the steps
 // slowed and faces held equal); the largest difference over the run so
 // far, the fastest a CPU path's cell moved, and the most a CPU path's
