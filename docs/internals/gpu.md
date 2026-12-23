@@ -35,17 +35,6 @@ A GPU object ([rhi/src/kernels.c](../../rhi/src/kernels.c)) creates the shaders 
 
 `mvfxFormOf` ([rhi/src/kernel_needs.c](../../rhi/src/kernel_needs.c)) alone chooses, for an effect's needs and for the pass alike, and only by what an effect's def fixes, never by an instance or a step. An emitter runs one form of each, so only an effect that mixes kinds of emitters needs more pipelines than there are kernels to run. A new form needs a measured gain in the first start of the effects that do not run what it leaves out, since each one is another entry to compile, store and test.
 
-**Forms.** A driver compiles every call in its place, so what a kernel may run costs its compile time, whether an emitter runs it or not. Four kernels therefore have three forms each, and no other kernel has any:
-
-| Kernel | Plain | Colliding | Own |
-|---|---|---|---|
-| Update | `update` | `updateColliding` | `updateCarried`, a liquid gas's particles |
-| Kill births | `killBirths` | `killCollidingBirths` | `killRigidBirths` |
-| Scatter births | `scatterBirths` | `scatterCollidingBirths` | `scatterRigidBirths` |
-| Event write | `eventWrite` | `eventCollidingWrite` | `eventRigidWrite` |
-
-`mvfxFormOf` ([rhi/src/kernel_needs.c](../../rhi/src/kernel_needs.c)) alone chooses, for an effect's needs and for the pass alike, and only by what an effect's def fixes, never by an instance or a step. An emitter runs one form of each, so only an effect that mixes kinds of emitters needs more pipelines than there are kernels to run. A new form needs a measured gain in the first start of the effects that do not run what it leaves out, since each one is another entry to compile, store and test.
-
 ## A step on the device
 
 `mvfxGpuSim_AddPasses` ([rhi/src/sim.c](../../rhi/src/sim.c)) adds a transfer pass, which uploads the step's numbers and plans, and a fixed sequence of compute passes for each emitter: births placed by a prefix sum over the plan, deaths and kills compacted by a stable scan so the pool stays in birth order, the move, collision, kill rules, events and bounds. Neighbors, contacts, units, rigid bodies and liquids add passes of their own. Passes with nothing to do are left out: those only births need in a step without any, the births' kills where nothing may kill one (`mvfxBirthsMayDie`), and all of an emitter's once it has taken a step in which nothing lived (`mvfxEmitterPlan.idle`), which leaves its counts at zero for whoever reads them. Maul RHI's frame graph orders the passes and places every barrier from their declared accesses; the part declares, it never synchronizes by hand.
