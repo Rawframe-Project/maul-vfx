@@ -30,6 +30,15 @@ static mrhiBufferId EventsOf(const mvfxGpuSim* sim, const Emitter* emitter)
     return emitter->events.index1 != 0 ? emitter->events : sim->ownEvents;
 }
 
+// Whether an emitter's step has a place for its kernels' pass p, from room
+// to measure: where the passes of its other parts follow.
+MVFX_NODISCARD static bool HasPass(const Emitter* emitter, int32_t p)
+{
+    return (p != PASS_RIBBONS || emitter->ribbons) && (p != PASS_BEAM || emitter->beam) &&
+           (p != PASS_REBOX || emitter->contacts) &&
+           (p != PASS_UNITS || (emitter->units && !emitter->selfCollides) || emitter->rigid);
+}
+
 // The passes an emitter's step adds, in order: the plan's bytes, its
 // births from events when it spawns from them, its kernels, its events'
 // when it writes any.
@@ -44,9 +53,7 @@ static int32_t PassOrder(const Emitter* emitter, int32_t order[PASS_COUNT])
     for (int32_t p = PASS_ROOM; p < (emitter->scansEvents ? PASS_EVENT_VALUES : PASS_EVENT_COUNT);
          ++p)
     {
-        if ((p != PASS_RIBBONS || emitter->ribbons) && (p != PASS_BEAM || emitter->beam) &&
-            (p != PASS_REBOX || emitter->contacts) &&
-            (p != PASS_UNITS || (emitter->units && !emitter->selfCollides) || emitter->rigid))
+        if (HasPass(emitter, p))
         {
             order[count++] = p;
         }
@@ -80,10 +87,8 @@ MVFX_NODISCARD static bool RunsPass(const Emitter* emitter, int32_t p)
     return !ofBirths || (emitter->bears && (p != PASS_KILL || emitter->birthsMayDie));
 }
 
-// Adds an emitter's passes: one writing the plan's bytes, one a kernel;
-// none for a step that would find it as empty as the step before left it,
-// its buffers known to the frame all the same, since others read them.
-MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
+// Makes an emitter's buffers known to the frame.
+MVFX_NODISCARD static bool ImportBuffers(mvfxGpuSim* sim, Emitter* emitter)
 {
     const mrhiBufferId buffers[BUFFER_COUNT] = {emitter->step,
                                                 emitter->births,
@@ -101,40 +106,76 @@ MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
             return false;
         }
     }
-    bool events = emitter->writesEvents;
-    if (events && !mvfxImportEventValues(sim, emitter))
-    {
-        return false;
-    }
-    if (emitter->idle && emitter->settled)
-    {
-        return true;
-    }
+    return !emitter->writesEvents || mvfxImportEventValues(sim, emitter);
+}
+
+// The most accesses the pass of an emitter's writes declares, and those of
+// each of its kernels' passes.
+#define WRITE_ACCESSES (9 + MVFX_MAX_GASES)
+#define STEP_ACCESSES  (BUFFER_COUNT + 2)
+
+// Writes what the pass writing an emitter's step accesses, importing the
+// buffers it copies from; false when the device refuses one.
+MVFX_NODISCARD static bool WriteAccesses(mvfxGpuSim* sim, Emitter* emitter,
+                                         mrhiAccess out[WRITE_ACCESSES], int32_t* countOut)
+{
     const mrhiResourceId* r = emitter->resources;
-    mrhiAccess written[9 + MVFX_MAX_GASES] = {
-        {.resource = r[BUFFER_STEP], .kind = mrhi_accessCopyDestination},
-        {.resource = r[BUFFER_BIRTHS], .kind = mrhi_accessCopyDestination},
-        {.resource = r[BUFFER_STATISTICS], .kind = mrhi_accessCopyDestination},
-        {.resource = r[BUFFER_GRIDS], .kind = mrhi_accessCopyDestination},
-        {.resource = emitter->eventResources[0], .kind = mrhi_accessCopyDestination}};
-    int32_t writes = events ? 5 : 4;
-    if (!mvfxImportSimFollow(sim, emitter, written, &writes))
+    out[0] = (mrhiAccess){.resource = r[BUFFER_STEP], .kind = mrhi_accessCopyDestination};
+    out[1] = (mrhiAccess){.resource = r[BUFFER_BIRTHS], .kind = mrhi_accessCopyDestination};
+    out[2] = (mrhiAccess){.resource = r[BUFFER_STATISTICS], .kind = mrhi_accessCopyDestination};
+    out[3] = (mrhiAccess){.resource = r[BUFFER_GRIDS], .kind = mrhi_accessCopyDestination};
+    int32_t count = 4;
+    if (emitter->writesEvents)
+    {
+        out[count++] = (mrhiAccess){.resource = emitter->eventResources[0],
+                                    .kind = mrhi_accessCopyDestination};
+    }
+    if (!mvfxImportSimFollow(sim, emitter, out, &count))
     {
         return false;
     }
-    mvfxClearedSimBuffers(emitter, written, &writes);
-    const mrhiAccess used[BUFFER_COUNT + 2] = {
-        {.resource = r[BUFFER_STEP], .kind = mrhi_accessUniform},
-        {.resource = r[BUFFER_BIRTHS], .kind = mrhi_accessStorageReadWrite},
-        {.resource = r[BUFFER_CURRENT], .kind = mrhi_accessStorageReadWrite},
-        {.resource = r[BUFFER_OTHER], .kind = mrhi_accessStorageReadWrite},
-        {.resource = r[BUFFER_STATISTICS], .kind = mrhi_accessStorageReadWrite},
-        {.resource = r[BUFFER_ACCEPTED], .kind = mrhi_accessStorageReadWrite},
-        {.resource = r[BUFFER_BLOCKS], .kind = mrhi_accessStorageReadWrite},
-        {.resource = r[BUFFER_GRIDS], .kind = mrhi_accessStorageRead},
-        {.resource = r[BUFFER_EVENTS], .kind = mrhi_accessStorageReadWrite},
-        {.resource = sim->bound[0], .kind = mrhi_accessSampled, .range = TEXTURE_RANGES[0]},
-        {.resource = sim->bound[1], .kind = mrhi_accessSampled, .range = TEXTURE_RANGES[1]}};
+    mvfxClearedSimBuffers(emitter, out, &count);
+    *countOut = count;
+    return true;
+}
+
+// Writes what each of an emitter's kernels' passes accesses.
+static void StepAccesses(const mvfxGpuSim* sim, const Emitter* emitter,
+                         mrhiAccess out[STEP_ACCESSES])
+{
+    static const mrhiAccessKind kinds[BUFFER_COUNT] = {
+        [BUFFER_STEP] = mrhi_accessUniform,
+        [BUFFER_BIRTHS] = mrhi_accessStorageReadWrite,
+        [BUFFER_CURRENT] = mrhi_accessStorageReadWrite,
+        [BUFFER_OTHER] = mrhi_accessStorageReadWrite,
+        [BUFFER_STATISTICS] = mrhi_accessStorageReadWrite,
+        [BUFFER_ACCEPTED] = mrhi_accessStorageReadWrite,
+        [BUFFER_BLOCKS] = mrhi_accessStorageReadWrite,
+        [BUFFER_GRIDS] = mrhi_accessStorageRead,
+        [BUFFER_EVENTS] = mrhi_accessStorageReadWrite};
+    for (int32_t b = 0; b < BUFFER_COUNT; ++b)
+    {
+        out[b] = (mrhiAccess){.resource = emitter->resources[b], .kind = kinds[b]};
+    }
+    for (int32_t k = 0; k < 2; ++k)
+    {
+        out[BUFFER_COUNT + k] = (mrhiAccess){
+            .resource = sim->bound[k], .kind = mrhi_accessSampled, .range = TEXTURE_RANGES[k]};
+    }
+}
+
+// Adds an emitter's passes, its own alone: one writing the plan's bytes,
+// one a kernel.
+MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
+{
+    mrhiAccess written[WRITE_ACCESSES];
+    mrhiAccess used[STEP_ACCESSES];
+    int32_t writes = 0;
+    if (!WriteAccesses(sim, emitter, written, &writes))
+    {
+        return false;
+    }
+    StepAccesses(sim, emitter, used);
     int32_t order[PASS_COUNT];
     int32_t count = PassOrder(emitter, order);
     for (int32_t n = 0; n < count; ++n)
@@ -143,7 +184,7 @@ MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
         mrhiPassDef def = mrhiDefaultPassDef();
         def.passClass = p == PASS_WRITE ? mrhi_passTransfer : mrhi_passGraphics;
         def.accesses = p == PASS_WRITE ? written : used;
-        def.accessCount = p == PASS_WRITE ? writes : BUFFER_COUNT + 2;
+        def.accessCount = (uint32_t)(p == PASS_WRITE ? writes : STEP_ACCESSES);
         // Its writes outlive the frame, read by the next step or the host.
         def.neverCull = true;
         bool added = !RunsPass(emitter, p) ||
@@ -156,7 +197,118 @@ MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
             return false;
         }
     }
-    return !events || mvfxAddEventValuesPass(sim, emitter);
+    return !emitter->writesEvents || mvfxAddEventValuesPass(sim, emitter);
+}
+
+// The most emitters that share a pass: what a pass of theirs accesses
+// stays on the stack.
+#define JOINED_EMITTERS 16
+
+// Emitters whose steps share their passes, each with its simulation.
+typedef struct Joined
+{
+    int32_t count;
+    mvfxGpuSim* sims[JOINED_EMITTERS];
+    Emitter* emitters[JOINED_EMITTERS];
+} Joined;
+
+// Whether an emitter's step may share its passes: it has the kernels' of
+// a plain emitter alone, and reads nothing another emitter's step writes
+// in the frame. One that reads this emitter's particles or events comes
+// after every shared pass.
+MVFX_NODISCARD static bool MayJoin(const Emitter* emitter)
+{
+    return emitter->spawnSource < 0 && !emitter->scansEvents && !emitter->writesEvents &&
+           emitter->gridFlags == 0 && emitter->gridMask == 0 && !emitter->contacts &&
+           !emitter->plexus && !emitter->units && !emitter->rigid && !emitter->liquid;
+}
+
+// The passes emitters share, in order: the writes, then the kernels'.
+static int32_t SharedPass(int32_t n)
+{
+    return n == 0 ? PASS_WRITE : PASS_ROOM + n - 1;
+}
+
+#define SHARED_PASSES (1 + PASS_EVENT_COUNT - PASS_ROOM)
+
+MVFX_NODISCARD static bool SharesPass(const Emitter* emitter, int32_t p)
+{
+    return HasPass(emitter, p) && RunsPass(emitter, p);
+}
+
+// Writes what an emitter's part of the shared pass p accesses after the
+// count there; what its simulation's emitters all read is declared by the
+// first of them.
+MVFX_NODISCARD static bool SharedAccesses(const Joined* joined, int32_t n, int32_t p,
+                                          mrhiAccess* accesses, int32_t* count)
+{
+    if (p == PASS_WRITE)
+    {
+        int32_t writes = 0;
+        bool written =
+            WriteAccesses(joined->sims[n], joined->emitters[n], accesses + *count, &writes);
+        *count += writes;
+        return written;
+    }
+    mrhiAccess used[STEP_ACCESSES];
+    StepAccesses(joined->sims[n], joined->emitters[n], used);
+    bool first = true;
+    for (int32_t m = 0; m < n; ++m)
+    {
+        first =
+            first && (joined->sims[m] != joined->sims[n] || !SharesPass(joined->emitters[m], p));
+    }
+    for (int32_t a = 0; a < STEP_ACCESSES; ++a)
+    {
+        bool own =
+            a < BUFFER_COUNT && (a != BUFFER_EVENTS || joined->emitters[n]->events.index1 != 0);
+        if (own || first)
+        {
+            accesses[*count] = used[a];
+            *count += 1;
+        }
+    }
+    return true;
+}
+
+// Adds the passes the joined emitters share, and empties the list.
+MVFX_NODISCARD static bool AddSharedPasses(Joined* joined)
+{
+    static_assert(WRITE_ACCESSES >= STEP_ACCESSES, "the room for either kind of pass");
+    mrhiAccess accesses[JOINED_EMITTERS * WRITE_ACCESSES];
+    for (int32_t k = 0; k < SHARED_PASSES && joined->count > 0; ++k)
+    {
+        int32_t p = SharedPass(k);
+        int32_t count = 0;
+        for (int32_t n = 0; n < joined->count; ++n)
+        {
+            if (SharesPass(joined->emitters[n], p) &&
+                !SharedAccesses(joined, n, p, accesses, &count))
+            {
+                return false;
+            }
+        }
+        if (count == 0)
+        {
+            continue;
+        }
+        mrhiPassDef def = mrhiDefaultPassDef();
+        def.passClass = p == PASS_WRITE ? mrhi_passTransfer : mrhi_passGraphics;
+        def.accesses = accesses;
+        def.accessCount = (uint32_t)count;
+        def.neverCull = true;
+        mrhiPassId pass;
+        if (mrhiAddPass(joined->sims[0]->device, &def, &pass) != mrhi_success)
+        {
+            return false;
+        }
+        for (int32_t n = 0; n < joined->count; ++n)
+        {
+            joined->emitters[n]->passes[p] = pass;
+        }
+    }
+    joined->count = 0;
+    return true;
 }
 
 // Writes an emitter's numbers for its plan's step, with each grid where its
@@ -182,11 +334,14 @@ static void StepNumbers(mvfxGpuSim* sim, int32_t e, const mvfxEmitterPlan* plan)
     mvfxSimFollowWater(sim, e, plan, emitter->words + MVFX_WATER_HEAD);
 }
 
-// Adds an emitter's step: its numbers, map and births from its plan, and
-// its passes.
-static mvfxResult AddStep(mvfxGpuSim* sim, int32_t e)
+// Prepares an emitter's step: its numbers, map and births from its plan,
+// and its buffers known to the frame, since others may read them even
+// where its own passes are left out: a step that would find it as empty as
+// the step before left it adds none.
+static mvfxResult PrepareStep(mvfxGpuSim* sim, int32_t e)
 {
     Emitter* emitter = &sim->emitters[e];
+    emitter->joined = false;
     mvfxEmitterPlan plan;
     mvfxResult result = mvfxSimEmitterPlan(sim, e, &plan);
     sim->clearsAdded = result == mvfx_success ? plan.clears : sim->clearsAdded;
@@ -229,12 +384,129 @@ static mvfxResult AddStep(mvfxGpuSim* sim, int32_t e)
     // it is recorded, each as it was added.
     emitter->first = sim->step == 0 && !emitter->zeroed;
     mvfxSimFollowSources(sim, emitter);
-    if (!AddEmitterPasses(sim, emitter))
+    if (!ImportBuffers(sim, emitter))
     {
         return mvfx_errorState;
     }
     emitter->added = !emitter->settled;
     return mvfx_success;
+}
+
+// Prepares the emitters of a simulation's step s, in step order.
+static mvfxResult PrepareSteps(mvfxGpuSim* sim, int32_t s)
+{
+    sim->step = s;
+    mvfxResult result = mvfx_success;
+    for (int32_t n = 0; result == mvfx_success && n < sim->emitterCount; ++n)
+    {
+        result = PrepareStep(sim, sim->order[n]);
+    }
+    return result;
+}
+
+// Adds the passes of a simulation's step but those its emitters share, in
+// step order: an emitter's source's before its own; the gases' after them
+// all, then the surfaces'.
+static mvfxResult AddOwnPasses(mvfxGpuSim* sim)
+{
+    for (int32_t n = 0; n < sim->emitterCount; ++n)
+    {
+        Emitter* emitter = &sim->emitters[sim->order[n]];
+        if (emitter->added && !emitter->joined && !AddEmitterPasses(sim, emitter))
+        {
+            return mvfx_errorState;
+        }
+    }
+    mvfxResult result = mvfx_success;
+    for (int32_t g = 0; result == mvfx_success && g < sim->gasCount; ++g)
+    {
+        result = mvfxAddSimGasPasses(sim, g);
+    }
+    for (int32_t w = 0; result == mvfx_success && w < sim->waterCount; ++w)
+    {
+        result = mvfxAddSimWaterPasses(sim, w);
+    }
+    return result;
+}
+
+// Prepares a simulation's frame and, where its plan is one step, the step,
+// its emitters that may share their passes joined to the others'.
+static mvfxResult PrepareSim(mvfxGpuSim* sim, Joined* joined)
+{
+    // The plans' steps, each a lane of every emitter, gas and surface when
+    // there are more (sim_lanes.c).
+    mvfxBeginSimSteps(sim);
+    sim->step = 0;
+    sim->steps = 0;
+    int32_t steps = 0;
+    mvfxResult result = mvfxInstance_GetPlanSteps(sim->context, sim->instance, &steps);
+    result = result == mvfx_success ? mvfxPrepareSimFrame(sim) : result;
+    sim->steps = result == mvfx_success ? steps : 0;
+    if (sim->steps != 1)
+    {
+        return result;
+    }
+    result = PrepareSteps(sim, 0);
+    for (int32_t n = 0; result == mvfx_success && n < sim->emitterCount; ++n)
+    {
+        Emitter* emitter = &sim->emitters[sim->order[n]];
+        emitter->joined = emitter->added && MayJoin(emitter);
+        if (!emitter->joined)
+        {
+            continue;
+        }
+        joined->sims[joined->count] = sim;
+        joined->emitters[joined->count++] = emitter;
+        if (joined->count == JOINED_EMITTERS && !AddSharedPasses(joined))
+        {
+            result = mvfx_errorState;
+        }
+    }
+    return result;
+}
+
+// Adds the passes of a simulation's frame that are its own: its one step's,
+// or every step's of a frame that has more, which share none.
+static mvfxResult AddSim(mvfxGpuSim* sim)
+{
+    mvfxResult result = sim->steps == 1 ? AddOwnPasses(sim) : mvfx_success;
+    for (int32_t s = 0; result == mvfx_success && sim->steps > 1 && s < sim->steps; ++s)
+    {
+        if (s > 0 && !mvfxEnterSimStep(sim, s))
+        {
+            return mvfx_errorState;
+        }
+        result = PrepareSteps(sim, s);
+        result = result == mvfx_success ? AddOwnPasses(sim) : result;
+    }
+    return result;
+}
+
+static mvfxResult AddSims(mvfxGpuSim* const* sims, int32_t count, int32_t* refused)
+{
+    Joined joined = {0};
+    mvfxResult result = mvfx_success;
+    int32_t at = 0;
+    for (int32_t s = 0; result == mvfx_success && s < count; ++s)
+    {
+        at = s;
+        result = PrepareSim(sims[s], &joined);
+    }
+    if (result == mvfx_success && !AddSharedPasses(&joined))
+    {
+        result = mvfx_errorState;
+    }
+    for (int32_t s = 0; result == mvfx_success && s < count; ++s)
+    {
+        at = s;
+        result = AddSim(sims[s]);
+    }
+    for (int32_t s = 0; result != mvfx_success && s < count; ++s)
+    {
+        sims[s]->steps = 0;
+    }
+    *refused = result == mvfx_success ? -1 : at;
+    return result;
 }
 
 mvfxResult mvfxGpuSim_AddPasses(mvfxGpuSim* sim)
@@ -247,37 +519,52 @@ mvfxResult mvfxGpuSim_AddPasses(mvfxGpuSim* sim)
     {
         return mvfx_errorBusy;
     }
-    // The plans' steps, each a lane of every emitter, gas and surface when
-    // there are more (sim_lanes.c).
-    mvfxBeginSimSteps(sim);
-    sim->step = 0;
-    sim->steps = 0;
-    int32_t steps = 0;
-    mvfxResult result = mvfxInstance_GetPlanSteps(sim->context, sim->instance, &steps);
-    result = result == mvfx_success ? mvfxPrepareSimFrame(sim) : result;
-    for (int32_t s = 0; result == mvfx_success && s < steps; ++s)
+    int32_t refused;
+    return AddSims(&sim, 1, &refused);
+}
+
+// Whether a list names simulations of the object, each once, none of them
+// ending.
+static mvfxResult CheckSims(const mvfxGpu* gpu, mvfxGpuSim* const* sims, int32_t count)
+{
+    if (gpu == nullptr || count < 0 || (sims == nullptr && count > 0))
     {
-        if (s > 0 && !mvfxEnterSimStep(sim, s))
-        {
-            return mvfx_errorState;
-        }
-        sim->step = s;
-        // In step order: an emitter's source's passes before its own; the
-        // gases after them all, then the surfaces.
-        for (int32_t n = 0; result == mvfx_success && n < sim->emitterCount; ++n)
-        {
-            result = AddStep(sim, sim->order[n]);
-        }
-        for (int32_t g = 0; result == mvfx_success && g < sim->gasCount; ++g)
-        {
-            result = mvfxAddSimGasPasses(sim, g);
-        }
-        for (int32_t w = 0; result == mvfx_success && w < sim->waterCount; ++w)
-        {
-            result = mvfxAddSimWaterPasses(sim, w);
-        }
+        return mvfx_errorInvalid;
     }
-    sim->steps = result == mvfx_success ? steps : 0;
+    mvfxResult result = mvfx_success;
+    int32_t listed = 0;
+    for (; result == mvfx_success && listed < count; ++listed)
+    {
+        mvfxGpuSim* sim = sims[listed];
+        if (sim == nullptr || sim->gpu != gpu || sim->listed)
+        {
+            result = mvfx_errorInvalid;
+            break;
+        }
+        result = sim->ending ? mvfx_errorBusy : mvfx_success;
+        sim->listed = true;
+    }
+    for (int32_t s = 0; s < listed; ++s)
+    {
+        sims[s]->listed = false;
+    }
+    return result;
+}
+
+mvfxResult mvfxGpu_AddSimPasses(mvfxGpu* gpu, mvfxGpuSim* const* sims, int32_t count,
+                                int32_t* refusedOut)
+{
+    if (refusedOut != nullptr)
+    {
+        *refusedOut = -1;
+    }
+    mvfxResult result = CheckSims(gpu, sims, count);
+    int32_t refused = -1;
+    result = result == mvfx_success ? AddSims(sims, count, &refused) : result;
+    if (refusedOut != nullptr)
+    {
+        *refusedOut = refused;
+    }
     return result;
 }
 
@@ -309,38 +596,42 @@ MVFX_NODISCARD static bool WriteNumbers(mvfxGpuSim* sim, mrhiPassId pass, mrhiRe
     return written && mvfxWriteSimFollow(sim, pass, step, emitter);
 }
 
-// Records the pass writing the plan's bytes: the buffers a host reads
+// Records what writes an emitter's step in a pass: the buffers a host reads
 // zeroed at the first step, its numbers, its births and its host births
 // after the births' room, the record's map (the whole record after a
 // clear and at the first step), the grids changed and the gases' faces.
+MVFX_NODISCARD static bool WriteStep(mvfxGpuSim* sim, Emitter* emitter, mrhiPassId pass)
+{
+    const mrhiResourceId* r = emitter->resources;
+    bool spawns = emitter->spawnSource >= 0;
+    return (!emitter->first || mvfxClearSimBuffers(sim, pass, emitter)) &&
+           WriteNumbers(sim, pass, r[BUFFER_STEP], emitter) &&
+           (emitter->birthCount == 0 ||
+            mvfxUpload(sim->device, &sim->uploaded, pass, r[BUFFER_BIRTHS],
+                       spawns ? mvfxSimStagedBirths(emitter) : 0, emitter->plannedBirths,
+                       (uint64_t)emitter->birthCount * sizeof(mvfxPlannedBirth))) &&
+           (emitter->hostCount == 0 ||
+            mvfxUpload(sim->device, &sim->uploaded, pass, r[BUFFER_BIRTHS],
+                       mvfxSimBirthBytes(emitter), emitter->hostWords,
+                       (uint64_t)emitter->hostCount * MVFX_HOST_BIRTH_WORDS * 4u)) &&
+           mvfxUploadSimFrames(sim, emitter, pass) && mvfxWriteSimRecord(sim, pass, emitter) &&
+           mvfxWriteGrids(sim->device, &sim->uploaded, pass, r[BUFFER_GRIDS], sim->context,
+                          &emitter->gridLayout) &&
+           mvfxWriteSimMesh(sim, pass, emitter) && mvfxCopySimFollow(sim, pass, emitter) &&
+           (!emitter->writesEvents || mvfxWriteEventNumbers(sim, pass, emitter));
+}
+
 MVFX_NODISCARD static bool RecordWrites(mvfxGpuSim* sim, Emitter* emitter)
 {
     mrhiPassId pass = emitter->passes[PASS_WRITE];
-    const mrhiResourceId* r = emitter->resources;
-    bool spawns = emitter->spawnSource >= 0;
-    bool recorded = mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-                    (!emitter->first || mvfxClearSimBuffers(sim, pass, emitter)) &&
-                    WriteNumbers(sim, pass, r[BUFFER_STEP], emitter) &&
-                    (emitter->birthCount == 0 ||
-                     mvfxUpload(sim->device, &sim->uploaded, pass, r[BUFFER_BIRTHS],
-                                spawns ? mvfxSimStagedBirths(emitter) : 0, emitter->plannedBirths,
-                                (uint64_t)emitter->birthCount * sizeof(mvfxPlannedBirth))) &&
-                    (emitter->hostCount == 0 ||
-                     mvfxUpload(sim->device, &sim->uploaded, pass, r[BUFFER_BIRTHS],
-                                mvfxSimBirthBytes(emitter), emitter->hostWords,
-                                (uint64_t)emitter->hostCount * MVFX_HOST_BIRTH_WORDS * 4u)) &&
-                    mvfxUploadSimFrames(sim, emitter, pass) &&
-                    mvfxWriteSimRecord(sim, pass, emitter) &&
-                    mvfxWriteGrids(sim->device, &sim->uploaded, pass, r[BUFFER_GRIDS], sim->context,
-                                   &emitter->gridLayout) &&
-                    mvfxWriteSimMesh(sim, pass, emitter) && mvfxCopySimFollow(sim, pass, emitter) &&
-                    (!emitter->writesEvents || mvfxWriteEventNumbers(sim, pass, emitter));
+    bool recorded =
+        mrhiPass_Begin(sim->device, pass) == mrhi_success && WriteStep(sim, emitter, pass);
     return mrhiPass_End(sim->device, pass) == mrhi_success && recorded;
 }
 
-// Begins a pass of a kernel over the emitter's buffers.
-MVFX_NODISCARD static bool BeginKernel(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
-                                       mvfxKernel kernel)
+// Sets a kernel over the emitter's buffers in a pass that has begun.
+MVFX_NODISCARD static bool SetKernel(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
+                                     mvfxKernel kernel)
 {
     mrhiBinding bindings[BUFFER_COUNT + 2];
     for (int32_t b = 0; b < BUFFER_COUNT; ++b)
@@ -355,8 +646,7 @@ MVFX_NODISCARD static bool BeginKernel(mvfxGpuSim* sim, const Emitter* emitter, 
                                                    .viewKind = mrhi_texture2d,
                                                    .range = TEXTURE_RANGES[t]};
     }
-    return mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-           mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, kernel)) ==
+    return mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, kernel)) ==
                mrhi_success &&
            mrhiPass_SetBindings(sim->device, pass, 0, bindings, BUFFER_COUNT + 2) == mrhi_success;
 }
@@ -382,7 +672,8 @@ bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p, mvf
 bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
                            mvfxKernel kernel, uint32_t groups, const uint32_t root[4])
 {
-    bool recorded = BeginKernel(sim, emitter, pass, kernel) && Dispatch(sim, pass, groups, root);
+    bool recorded = mrhiPass_Begin(sim->device, pass) == mrhi_success &&
+                    SetKernel(sim, emitter, pass, kernel) && Dispatch(sim, pass, groups, root);
     return mrhiPass_End(sim->device, pass) == mrhi_success && recorded;
 }
 
@@ -444,13 +735,84 @@ MVFX_NODISCARD static bool RecordRigid(mvfxGpuSim* sim, const Emitter* emitter, 
     mrhiPassId pass = emitter->passes[PASS_UNITS];
     uint32_t capacity = (uint32_t)emitter->capacity;
     bool whole = mvfxRigidWhole(view, emitter->capacity);
-    bool recorded = BeginKernel(sim, emitter, pass, mvfxFormOf(view, mvfx_kernelRigidPairs));
+    bool recorded = mrhiPass_Begin(sim->device, pass) == mrhi_success &&
+                    SetKernel(sim, emitter, pass, mvfxFormOf(view, mvfx_kernelRigidPairs));
     for (uint32_t s = 0; recorded && s < (uint32_t)view->rigid.substeps; ++s)
     {
         const uint32_t root[4] = {MVFX_RIGID_WHOLE, s, 0, 0};
         recorded = whole ? Dispatch(sim, pass, 1, root) : DispatchParts(sim, pass, s, capacity);
     }
     return mrhiPass_End(sim->device, pass) == mrhi_success && recorded;
+}
+
+// Records an emitter's part of a shared pass p.
+MVFX_NODISCARD static bool RecordShared(mvfxGpuSim* sim, Emitter* emitter, int32_t p)
+{
+    static const mvfxKernel kernels[PASS_EVENT_COUNT] = {
+        [PASS_ROOM] = mvfx_kernelRoom,       [PASS_UPDATE] = mvfx_kernelUpdate,
+        [PASS_KILL] = mvfx_kernelKillBirths, [PASS_REDUCE] = mvfx_kernelReduce,
+        [PASS_OFFSETS] = mvfx_kernelOffsets, [PASS_SCATTER_BIRTHS] = mvfx_kernelScatterBirths,
+        [PASS_SCATTER] = mvfx_kernelScatter, [PASS_RIBBONS] = mvfx_kernelRibbons,
+        [PASS_BEAM] = mvfx_kernelBeam,       [PASS_MEASURE] = mvfx_kernelMeasure};
+    static const uint32_t none[4] = {0};
+    if (p == PASS_WRITE)
+    {
+        return WriteStep(sim, emitter, emitter->passes[p]);
+    }
+    uint32_t groups = p == PASS_UPDATE || p == PASS_KILL ? mvfxUpdateGroups(emitter->capacity)
+                      : p == PASS_REDUCE || p == PASS_SCATTER_BIRTHS || p == PASS_SCATTER
+                          ? mvfxScanBlocks(emitter->capacity)
+                          : 1u;
+    mrhiPassId pass = emitter->passes[p];
+    return SetKernel(sim, emitter, pass,
+                     mvfxFormOf(&sim->views[emitter - sim->emitters], kernels[p])) &&
+           Dispatch(sim, pass, groups, none);
+}
+
+// An emitter's step is recorded: its particles are in the other buffer.
+static void EndStep(Emitter* emitter, bool recorded)
+{
+    emitter->added = false;
+    emitter->current = recorded ? 1 - emitter->current : emitter->current;
+    emitter->settled = recorded && emitter->idle;
+}
+
+// Records the passes the joined emitters share, as AddSharedPasses added
+// them, and empties the list.
+MVFX_NODISCARD static bool RecordSharedPasses(Joined* joined)
+{
+    bool recorded = true;
+    for (int32_t k = 0; recorded && k < SHARED_PASSES; ++k)
+    {
+        int32_t p = SharedPass(k);
+        mrhiPassId pass = {0};
+        for (int32_t n = 0; recorded && n < joined->count; ++n)
+        {
+            Emitter* emitter = joined->emitters[n];
+            if (!SharesPass(emitter, p))
+            {
+                continue;
+            }
+            if (pass.index1 == 0)
+            {
+                pass = emitter->passes[p];
+                recorded = mrhiPass_Begin(joined->sims[n]->device, pass) == mrhi_success;
+            }
+            // A list other than the one the passes were added for.
+            recorded = recorded && emitter->passes[p].index1 == pass.index1 &&
+                       RecordShared(joined->sims[n], emitter, p);
+        }
+        if (pass.index1 != 0)
+        {
+            recorded = mrhiPass_End(joined->sims[0]->device, pass) == mrhi_success && recorded;
+        }
+    }
+    for (int32_t n = 0; n < joined->count; ++n)
+    {
+        EndStep(joined->emitters[n], recorded);
+    }
+    joined->count = 0;
+    return recorded;
 }
 
 // Records an emitter's step passes, if added: the plan's writes and the
@@ -461,7 +823,6 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
     {
         return true;
     }
-    emitter->added = false;
     uint32_t groups = mvfxUpdateGroups(emitter->capacity);
     uint32_t blocks = mvfxScanBlocks(emitter->capacity);
     bool recorded =
@@ -492,8 +853,7 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
         (!emitter->beam || mvfxRecordSimKernel(sim, emitter, PASS_BEAM, mvfx_kernelBeam, 1)) &&
         mvfxRecordSimKernel(sim, emitter, PASS_MEASURE, mvfx_kernelMeasure, 1) &&
         mvfxRecordSimPlexus(sim, emitter) && mvfxRecordSimEvents(sim, emitter, blocks);
-    emitter->current = recorded ? 1 - emitter->current : emitter->current;
-    emitter->settled = recorded && emitter->idle;
+    EndStep(emitter, recorded);
     return recorded;
 }
 
@@ -516,17 +876,10 @@ MVFX_NODISCARD static bool RecordSteps(mvfxGpuSim* sim)
     return recorded;
 }
 
-mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)
+// Records the passes of a simulation's frame that are its own, its record
+// passes after them.
+static mvfxResult RecordSim(mvfxGpuSim* sim)
 {
-    if (sim == nullptr)
-    {
-        return mvfx_errorInvalid;
-    }
-    if (sim->ending)
-    {
-        return mvfx_errorBusy;
-    }
-    sim->uploaded = 0;
     const mvfxRecordPipelines pipelines = {
         .records = mvfxSimPipeline(sim, mvfx_kernelRecords),
         .keys = mvfxSimPipeline(sim, mvfx_kernelKeys),
@@ -585,4 +938,52 @@ mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)
     sim->hostDepth = (mrhiResourceId){0};
     sim->hostNormals = (mrhiResourceId){0};
     return mvfx_success;
+}
+
+static mvfxResult RecordSims(mvfxGpuSim* const* sims, int32_t count)
+{
+    Joined joined = {0};
+    bool recorded = true;
+    for (int32_t s = 0; recorded && s < count; ++s)
+    {
+        mvfxGpuSim* sim = sims[s];
+        sim->uploaded = 0;
+        for (int32_t n = 0; recorded && sim->steps == 1 && n < sim->emitterCount; ++n)
+        {
+            Emitter* emitter = &sim->emitters[sim->order[n]];
+            if (!emitter->added || !emitter->joined)
+            {
+                continue;
+            }
+            joined.sims[joined.count] = sim;
+            joined.emitters[joined.count++] = emitter;
+            recorded = joined.count < JOINED_EMITTERS || RecordSharedPasses(&joined);
+        }
+    }
+    recorded = recorded && RecordSharedPasses(&joined);
+    mvfxResult result = recorded ? mvfx_success : mvfx_errorState;
+    for (int32_t s = 0; result == mvfx_success && s < count; ++s)
+    {
+        result = RecordSim(sims[s]);
+    }
+    return result;
+}
+
+mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)
+{
+    if (sim == nullptr)
+    {
+        return mvfx_errorInvalid;
+    }
+    if (sim->ending)
+    {
+        return mvfx_errorBusy;
+    }
+    return RecordSims(&sim, 1);
+}
+
+mvfxResult mvfxGpu_RecordSims(mvfxGpu* gpu, mvfxGpuSim* const* sims, int32_t count)
+{
+    mvfxResult result = CheckSims(gpu, sims, count);
+    return result == mvfx_success ? RecordSims(sims, count) : result;
 }
