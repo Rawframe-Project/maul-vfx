@@ -386,6 +386,8 @@ struct mvfxGpuSim
 {
     mvfxAllocator allocator;
     mvfxGpu* gpu;
+    // The kernels its effect needs (kernel_needs.h).
+    bool needs[MVFX_KERNEL_COUNT];
     mrhiDevice* device;
     const mvfxContext* context;
     mvfxInstanceId instance;
@@ -481,6 +483,15 @@ mvfxResult mvfxPrepareSimFrame(mvfxGpuSim* sim);
 mvfxResult mvfxSimEmitterPlan(const mvfxGpuSim* sim, int32_t e, mvfxEmitterPlan* plan);
 mvfxResult mvfxSimGasPlan(const mvfxGpuSim* sim, int32_t g, mvfxGasPlan* plan);
 mvfxResult mvfxSimWaterPlan(const mvfxGpuSim* sim, int32_t w, mvfxWaterPlan* plan);
+
+// A simulation's pipeline for a kernel; a null id, which every pass
+// refuses, for one its effect's needs do not name, whatever other effects
+// had built. So a kernel missing from kernel_needs.c fails the first frame
+// that records it.
+static inline mrhiComputePipelineId mvfxSimPipeline(const mvfxGpuSim* sim, mvfxKernel kernel)
+{
+    return sim->needs[kernel] ? mvfxGpuPipeline(sim->gpu, kernel) : (mrhiComputePipelineId){0};
+}
 
 // Records a kernel's pass p over an emitter's buffers (sim.c), its root
 // block 0; or a kernel in a pass of its own with these root words.

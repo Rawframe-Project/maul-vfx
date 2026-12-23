@@ -113,7 +113,7 @@ static mrhiDevice* s_device;
 static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 {
     double deadline = Seconds() + 10.0;
-    while (!mvfxGpu_IsReady(kernels) && Seconds() < deadline)
+    while (mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuBuilding && Seconds() < deadline)
     {
         mrhiDeviceNotification record;
         while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
@@ -121,14 +121,15 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
             (void)mvfxGpu_Notify(kernels, &record);
         }
     }
-    return mvfxGpu_IsReady(kernels);
+    return mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
 }
 
 bool ReadyFor(const mvfxGpuSimDef* def)
 {
     Gpu gpu = {.device = s_device};
     return mvfxGpu_RequestEffect(def->gpu, def->context, def->effect) == mvfx_success &&
-           AwaitReady(&gpu, def->gpu) && mvfxGpu_IsEffectReady(def->gpu, def->context, def->effect);
+           AwaitReady(&gpu, def->gpu) &&
+           mvfxGpu_GetEffectReadiness(def->gpu, def->context, def->effect, NULL) == mvfx_gpuReady;
 }
 
 // What is known about the device's loss, when it is lost: a call that fails

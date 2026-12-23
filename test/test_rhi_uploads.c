@@ -85,7 +85,8 @@ static void Close(Gpu* gpu)
 // Hands the object the device's notifications until it is ready.
 static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 {
-    for (int32_t poll = 0; poll < 100 && !mvfxGpu_IsReady(kernels); ++poll)
+    for (int32_t poll = 0; poll < 100 && mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuBuilding;
+         ++poll)
     {
         mrhiDeviceNotification record;
         while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
@@ -93,7 +94,7 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
             (void)mvfxGpu_Notify(kernels, &record);
         }
     }
-    return mvfxGpu_IsReady(kernels);
+    return mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
 }
 
 static const mvfxBurst s_burst = {

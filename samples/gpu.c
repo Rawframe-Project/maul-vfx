@@ -155,16 +155,20 @@ static bool AwaitEffect(Gpu* gpu, const mvfxContext* context, mvfxEffectId effec
         return false;
     }
     double deadline = Seconds() + 60.0;
-    while (!mvfxGpu_IsEffectReady(gpu->kernels, context, effect) && Seconds() < deadline)
+    mvfxResult failure = mvfx_success;
+    mvfxGpuReadiness readiness =
+        mvfxGpu_GetEffectReadiness(gpu->kernels, context, effect, &failure);
+    while (readiness == mvfx_gpuBuilding && Seconds() < deadline)
     {
         Drain(gpu);
+        readiness = mvfxGpu_GetEffectReadiness(gpu->kernels, context, effect, &failure);
     }
-    if (!mvfxGpu_IsEffectReady(gpu->kernels, context, effect))
+    if (readiness != mvfx_gpuReady)
     {
-        printf("the effect's pipelines were not ready in a minute\n");
-        return false;
+        printf("the effect's pipelines are not ready: %s\n",
+               readiness == mvfx_gpuFailed ? mvfxGetResultName(failure) : "a minute has passed");
     }
-    return true;
+    return readiness == mvfx_gpuReady;
 }
 
 static void Close(Gpu* gpu)

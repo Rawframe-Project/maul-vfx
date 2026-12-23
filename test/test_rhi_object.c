@@ -37,6 +37,8 @@ typedef struct Gpu
 // zeroed one), and how many GPU objects' shaders and pipelines it holds.
 static mrhiAllocator s_deviceAllocator;
 static uint32_t s_objectsHeld = 1;
+// The pipelines it holds instead, unless 0.
+static uint32_t s_pipelinesHeld;
 // What a GPU object holds of a device's budgets, by mvfxGetGpuBudgets.
 static mvfxGpuBudgets s_budgets;
 
@@ -75,7 +77,8 @@ static bool Open(Gpu* gpu, mrhiResult pipelines, uint32_t objects)
     deviceDef.adapter = adapter;
     deviceDef.allocator = s_deviceAllocator;
     deviceDef.budgets.shaders = s_objectsHeld * s_budgets.shaders;
-    deviceDef.budgets.pipelines = s_objectsHeld * s_budgets.pipelines;
+    deviceDef.budgets.pipelines =
+        s_pipelinesHeld != 0 ? s_pipelinesHeld : s_objectsHeld * s_budgets.pipelines;
     return mrhiCreateDevice(gpu->instance, &deviceDef, &gpu->device, &request) == mrhi_success &&
            mrhiInstance_TakeNotification(gpu->instance, &record) == mrhi_success &&
            record.kind == mrhi_instanceDeviceReady && record.outcome == mrhi_success;
@@ -206,7 +209,8 @@ static void TestRefusals(Gpu* gpu)
     def.allocator.alloc = NULL;
     refused = refused && mvfxCreateGpu(&def, &kernels) == mvfx_errorInvalid;
     CHECK(refused && kernels == NULL && s_calls == 0, "each refusal, nothing allocated");
-    CHECK(!mvfxGpu_IsReady(NULL) && !mvfxGpu_Notify(NULL, NULL), "NULL objects");
+    CHECK(mvfxGpu_GetReadiness(NULL, NULL) != mvfx_gpuReady && !mvfxGpu_Notify(NULL, NULL),
+          "NULL objects");
     mvfxDestroyGpu(NULL);
 
     s_failAt = 1;
@@ -231,11 +235,14 @@ static void TestNotifications(mvfxGpu* kernels, const mrhiDeviceNotification* mi
     other = *mine;
     other.request.index1 = 0xFFFFFFF0u;
     ignored = ignored && !mvfxGpu_Notify(kernels, &other);
-    CHECK(ignored && mvfxGpu_IsReady(kernels), "others' notifications ignored");
+    CHECK(ignored && mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady,
+          "others' notifications ignored");
     other = *mine;
     other.outcome = mrhi_errorPlatform;
-    CHECK(mvfxGpu_Notify(kernels, &other) && !mvfxGpu_IsReady(kernels), "a failed build");
-    CHECK(mvfxGpu_Notify(kernels, mine) && mvfxGpu_IsReady(kernels), "built again");
+    CHECK(mvfxGpu_Notify(kernels, &other) && mvfxGpu_GetReadiness(kernels, NULL) != mvfx_gpuReady,
+          "a failed build");
+    CHECK(mvfxGpu_Notify(kernels, mine) && mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady,
+          "built again");
 }
 
 static void TestLife(void)
@@ -250,10 +257,11 @@ static void TestLife(void)
         mvfxGpuDef def = CountedDef(gpu.device);
         mvfxGpu* kernels = NULL;
         CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "created");
-        CHECK(!mvfxGpu_IsReady(kernels), "not ready before its notifications");
+        CHECK(mvfxGpu_GetReadiness(kernels, NULL) != mvfx_gpuReady,
+              "not ready before its notifications");
         mrhiDeviceNotification mine = {0};
         CHECK(Pump(&gpu, kernels, &mine) == (int32_t)s_budgets.pipelines &&
-                  mvfxGpu_IsReady(kernels),
+                  mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady,
               "ready on its own notifications");
         if (round == 0)
         {
@@ -306,15 +314,17 @@ static int32_t AskFor(Gpu* gpu, mvfxGpu* kernels, mvfxContext* context, const mv
     effectDef.emitterCount = 1;
     mrhiDeviceNotification mine = {0};
     if (mvfxCreateEffect(context, &effectDef, effectOut, NULL) != mvfx_success ||
-        mvfxGpu_IsEffectReady(kernels, context, *effectOut) ||
+        mvfxGpu_GetEffectReadiness(kernels, context, *effectOut, NULL) == mvfx_gpuReady ||
         mvfxGpu_RequestEffect(kernels, context, *effectOut) != mvfx_success ||
-        mvfxGpu_IsReady(kernels))
+        mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady)
     {
         return -1;
     }
     int32_t asked = Pump(gpu, kernels, &mine);
-    return mvfxGpu_IsEffectReady(kernels, context, *effectOut) && mvfxGpu_IsReady(kernels) ? asked
-                                                                                           : -1;
+    return mvfxGpu_GetEffectReadiness(kernels, context, *effectOut, NULL) == mvfx_gpuReady &&
+                   mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady
+               ? asked
+               : -1;
 }
 
 // An object asked for effects one by one: each brings only the pipelines
@@ -332,7 +342,7 @@ static void TestEffects(void)
     mvfxGpu* kernels = NULL;
     mrhiDeviceNotification mine = {0};
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && Pump(&gpu, kernels, &mine) == 0 &&
-              mvfxGpu_IsReady(kernels),
+              mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady,
           "nothing asked for");
     mvfxEmitterDef sprites = mvfxDefaultEmitterDef();
     sprites.capacity = 16;
@@ -368,15 +378,99 @@ static void TestEffects(void)
           "refused before its kernels are asked for");
     CHECK(mvfxGpu_RequestEffect(NULL, context, effect) == mvfx_errorInvalid &&
               mvfxGpu_RequestEffect(kernels, NULL, effect) == mvfx_errorInvalid &&
-              !mvfxGpu_IsEffectReady(NULL, context, effect),
+              mvfxGpu_GetEffectReadiness(NULL, context, effect, NULL) != mvfx_gpuReady,
           "NULL refused");
     CHECK(mvfxDestroyEffect(context, effect) == mvfx_success &&
               mvfxGpu_RequestEffect(kernels, context, effect) == mvfx_errorStale &&
-              !mvfxGpu_IsEffectReady(kernels, context, effect),
+              mvfxGpu_GetEffectReadiness(kernels, context, effect, NULL) != mvfx_gpuReady,
           "an effect that is gone");
     mvfxDestroyGpu(kernels);
     mvfxDestroyContext(context);
     Close(&gpu);
+    CHECK(s_held == 0, "every byte returned");
+}
+
+// Whether an effect failed with a status, as its readiness, the object's
+// and a simulation of it say, while another effect stays ready.
+static bool FailedAlone(mvfxGpu* kernels, mvfxContext* context, mvfxEffectId effect,
+                        mvfxResult status, mvfxEffectId other)
+{
+    mvfxResult whole = mvfx_success;
+    mvfxResult own = mvfx_success;
+    mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
+    instanceDef.effect = effect;
+    instanceDef.planned = true;
+    mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
+    simDef.gpu = kernels;
+    simDef.context = context;
+    simDef.effect = effect;
+    mvfxGpuSim* sim = NULL;
+    return mvfxCreateInstance(context, &instanceDef, &simDef.instance) == mvfx_success &&
+           mvfxGpu_GetReadiness(kernels, &whole) == mvfx_gpuFailed && whole == status &&
+           mvfxGpu_GetEffectReadiness(kernels, context, effect, &own) == mvfx_gpuFailed &&
+           own == status && mvfxCreateGpuSim(&simDef, &sim, NULL) == status && sim == NULL &&
+           mvfxGpu_GetEffectReadiness(kernels, context, other, NULL) == mvfx_gpuReady;
+}
+
+// A pipeline refused past the device's budget, and one that fails to
+// build: each fails its own effect alone, with its reason, and is built
+// once the host has mended it and requests the effect again.
+static void TestMended(void)
+{
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    mvfxEmitterDef sprites = mvfxDefaultEmitterDef();
+    sprites.capacity = 16;
+    mvfxEmitterDef ribbon = sprites;
+    ribbon.ribbon.ids = mvfx_ribbonOne;
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = &ribbon;
+    effectDef.emitterCount = 1;
+    mvfxEffectId plain = {0};
+    mvfxEffectId ribbons = {0};
+    CHECK(mvfxCreateEffect(context, &effectDef, &ribbons, NULL) == mvfx_success, "a ribbon");
+    // Room for two objects' sprites and two of a ribbon's five more.
+    s_objectsHeld = 2;
+    s_pipelinesHeld = 2 * 13 + 2;
+    Gpu gpu;
+    CHECK(Open(&gpu, mrhi_success, 0), "a device of few pipelines");
+    mvfxGpuDef def = CountedDef(gpu.device);
+    def.allKernels = false;
+    mvfxGpu* other = NULL;
+    mvfxGpu* kernels = NULL;
+    CHECK(mvfxCreateGpu(&def, &other) == mvfx_success &&
+              mvfxCreateGpu(&def, &kernels) == mvfx_success,
+          "two objects");
+    CHECK(AskFor(&gpu, other, context, &sprites, &plain) == 13 &&
+              AskFor(&gpu, kernels, context, &sprites, &plain) == 13,
+          "the sprites of both");
+    mrhiDeviceNotification mine = {0};
+    CHECK(mvfxGpu_GetEffectReadiness(kernels, context, ribbons, NULL) == mvfx_gpuNotRequested &&
+              mvfxGpu_RequestEffect(kernels, context, ribbons) == mvfx_errorCapacity &&
+              Pump(&gpu, kernels, &mine) == 2 &&
+              FailedAlone(kernels, context, ribbons, mvfx_errorCapacity, plain),
+          "refused past the budget, the sprites untouched");
+    mvfxDestroyGpu(other);
+    CHECK(mvfxGpu_RequestEffect(kernels, context, ribbons) == mvfx_success &&
+              mvfxGpu_GetEffectReadiness(kernels, context, ribbons, NULL) == mvfx_gpuBuilding,
+          "asked again with room");
+    // One of the three fails to build, by its answer.
+    mrhiDeviceNotification failed = {0};
+    CHECK(mrhiDevice_TakeNotification(gpu.device, &failed) == mrhi_success, "an answer");
+    failed.outcome = mrhi_errorPlatform;
+    CHECK(mvfxGpu_Notify(kernels, &failed) && Pump(&gpu, kernels, &mine) == 2 &&
+              FailedAlone(kernels, context, ribbons, mvfx_errorPlatform, plain),
+          "a failed build, the sprites untouched");
+    CHECK(mvfxGpu_RequestEffect(kernels, context, ribbons) == mvfx_success &&
+              Pump(&gpu, kernels, &mine) == 1 &&
+              mvfxGpu_GetEffectReadiness(kernels, context, ribbons, NULL) == mvfx_gpuReady,
+          "the failed one alone built again");
+    mvfxDestroyGpu(kernels);
+    mvfxDestroyContext(context);
+    Close(&gpu);
+    s_objectsHeld = 1;
+    s_pipelinesHeld = 0;
     CHECK(s_held == 0, "every byte returned");
 }
 
@@ -389,7 +483,8 @@ static void TestFailures(void)
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "created");
     mrhiDeviceNotification mine = {0};
-    CHECK(Pump(&gpu, kernels, &mine) == (int32_t)s_budgets.pipelines && !mvfxGpu_IsReady(kernels),
+    CHECK(Pump(&gpu, kernels, &mine) == (int32_t)s_budgets.pipelines &&
+              mvfxGpu_GetReadiness(kernels, NULL) != mvfx_gpuReady,
           "a failed pipeline answered, not ready");
     mvfxDestroyGpu(kernels);
     Close(&gpu);
@@ -414,7 +509,8 @@ static void TestFailures(void)
             mrhiDeviceNotification last = {0};
             (void)Pump(&gpu, kernels, &last);
             bool every = objects >= s_budgets.shaders + s_budgets.pipelines;
-            readyAsMade = readyAsMade && mvfxGpu_IsReady(kernels) == every;
+            readyAsMade =
+                readyAsMade && (mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady) == every;
         }
         mvfxDestroyGpu(result == mvfx_success ? kernels : NULL);
         CHECK(s_held == 0, "its memory returned");
@@ -471,7 +567,7 @@ static void TestSimFailures(void)
         mrhiDeviceNotification mine = {0};
         bool ready = mvfxCreateGpu(&def, &kernels) == mvfx_success &&
                      Pump(&gpu, kernels, &mine) == (int32_t)s_budgets.pipelines &&
-                     mvfxGpu_IsReady(kernels);
+                     mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
         CHECK(ready, "its kernels made");
         mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
         simDef.gpu = kernels;
@@ -498,7 +594,7 @@ static void TestSimFailures(void)
     mrhiDeviceNotification mine = {0};
     bool ready = mvfxCreateGpu(&def, &kernels) == mvfx_success &&
                  Pump(&gpu, kernels, &mine) == (int32_t)s_budgets.pipelines &&
-                 mvfxGpu_IsReady(kernels);
+                 mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
     CHECK(ready, "its kernels made");
     mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
     simDef.gpu = kernels;
@@ -619,7 +715,7 @@ static void TestBusy(void)
     mrhiDeviceNotification mine = {0};
     bool ready = mvfxCreateGpu(&def, &kernels) == mvfx_success &&
                  Pump(&gpu, kernels, &mine) == (int32_t)s_budgets.pipelines &&
-                 mvfxGpu_IsReady(kernels);
+                 mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
     CHECK(ready, "its kernels made");
     s_innerGpu = def;
     s_innerSim = mvfxDefaultGpuSimDef();
@@ -649,6 +745,7 @@ int main(void)
     TestDefChecks();
     TestLife();
     TestEffects();
+    TestMended();
     TestFailures();
     TestSimFailures();
     TestOpening();

@@ -35,7 +35,7 @@ extern "C"
         // nor change the context the simulation reads.
         mvfxAllocator allocator;
         // A GPU object with the effect's pipelines built
-        // (mvfxGpu_IsEffectReady), which outlives the simulation.
+        // (mvfxGpu_GetEffectReadiness), which outlives the simulation.
         mvfxGpu* gpu;
         // The context, the instance's effect, and the instance, planned.
         const mvfxContext* context;
@@ -330,7 +330,8 @@ extern "C"
     ///         instance or effect that is gone; `mvfx_errorUnsupported` for
     ///         an effect it does not run yet (refusalOut says why);
     ///         `mvfx_errorState` for an effect whose pipelines are not all
-    ///         built (mvfxGpu_IsEffectReady);
+    ///         built, or why one of them failed
+    ///         (mvfxGpu_GetEffectReadiness);
     ///         `mvfx_errorCapacity` when the allocator fails; when the
     ///         device refuses a buffer or a texture, Maul RHI's status
     ///         where the family shares it (`mvfx_errorCapacity`,

@@ -106,7 +106,7 @@ static double Seconds(void)
 static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 {
     double deadline = Seconds() + (double)WAIT_NS * 1e-9;
-    while (!mvfxGpu_IsReady(kernels) && Seconds() < deadline)
+    while (mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuBuilding && Seconds() < deadline)
     {
         mrhiDeviceNotification record;
         while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
@@ -114,7 +114,7 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
             (void)mvfxGpu_Notify(kernels, &record);
         }
     }
-    return mvfxGpu_IsReady(kernels);
+    return mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
 }
 
 // Records the frame: a pass dispatching pcg4d into the buffer, a pass
@@ -198,7 +198,8 @@ static void TestRefusals(void)
                    mvfxCreateGpu(&def, &gpu) == mvfx_errorInvalid;
     def.cookie = 0;
     refused = refused && mvfxCreateGpu(&def, &gpu) == mvfx_errorInvalid;
-    CHECK(refused && !mvfxGpu_IsReady(NULL) && !mvfxGpu_Notify(NULL, NULL),
+    CHECK(refused && mvfxGpu_GetReadiness(NULL, NULL) != mvfx_gpuReady &&
+              !mvfxGpu_Notify(NULL, NULL),
           "refusals without a device");
     mvfxDestroyGpu(NULL);
     mvfxGpuBudgets budgets = mvfxGetGpuBudgets();

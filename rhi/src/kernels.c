@@ -200,6 +200,19 @@ static const Kernel s_kernels[MVFX_KERNEL_COUNT] = {
     {mvfx_containerSim, "scatterBirths"},
 };
 
+// How far a kernel's pipeline is: nobody asked for it, it waits for room
+// among the device's requests, it is requested, built, or failed (its
+// status in failures) until an effect that needs it asks again.
+typedef uint8_t KernelState;
+enum
+{
+    KERNEL_IDLE = 0,
+    KERNEL_ASKED,
+    KERNEL_REQUESTED,
+    KERNEL_BUILT,
+    KERNEL_FAILED,
+};
+
 struct mvfxGpu
 {
     mvfxAllocator allocator;
@@ -207,14 +220,11 @@ struct mvfxGpu
     mrhiShaderId shaders[MVFX_CONTAINER_COUNT];
     mrhiComputePipelineId pipelines[MVFX_KERNEL_COUNT];
     mrhiRequestId requests[MVFX_KERNEL_COUNT];
-    bool built[MVFX_KERNEL_COUNT];
-    bool answered[MVFX_KERNEL_COUNT];
-    // The kernels asked for, those requested of the device, its requests
-    // unanswered, and whether it refused one (never ready then).
-    bool asked[MVFX_KERNEL_COUNT];
-    bool requested[MVFX_KERNEL_COUNT];
+    KernelState states[MVFX_KERNEL_COUNT];
+    // Why each failed kernel did.
+    mvfxResult failures[MVFX_KERNEL_COUNT];
+    // The device's requests unanswered.
     int32_t pending;
-    bool refused;
 };
 
 // Creates container c's shader.
@@ -236,27 +246,78 @@ static mrhiResult Request(mvfxGpu* gpu, int32_t k)
     return mrhiCreateComputePipeline(gpu->device, &pipeline, &gpu->pipelines[k], &gpu->requests[k]);
 }
 
-// Requests the kernels asked for and not yet requested, while the window
-// has room; the device's refusal, if any, which leaves the object never
-// ready.
-static mrhiResult RequestAsked(mvfxGpu* gpu)
+// Marks kernel k failed, by the device's refusal or its build's outcome.
+static void Fail(mvfxGpu* gpu, int32_t k, mrhiResult why)
 {
-    mrhiResult made = gpu->refused ? mrhi_errorPlatform : mrhi_success;
-    for (int32_t k = 0; made == mrhi_success && k < MVFX_KERNEL_COUNT; ++k)
+    gpu->states[k] = KERNEL_FAILED;
+    gpu->failures[k] = mvfxRhiRefusal(why);
+}
+
+// Requests the kernels asked for, while the window has room. One the
+// device refuses fails alone: the others go on.
+static void RequestAsked(mvfxGpu* gpu)
+{
+    for (int32_t k = 0; gpu->pending < PENDING_REQUESTS && k < MVFX_KERNEL_COUNT; ++k)
     {
-        if (gpu->asked[k] && !gpu->requested[k])
+        if (gpu->states[k] == KERNEL_ASKED)
         {
-            if (gpu->pending == PENDING_REQUESTS)
+            mrhiResult made = Request(gpu, k);
+            if (made == mrhi_success)
             {
-                break;
+                gpu->states[k] = KERNEL_REQUESTED;
+                ++gpu->pending;
             }
-            made = Request(gpu, k);
-            gpu->requested[k] = made == mrhi_success;
-            gpu->pending += made == mrhi_success ? 1 : 0;
-            gpu->refused = made != mrhi_success;
+            else
+            {
+                Fail(gpu, k, made);
+            }
         }
     }
-    return made;
+}
+
+// Asks for the kernels marked that are not built or on their way; one
+// that failed anew, its failed pipeline destroyed.
+static void Ask(mvfxGpu* gpu, const bool needs[MVFX_KERNEL_COUNT])
+{
+    for (int32_t k = 0; k < MVFX_KERNEL_COUNT; ++k)
+    {
+        if (needs[k] && gpu->states[k] == KERNEL_FAILED && gpu->pipelines[k].index1 != 0)
+        {
+            (void)mrhiDestroyComputePipeline(gpu->device, gpu->pipelines[k]);
+            gpu->pipelines[k] = (mrhiComputePipelineId){0};
+        }
+        if (needs[k] && (gpu->states[k] == KERNEL_IDLE || gpu->states[k] == KERNEL_FAILED))
+        {
+            gpu->states[k] = KERNEL_ASKED;
+        }
+    }
+    RequestAsked(gpu);
+}
+
+// How far the kernels marked are together, and why the first that failed
+// did (mvfx_success when none did).
+static mvfxGpuReadiness Readiness(const mvfxGpu* gpu, const bool needs[MVFX_KERNEL_COUNT],
+                                  mvfxResult* failureOut)
+{
+    bool has[KERNEL_FAILED + 1] = {0};
+    *failureOut = mvfx_success;
+    for (int32_t k = 0; k < MVFX_KERNEL_COUNT; ++k)
+    {
+        has[gpu->states[k]] = has[gpu->states[k]] || needs[k];
+        if (needs[k] && gpu->states[k] == KERNEL_FAILED && *failureOut == mvfx_success)
+        {
+            *failureOut = gpu->failures[k];
+        }
+    }
+    if (has[KERNEL_FAILED])
+    {
+        return mvfx_gpuFailed;
+    }
+    if (has[KERNEL_IDLE])
+    {
+        return mvfx_gpuNotRequested;
+    }
+    return has[KERNEL_ASKED] || has[KERNEL_REQUESTED] ? mvfx_gpuBuilding : mvfx_gpuReady;
 }
 
 mvfxResult mvfxCreateGpu(const mvfxGpuDef* def, mvfxGpu** gpuOut)
@@ -290,15 +351,18 @@ mvfxResult mvfxCreateGpu(const mvfxGpuDef* def, mvfxGpu** gpuOut)
     {
         made = CreateShader(gpu, c);
     }
-    if (made == mrhi_success && def->allKernels)
+    mvfxResult result = mvfxRhiRefusal(made);
+    if (result == mvfx_success && def->allKernels)
     {
-        memset(gpu->asked, true, sizeof gpu->asked);
-        made = RequestAsked(gpu);
+        bool all[MVFX_KERNEL_COUNT];
+        memset(all, true, sizeof all);
+        Ask(gpu, all);
+        (void)Readiness(gpu, all, &result);
     }
-    if (made != mrhi_success)
+    if (result != mvfx_success)
     {
         mvfxDestroyGpu(gpu);
-        return mvfxRhiRefusal(made);
+        return result;
     }
     *gpuOut = gpu;
     return mvfx_success;
@@ -338,17 +402,17 @@ bool mvfxGpu_Notify(mvfxGpu* gpu, const mrhiDeviceNotification* notification)
     }
     for (int32_t k = 0; k < MVFX_KERNEL_COUNT; ++k)
     {
-        if (gpu->requested[k] && notification->request.index1 == gpu->requests[k].index1 &&
-            notification->request.generation == gpu->requests[k].generation)
+        if (notification->request.index1 == gpu->requests[k].index1 &&
+            notification->request.generation == gpu->requests[k].generation &&
+            notification->request.index1 != 0)
         {
-            gpu->built[k] = notification->outcome == mrhi_success;
-            if (!gpu->answered[k])
+            gpu->pending -= gpu->states[k] == KERNEL_REQUESTED ? 1 : 0;
+            gpu->states[k] = KERNEL_BUILT;
+            if (notification->outcome != mrhi_success)
             {
-                gpu->answered[k] = true;
-                --gpu->pending;
+                Fail(gpu, k, notification->outcome);
             }
-            // A refusal is kept: the object is never ready then.
-            (void)RequestAsked(gpu);
+            RequestAsked(gpu);
             return true;
         }
     }
@@ -360,14 +424,24 @@ mvfxGpuBudgets mvfxGetGpuBudgets(void)
     return (mvfxGpuBudgets){.shaders = MVFX_CONTAINER_COUNT, .pipelines = MVFX_KERNEL_COUNT};
 }
 
-bool mvfxGpu_IsReady(const mvfxGpu* gpu)
+mvfxGpuReadiness mvfxGpu_GetReadiness(const mvfxGpu* gpu, mvfxResult* failureOut)
 {
-    bool ready = gpu != nullptr && !gpu->refused;
-    for (int32_t k = 0; ready && k < MVFX_KERNEL_COUNT; ++k)
+    mvfxResult failure = mvfx_errorInvalid;
+    mvfxGpuReadiness readiness = mvfx_gpuFailed;
+    if (gpu != nullptr)
     {
-        ready = gpu->built[k] || !gpu->asked[k];
+        bool asked[MVFX_KERNEL_COUNT];
+        for (int32_t k = 0; k < MVFX_KERNEL_COUNT; ++k)
+        {
+            asked[k] = gpu->states[k] != KERNEL_IDLE;
+        }
+        readiness = Readiness(gpu, asked, &failure);
     }
-    return ready;
+    if (failureOut != nullptr)
+    {
+        *failureOut = failure;
+    }
+    return readiness;
 }
 
 mvfxResult mvfxGpu_RequestEffect(mvfxGpu* gpu, const mvfxContext* context, mvfxEffectId effect)
@@ -377,29 +451,41 @@ mvfxResult mvfxGpu_RequestEffect(mvfxGpu* gpu, const mvfxContext* context, mvfxE
         return mvfx_errorInvalid;
     }
     bool needs[MVFX_KERNEL_COUNT] = {0};
-    mvfxResult found = mvfxAddKernelNeeds(context, effect, needs);
-    if (found != mvfx_success)
+    mvfxResult result = mvfxAddKernelNeeds(context, effect, needs);
+    if (result == mvfx_success)
     {
-        return found;
+        Ask(gpu, needs);
+        (void)Readiness(gpu, needs, &result);
     }
-    for (int32_t k = 0; k < MVFX_KERNEL_COUNT; ++k)
-    {
-        gpu->asked[k] = gpu->asked[k] || needs[k];
-    }
-    mrhiResult made = RequestAsked(gpu);
-    return made == mrhi_success ? mvfx_success : mvfxRhiRefusal(made);
+    return result;
 }
 
-bool mvfxGpu_IsEffectReady(const mvfxGpu* gpu, const mvfxContext* context, mvfxEffectId effect)
+mvfxGpuReadiness mvfxGpu_GetEffectReadiness(const mvfxGpu* gpu, const mvfxContext* context,
+                                            mvfxEffectId effect, mvfxResult* failureOut)
 {
     bool needs[MVFX_KERNEL_COUNT] = {0};
-    bool ready = gpu != nullptr && context != nullptr &&
-                 mvfxAddKernelNeeds(context, effect, needs) == mvfx_success;
-    for (int32_t k = 0; ready && k < MVFX_KERNEL_COUNT; ++k)
+    mvfxResult failure = gpu != nullptr && context != nullptr
+                             ? mvfxAddKernelNeeds(context, effect, needs)
+                             : mvfx_errorInvalid;
+    mvfxGpuReadiness readiness =
+        failure == mvfx_success ? Readiness(gpu, needs, &failure) : mvfx_gpuFailed;
+    if (failureOut != nullptr)
     {
-        ready = gpu->built[k] || !needs[k];
+        *failureOut = failure;
     }
-    return ready;
+    return readiness;
+}
+
+mvfxResult mvfxTakeKernels(const mvfxGpu* gpu, const mvfxContext* context, mvfxEffectId effect,
+                           bool needs[MVFX_KERNEL_COUNT])
+{
+    mvfxResult result = mvfxAddKernelNeeds(context, effect, needs);
+    if (result != mvfx_success)
+    {
+        return result;
+    }
+    mvfxGpuReadiness readiness = Readiness(gpu, needs, &result);
+    return readiness == mvfx_gpuReady || readiness == mvfx_gpuFailed ? result : mvfx_errorState;
 }
 
 mrhiComputePipelineId mvfxGpuPipeline(const mvfxGpu* gpu, mvfxKernel kernel)

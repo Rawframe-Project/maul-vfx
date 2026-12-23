@@ -92,7 +92,8 @@ static bool GpuFountain(mrhiDevice* device, mvfxGpu* kernels)
     {
         (void)mvfxGpu_Notify(kernels, &built);
     }
-    made = made && mvfxGpu_IsEffectReady(kernels, context, effect);
+    mvfxResult failure = mvfx_success;
+    made = made && mvfxGpu_GetEffectReadiness(kernels, context, effect, &failure) == mvfx_gpuReady;
     mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
     simDef.gpu = kernels;
     simDef.context = context;
