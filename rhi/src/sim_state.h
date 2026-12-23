@@ -511,7 +511,26 @@ static inline mrhiComputePipelineId mvfxSimPipeline(const mvfxGpuSim* sim, mvfxK
     return sim->needs[kernel] ? mvfxGpuPipeline(sim->gpu, kernel) : (mrhiComputePipelineId){0};
 }
 
-// Records a kernel's pass p over an emitter's buffers (sim.c), its root
+// The bytes of an emitter's births; of the host records its births buffer
+// holds after them; and the first byte of the plan's births staged after
+// those for an emitter that spawns from events (its births are merged with
+// the event births into the births' room).
+static inline uint64_t mvfxSimBirthBytes(const Emitter* emitter)
+{
+    return 2u * (uint64_t)emitter->capacity * sizeof(mvfxPlannedBirth);
+}
+
+static inline uint64_t mvfxSimHostRecordBytes(const Emitter* emitter)
+{
+    return (uint64_t)emitter->hostRecords * MVFX_HOST_BIRTH_WORDS * 4u;
+}
+
+static inline uint64_t mvfxSimStagedBirths(const Emitter* emitter)
+{
+    return mvfxSimBirthBytes(emitter) + mvfxSimHostRecordBytes(emitter);
+}
+
+// Records a kernel's pass p over an emitter's buffers (sim_step.c), its root
 // block 0; or a kernel in a pass of its own with these root words.
 MVFX_NODISCARD bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p,
                                         mvfxKernel kernel, uint32_t groups);

@@ -3,7 +3,7 @@
 //
 // What a host asks a simulation: an emitter's buffers, and what it sizes
 // its device and its simulation by: the passes an emitter's step adds at
-// most (its own, sim.c's PASS_*, then those of each part it has), the
+// most (its own, sim_step.c's PASS_*, then those of each part it has), the
 // bytes a frame uploaded and those the instance's colliders' grids take.
 
 #include "grids.h"

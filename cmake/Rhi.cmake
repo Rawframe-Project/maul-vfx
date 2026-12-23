@@ -30,7 +30,7 @@ add_library(maul-vfx-rhi STATIC rhi/src/allocator.c rhi/src/collider_words.c rhi
     rhi/src/sim.c rhi/src/sim_contacts.c rhi/src/sim_events.c rhi/src/sim_gas.c rhi/src/sim_grid.c
     rhi/src/sim_attach.c rhi/src/sim_follow.c rhi/src/sim_liquid.c rhi/src/sim_liquid_gas.c
     rhi/src/sim_frame.c rhi/src/sim_lanes.c rhi/src/sim_mesh.c
-    rhi/src/sim_sizes.c rhi/src/sim_plexus.c rhi/src/sim_records.c rhi/src/sim_self.c
+    rhi/src/sim_sizes.c rhi/src/sim_plexus.c rhi/src/sim_records.c rhi/src/sim_self.c rhi/src/sim_step.c
     rhi/src/sim_spawn.c rhi/src/sim_splat.c rhi/src/sim_surface_gas.c rhi/src/sim_tables.c
     rhi/src/sim_water.c rhi/src/sim_water_sample.c rhi/src/samples.c rhi/src/sim_gas_read.c
     rhi/src/marching_words.c rhi/src/sim_surface_mesh.c)
