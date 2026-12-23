@@ -190,7 +190,8 @@ extern "C"
     ///         a NULL gpu or context, or `mvfx_errorStale` for an effect
     ///         that is gone.
     /// @par Thread safety
-    /// Safe from any thread; the context is used by one thread at a time.
+    /// Safe from any thread; the context and the device are used by
+    /// one thread at a time.
     MVFX_RHI_API mvfxGpuReadiness mvfxGpu_GetEffectReadiness(const mvfxGpu* gpu,
                                                              const mvfxContext* context,
                                                              mvfxEffectId effect,
