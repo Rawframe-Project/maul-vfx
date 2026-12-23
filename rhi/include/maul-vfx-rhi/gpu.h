@@ -3,10 +3,11 @@
 //
 // The GPU part, the optional target maul-vfx-rhi: effects simulated with
 // Maul RHI on the host's device. A GPU object holds the part's kernels,
-// whose pipelines the device builds asynchronously: the host passes the
-// device's notifications to mvfxGpu_Notify until mvfxGpu_IsReady. The
-// core never depends on it; it is a static library, whose functions
-// MVFX_RHI_API marks.
+// whose pipelines a native driver builds on the calling thread, inside
+// mvfxCreateGpu and mvfxGpu_Notify, and a browser on its own: the host
+// passes the device's notifications to mvfxGpu_Notify until
+// mvfxGpu_IsReady. The core never depends on it; it is a static library,
+// whose functions MVFX_RHI_API marks.
 
 #ifndef MAUL_VFX_RHI_GPU_H
 #define MAUL_VFX_RHI_GPU_H
@@ -71,9 +72,12 @@ extern "C"
     }
 
     /// Creates a GPU object: the part's kernels as shaders, their pipelines
-    /// requested from the device, built asynchronously. It holds at most 32
-    /// requests unanswered: each answer mvfxGpu_Notify takes requests the
-    /// next kernel's pipeline.
+    /// requested from the device. It holds at most 32 requests unanswered:
+    /// each answer mvfxGpu_Notify takes requests the next kernel's
+    /// pipeline. A native driver builds a pipeline inside its request, so
+    /// this returns once 32 are built, and without a kept pipeline cache
+    /// that can take a minute or more: call it where the program may wait,
+    /// not in a frame. A browser builds them while the page runs.
     ///
     /// @param def     The def, from mvfxDefaultGpuDef, naming a device.
     /// @param gpuOut  Receives the object; NULL on failure.
@@ -102,9 +106,10 @@ extern "C"
     MVFX_RHI_API void mvfxDestroyGpu(mvfxGpu* gpu);
 
     /// Takes a device notification: a pipeline of the object built, or
-    /// failed to build; then requests the next kernels' pipelines. A
-    /// request the device refuses here leaves the object never ready, as a
-    /// pipeline that failed does.
+    /// failed to build; then requests the next kernels' pipelines, which a
+    /// native driver builds before this returns. A request the device
+    /// refuses here leaves the object never ready, as a pipeline that failed
+    /// does.
     ///
     /// @param gpu           The object.
     /// @param notification  A notification from mrhiDevice_TakeNotification.
