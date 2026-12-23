@@ -27,6 +27,9 @@ static Scene NewScene(const mvfxEmitterDef* emitter)
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
     effectDef.emitters = emitter;
     effectDef.emitterCount = 1;
+    static const float one[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+    effectDef.parameters = emitter->rateParameter >= 0 ? one : NULL;
+    effectDef.parameterCount = emitter->rateParameter >= 0 ? 1 : 0;
     mvfxEffectId effect = {0};
     CHECK(mvfxCreateEffect(scene.context, &effectDef, &effect, NULL) == mvfx_success, "effect");
     mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
@@ -441,6 +444,36 @@ static void TestUnevenBeats(void)
     emitter.ratePerDistance = 4.0f;
 }
 
+// An emitter that stands where its curve is 0, a rounding short of a birth,
+// while its rate changes: the birth comes in that step, which goes no way.
+static void TestIdlingBeat(void)
+{
+    mvfxEmitterDef emitter = Beating();
+    emitter.distancePeriod = 1.52f;
+    emitter.rateParameter = 0;
+    int32_t standing = 0;
+    for (int32_t k = 0; k < 40; ++k)
+    {
+        // From half a birth before the curve has given all, to a rounding.
+        emitter.ratePerDistance = 3.1f + 0.1f * (float)k;
+        Scene scene = NewScene(&emitter);
+        double from = 0.5 * (double)emitter.distancePeriod - 0.5 / (double)emitter.ratePerDistance;
+        CHECK(mvfxInstance_SetTravel(scene.context, scene.instance, from) == mvfx_success, "set");
+        MoveTo(&scene, 0.5, 0.0, 0.0, false);
+        CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 16) == mvfx_success,
+              "step");
+        int32_t moving = Read(&scene);
+        static const float slower[4] = {0.9f, 0.0f, 0.0f, 0.0f};
+        CHECK(mvfxInstance_SetParameter(scene.context, scene.instance, 0, slower) == mvfx_success,
+              "a rate");
+        CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 16) == mvfx_success,
+              "step");
+        standing += Read(&scene) - moving;
+        mvfxDestroyContext(scene.context);
+    }
+    CHECK(standing > 0, "some while it stands");
+}
+
 static void TestTravel(void)
 {
     mvfxEmitterDef emitter = Beating();
@@ -724,6 +757,7 @@ int main(void)
     TestDistance();
     TestDistanceCurve();
     TestUnevenBeats();
+    TestIdlingBeat();
     TestTravel();
     TestHugeJumps();
     TestInheritedVelocity();

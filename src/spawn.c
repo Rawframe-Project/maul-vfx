@@ -158,6 +158,8 @@ static int64_t PeekDistance(const mvfxInstance* instance, int32_t emitter, mvfxB
                            ? mvfxWayShare(compiled, &state->way, index + 1.0)
                            : (index + 1.0 - state->distanceCarry) / state->distanceDelta;
         share = share < 1.0 ? share : 1.0;
+        // A step that goes no way may owe a birth too, by a rate's change.
+        share = share > 0.0 ? share : 0.0;
         int64_t tick = instance->stepStart + (int64_t)ceil(share * (double)span);
         tick = tick <= instance->stepStart ? instance->stepStart + 1 : tick;
         tick = tick > instance->clock ? instance->clock : tick;
