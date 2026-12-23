@@ -47,6 +47,7 @@ static void Close(Gpu* gpu)
 {
     if (gpu->device != NULL)
     {
+        WritePipelineCache(gpu->device);
         mrhiDestroyDevice(gpu->device);
     }
     if (gpu->instance != NULL)

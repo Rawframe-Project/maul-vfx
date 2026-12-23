@@ -314,7 +314,7 @@ fn sampleMesh(words: vec4<u32>, normal: ptr<function, vec3<f32>>) -> vec3<f32> {
         place = w.x * meshPlace(a) + w.y * meshPlace(b) + w.z * meshPlace(c);
         n = w.x * meshNormal(a) + w.y * meshNormal(b) + w.z * meshNormal(c);
         if (!normalized(&n)) {
-            n = cross(meshPlace(b) - meshPlace(a), meshPlace(c) - meshPlace(a));
+            n = cross3(meshPlace(b) - meshPlace(a), meshPlace(c) - meshPlace(a));
         }
     } else if (mode == MESH_VOLUME) {
         let more = pcg4dMix(words);
@@ -387,8 +387,8 @@ fn sampleShape(j: u32, words: vec4<u32>, normal: ptr<function, vec3<f32>>) -> ve
 }
 
 fn turnByShape(v: vec3<f32>) -> vec3<f32> {
-    return vec3<f32>(dot(params.shapeRow0.xyz, v), dot(params.shapeRow1.xyz, v),
-                     dot(params.shapeRow2.xyz, v));
+    return vec3<f32>(dot3(params.shapeRow0.xyz, v), dot3(params.shapeRow1.xyz, v),
+                     dot3(params.shapeRow2.xyz, v));
 }
 
 // The initial velocity in the emitter's space from a sample's local place

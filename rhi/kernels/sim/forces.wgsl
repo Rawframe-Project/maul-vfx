@@ -303,10 +303,10 @@ fn killed(start: vec3<f32>, end: vec3<f32>, v: vec3<f32>, age: vec2<u32>, collis
         }
         let d = end - start;
         let e = start - f.point.xyz;
-        let length = dot(d, d);
-        let t = clamp(select(0.0, -dot(e, d) / length, length > 0.0), 0.0, 1.0);
+        let length = dot3(d, d);
+        let t = clamp(select(0.0, -dot3(e, d) / length, length > 0.0), 0.0, 1.0);
         let closest = e + t * d;
-        if (dot(closest, closest) <= r * r) {
+        if (dot3(closest, closest) <= r * r) {
             return true;
         }
     }

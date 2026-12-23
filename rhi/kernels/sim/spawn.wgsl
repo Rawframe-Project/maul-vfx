@@ -441,7 +441,7 @@ const LONGEST_LIFE: f32 = 1.0e6;
 
 // The instance's move from the plan's start to a tick of it.
 fn movedBy(tick: u32) -> vec3<f32> {
-    let t = select(1.0, f32(tick) / f32(params.counts.z), params.counts.z > 0u);
+    let t = planShare(tick);
     return params.spawnMove.xyz * t;
 }
 

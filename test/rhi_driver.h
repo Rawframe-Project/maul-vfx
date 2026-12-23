@@ -2,20 +2,25 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // How the device suites open their device, and what they ask of its
-// adapter: the driver a cell names in MVFX_RHI_REQUIRED.
+// adapter: the driver a cell names in MVFX_RHI_REQUIRED. With a file named
+// in MVFX_RHI_PIPELINE_CACHE, a suite's device takes the pipelines the last
+// one left there and leaves its own: NVIDIA's Vulkan driver compiles the
+// kernels anew in every process, five minutes on a core.
 
 #ifndef MAUL_VFX_TEST_RHI_DRIVER_H
 #define MAUL_VFX_TEST_RHI_DRIVER_H
 
 #include "maul-rhi/device.h"
 #include "maul-rhi/instance.h"
+#include "maul-rhi/pipeline.h"
 
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-// The driver MVFX_RHI_REQUIRED names, "vulkan" or "d3d12", into *driver,
+// The driver MVFX_RHI_REQUIRED names, "vulkan", "d3d12" or "metal", into
+// *driver,
 // and *required whether it is set; false for any other value, which fails
 // the run, so that a typo cannot turn the driver check off.
 static inline bool RequiredDriver(bool* required, mrhiDriverKind* driver)
@@ -32,8 +37,13 @@ static inline bool RequiredDriver(bool* required, mrhiDriverKind* driver)
         *driver = mrhi_driverD3d12;
         return true;
     }
-    printf("FAIL: MVFX_RHI_REQUIRED is \"%s\", which names no driver: set it to vulkan or "
-           "d3d12, or leave it unset\n",
+    if (strcmp(value, "metal") == 0)
+    {
+        *driver = mrhi_driverMetal;
+        return true;
+    }
+    printf("FAIL: MVFX_RHI_REQUIRED is \"%s\", which names no driver: set it to vulkan, "
+           "d3d12 or metal, or leave it unset\n",
            value);
     return false;
 }
@@ -57,10 +67,65 @@ static inline bool IsRequiredDriver(mrhiInstance* instance, mrhiAdapterId adapte
     if (mrhiAdapter_GetInfo(instance, adapter, &info) != mrhi_success || info.driver != driver)
     {
         printf("FAIL: the adapter is not the %s driver's, which MVFX_RHI_REQUIRED names\n",
-               driver == mrhi_driverVulkan ? "vulkan" : "d3d12");
+               driver == mrhi_driverVulkan  ? "vulkan"
+               : driver == mrhi_driverD3d12 ? "d3d12"
+                                            : "metal");
         return false;
     }
     return true;
+}
+
+// The pipeline cache in the file MVFX_RHI_PIPELINE_CACHE names, with its
+// size; NULL without one. The caller frees it. The device checks what it
+// holds and ignores another driver's or a damaged one.
+static inline void* ReadPipelineCache(size_t* sizeOut)
+{
+    *sizeOut = 0;
+    const char* path = getenv("MVFX_RHI_PIPELINE_CACHE");
+    FILE* file = path != NULL ? fopen(path, "rb") : NULL;
+    if (file == NULL)
+    {
+        return NULL;
+    }
+    long size = fseek(file, 0, SEEK_END) == 0 ? ftell(file) : 0;
+    void* bytes = size > 0 && fseek(file, 0, SEEK_SET) == 0 ? malloc((size_t)size) : NULL;
+    if (bytes != NULL && fread(bytes, 1, (size_t)size, file) == (size_t)size)
+    {
+        *sizeOut = (size_t)size;
+    }
+    (void)fclose(file);
+    if (*sizeOut == 0)
+    {
+        free(bytes);
+        return NULL;
+    }
+    return bytes;
+}
+
+// Leaves the device's pipelines in the file MVFX_RHI_PIPELINE_CACHE names,
+// for the next suite's device; nothing without one. A cache not written
+// only costs time, so it fails no test.
+static inline void WritePipelineCache(mrhiDevice* device)
+{
+    const char* path = getenv("MVFX_RHI_PIPELINE_CACHE");
+    size_t size = 0;
+    if (path == NULL || device == NULL ||
+        mrhiDevice_GetPipelineCache(device, NULL, 0, &size) != mrhi_success || size == 0)
+    {
+        return;
+    }
+    void* bytes = malloc(size);
+    FILE* file =
+        bytes != NULL && mrhiDevice_GetPipelineCache(device, bytes, size, &size) == mrhi_success
+            ? fopen(path, "wb")
+            : NULL;
+    if (file != NULL)
+    {
+        (void)fwrite(bytes, 1, size, file);
+        (void)fclose(file);
+        printf("pipeline cache: %zu bytes written\n", size);
+    }
+    free(bytes);
 }
 
 // Opens a device as def asks on the first adapter the instance's drivers
@@ -119,7 +184,10 @@ static inline int OpenDevice(mrhiDeviceDef def, mrhiInstance** instance, mrhiAda
         return 1;
     }
     def.adapter = *adapter;
+    void* cache = ReadPipelineCache(&def.pipelineCacheBytes);
+    def.pipelineCache = cache;
     mrhiResult opened = mrhiCreateDevice(*instance, &def, device, &request);
+    free(cache);
     opened = opened == mrhi_success ? mrhiInstance_TakeNotification(*instance, &record) : opened;
     opened = opened == mrhi_success ? record.outcome : opened;
     if (opened != mrhi_success)

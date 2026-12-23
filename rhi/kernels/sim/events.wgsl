@@ -258,7 +258,8 @@ fn writeEventAt(at: u32, e: Event, tick: vec2<u32>) {
     let velocity = worldVector(e.velocity, e.placeTick);
     var normal = vec3<f32>(0.0);
     if (dot3(e.normal, e.normal) > 0.0) {
-        normal = normalize(worldVector(e.normal, e.placeTick));
+        let turned = worldVector(e.normal, e.placeTick);
+        normal = turned / sqrt(dot3(turned, turned));
     }
     events[w] = e.kind | (select(0u, 1u, e.killed) << 8u);
     events[w + 1u] = e.serial;

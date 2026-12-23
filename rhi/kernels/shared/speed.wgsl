@@ -21,7 +21,7 @@ fn heldSpeed(v: vec3<f32>, fastest: f32) -> vec3<f32> {
         return v;
     }
     let u = v / most;
-    let length = sqrt(dot(u, u));
+    let length = sqrt(dot3(u, u));
     if (!(most * length > fastest)) {
         return v;
     }

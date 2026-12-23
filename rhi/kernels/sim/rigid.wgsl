@@ -132,13 +132,13 @@ fn rigidReach(size: vec3<f32>) -> f32 {
             var reach = 0.0;
             for (var v = 0u; v < params.rigid.w; v++) {
                 let p = hullVertex(v, a);
-                reach = max(reach, dot(p, p));
+                reach = max(reach, dot3(p, p));
             }
             return sqrt(reach);
         }
         case RIGID_BOX: {
             let half = 0.5 * a;
-            return sqrt(dot(half, half));
+            return sqrt(dot3(half, half));
         }
         case RIGID_CAPSULE: {
             let r = 0.5 * a.x;
@@ -400,7 +400,7 @@ fn settleBody(b: ptr<function, Body>, seconds: f32) {
 fn stillBody(b: ptr<function, Body>, seconds: f32) {
     let v = (*b).moving.velocity;
     let w = (*b).moving.turning.angular;
-    let speed = sqrt(dot(v, v)) + sqrt(dot(w, w)) * rigidReach(rigidSizeOf(*b));
+    let speed = sqrt(dot3(v, v)) + sqrt(dot3(w, w)) * rigidReach(rigidSizeOf(*b));
     (*b).sleep = select(0.0, (*b).sleep + seconds, speed < params.rigidMass.y);
 }
 

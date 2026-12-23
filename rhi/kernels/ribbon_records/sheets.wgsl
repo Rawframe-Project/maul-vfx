@@ -113,7 +113,7 @@ fn sheetFrame(first: u32, w: u32, rows: u32, r: u32, c: u32, point: ptr<function
     let down = below - above;
     (*point).tangent = unitOf(across);
     (*point).side = unitOf(down);
-    (*point).face = unitOf(cross(across, down));
+    (*point).face = unitOf(cross3(across, down));
 }
 
 // Sheet points: each point of the sheets that fit, its vertex and, for a

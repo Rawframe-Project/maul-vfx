@@ -341,17 +341,20 @@ fn findSource(serial: u32) -> u32 {
 }
 
 // The frame of the source's particle i, as the core's SourceFrame: its
-// place and, where its emitter stores one, its orientation.
+// place and, where its emitter stores one, its orientation. Each is made
+// apart and stored whole: NVIDIA's Vulkan driver drops the last two of
+// four components written in a loop into a vector of an array.
 fn sourceFrame(i: u32) -> array<vec4<f32>, 2> {
     let c = params.unitFrames.y;
-    var frame = array<vec4<f32>, 2>(vec4<f32>(0.0), vec4<f32>(0.0, 0.0, 0.0, 1.0));
+    var place = vec4<f32>(0.0);
     for (var k = 0u; k < 3u; k++) {
-        frame[0][k] = bitcast<f32>(copiedWord(SOURCE_HEAD + (1u + k) * c + i));
+        place[k] = bitcast<f32>(copiedWord(SOURCE_HEAD + (1u + k) * c + i));
     }
+    var turn = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     for (var k = 0u; params.unitFrames.z != 0u && k < 4u; k++) {
-        frame[1][k] = bitcast<f32>(copiedWord(SOURCE_HEAD + (4u + k) * c + i));
+        turn[k] = bitcast<f32>(copiedWord(SOURCE_HEAD + (4u + k) * c + i));
     }
-    return frame;
+    return array<vec4<f32>, 2>(place, turn);
 }
 
 // A unit's frame's target at the plan's end, as the core's TargetOf: its
@@ -382,29 +385,19 @@ fn frameTarget(first: u32, stored: array<vec4<f32>, 2>) -> array<vec4<f32>, 2> {
 
 // The unit's frame a share f of the way to its target, as the core's
 // EasedFrame: its origin linearly, its rotation by a normalized blend
-// along the shorter way.
+// along the shorter way. Each stored whole, as sourceFrame's.
 fn easedFrame(f: f32) -> array<vec4<f32>, 2> {
-    let start = unitFrom;
-    let to = unitTo;
-    var out = array<vec4<f32>, 2>(vec4<f32>(0.0), vec4<f32>(0.0));
-    for (var k = 0u; k < 3u; k++) {
-        out[0][k] = start[0][k] + (to[0][k] - start[0][k]) * f;
+    let start = unitFrom[1];
+    let to = unitTo[1];
+    let place = unitFrom[0] + (unitTo[0] - unitFrom[0]) * f;
+    let sign = select(1.0, -1.0, dot4(start, to) < 0.0);
+    var turn = start + (sign * to - start) * f;
+    let length = sqrt(dot4(turn, turn));
+    if (length > 0.0) {
+        turn = vec4<f32>(quotient(turn.x, length), quotient(turn.y, length),
+                         quotient(turn.z, length), quotient(turn.w, length));
     }
-    var along = 0.0;
-    for (var k = 0u; k < 4u; k++) {
-        along += start[1][k] * to[1][k];
-    }
-    let sign = select(1.0, -1.0, along < 0.0);
-    var square = 0.0;
-    for (var k = 0u; k < 4u; k++) {
-        out[1][k] = start[1][k] + (sign * to[1][k] - start[1][k]) * f;
-        square += out[1][k] * out[1][k];
-    }
-    let length = sqrt(square);
-    for (var k = 0u; length > 0.0 && k < 4u; k++) {
-        out[1][k] = quotient(out[1][k], length);
-    }
-    return out;
+    return array<vec4<f32>, 2>(place, turn);
 }
 
 // A pinned point's place at a tick of the plan, as the core's
@@ -414,7 +407,7 @@ fn easedFrame(f: f32) -> array<vec4<f32>, 2> {
 fn pinPlace(i: u32, tick: u32) -> vec3<f32> {
     let anchor = readVector(0u, i, params.unitArrays.x);
     if (isFramed()) {
-        let frame = easedFrame(select(1.0, f32(tick) / f32(params.counts.z), params.counts.z > 0u));
+        let frame = easedFrame(planShare(tick));
         return rotate(frame[1], anchor) + frame[0].xyz;
     }
     if (params.unitPins.y != ATTACH_INSTANCE) {

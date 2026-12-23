@@ -17,6 +17,7 @@ const ITEMS: u32 = 4u;
 const BLOCK: u32 = CHUNK * ITEMS;
 const TWO_PI: f32 = 6.28318530717958647692;
 
+// include: shared/vector.wgsl
 // include: shared/exact.wgsl
 
 // include: shared/finite.wgsl
