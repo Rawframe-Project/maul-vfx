@@ -28,13 +28,19 @@ builds any. For each effect call `mvfxGpu_RequestEffect`, go on calling
 `mvfxCreateGpuSim`, which returns `mvfx_errorState` before. To have every
 pipeline built at creation as before, set `mvfxGpuDef.allKernels`; that
 is a long wait. `mvfxGpu_IsReady` is gone: compare
-`mvfxGpu_GetReadiness` with `mvfx_gpuReady`.
+`mvfxGpu_GetReadiness` with `mvfx_gpuReady`, which it also says while you
+have asked for nothing.
 
 **Take Maul RHI 0.41.1.** The GPU part builds with that release exactly,
 where 0.19.0 took 0.38.1. If your program brings Maul RHI itself, install
-0.41.1 and hand the GPU part devices of it. On Metal, source that the
-system refuses now shows as an effect that failed, and no longer as an
-error of `mvfxCreateGpu`.
+0.41.1 and hand the GPU part devices of it. Read
+[Maul RHI's notes](https://github.com/Rawframe-Project/maul-rhi/releases)
+from 0.38.2 to 0.41.1 first: `mrhiImportSharedTexture` answers a
+malformed description with `mrhi_errorFormat` now, and shaders you cook
+yourself for Metal or Direct3D 12 may have to be cooked again. A wrong
+one is not refused, it computes wrongly. On Metal, source that the system
+refuses now shows as an effect that failed, and no longer as an error of
+`mvfxCreateGpu`.
 
 **Write your effect files again.** The format's version rises from 9 to
 10, and a file of an older version is refused with `mvfx_errorVersion`.
@@ -61,7 +67,10 @@ set `format` to 12 at the end.
   set, a request compiles nothing. `mvfxGpu_TakeBuild` hands out the
   pipelines one by one, and you have each built with
   `mrhiComputePipeline_Build` on a thread of yours while your frame loop
-  goes on. A build cannot be stopped. The library still starts no thread
+  goes on. A build cannot be stopped. The library still starts no thread.
+  The longest frame meanwhile was 0.3 ms on an Apple M5 Pro, but 292 and
+  623 ms on an RTX 5080 in a busy PC; whether the builds or the other
+  programs held those up is not known yet
   ([#422](https://github.com/Rawframe-Project/maul-vfx/pull/422)).
 - **Births that pulse with the way.** `distanceCurve` shapes
   `ratePerDistance` over a stretch of `distancePeriod` units, for a steam
