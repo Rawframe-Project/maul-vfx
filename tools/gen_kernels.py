@@ -323,7 +323,8 @@ BUILT_IN_INSTEAD = ("write it out as shared/vector.wgsl does (dot3, dot4, cross3
                     "sqrt(dot3(v, v)), v / sqrt(...))")
 
 # A workgroupUniformLoad whose read SPIRV-Cross moved behind both of its
-# barriers, where another invocation may have stored the next value.
+# barriers, where another invocation may have stored the next value. Only this
+# form is looked for; the stamp holds the others, by the release it names.
 LATE_LOAD = re.compile(rb"threadgroup_barrier\([^;]*\);\s*threadgroup_barrier\([^;]*\);\s*"
                        rb"return _\d+;")
 
@@ -348,8 +349,8 @@ def check():
             sys.exit(f"{name}.container: an entry's MSL leaves contraction on (cook it with "
                      "Maul RHI 0.38.2 or later)")
         if LATE_LOAD.search(data):
-            sys.exit(f"{name}.container: an MSL function reads a workgroup variable after its "
-                     "barriers (cook it with Maul RHI 0.41.1 or later)")
+            sys.exit(f"{name}.container: an MSL function returns a workgroup variable it reads "
+                     "behind both barriers (cook it with Maul RHI 0.41.1 or later)")
     if stale:
         sys.exit(f"stale kernel containers (run gen_kernels.py): {' '.join(stale)}")
     found = stamp_problems()

@@ -16,7 +16,7 @@ Each directory of containers has a stamp, `containers.stamp`: the Maul RHI relea
 
 A container cooked again with a stale Maul RHI tree, or edited by hand, fails it even where its WGSL is current.
 
-Maul RHI's container tools check the Metal code's text only, and no build cell makes the GPU part on macOS, so the `msl` job compiles each container's MSL with Xcode's `metal` on a macOS runner: `python3 tools/check_msl.py` (or `tools/check_msl.py sim splat` for some), which needs Xcode and no device. Run it on a Mac after cooking. A container whose MSL Metal refuses is refused by `mvfxCreateGpu` on Metal with `mvfx_errorPlatform`.
+Maul RHI's container tools check the Metal code's text only, and no build cell makes the GPU part on macOS, so the `msl` job compiles each container's MSL with Xcode's `metal` on a macOS runner: `python3 tools/check_msl.py` (or `tools/check_msl.py sim splat` for some), which needs Xcode and no device. Run it on a Mac after cooking. A container whose MSL Metal refuses fails the pipelines made from it: the effects that need them are `mvfx_gpuFailed` with `mvfx_errorPlatform`.
 
 ## Rebuilding
 
