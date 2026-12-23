@@ -103,9 +103,8 @@ MVFX_NODISCARD static bool RecordRead(mvfxGpuSim* sim, const SimGas* gas, const 
         {.slot = 3, .resource = read->target, .size = MRHI_WHOLE_SIZE}};
     mrhiPassId pass = read->passes[1];
     bool ran = recorded && mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-               mrhiPass_SetComputePipeline(sim->device, pass,
-                                           mvfxGpuPipeline(sim->gpu, mvfx_kernelGasRead)) ==
-                   mrhi_success &&
+               mrhiPass_SetComputePipeline(
+                   sim->device, pass, mvfxSimPipeline(sim, mvfx_kernelGasRead)) == mrhi_success &&
                mrhiPass_SetBindings(sim->device, pass, 0, bindings, 4) == mrhi_success &&
                Dispatch(sim, pass, read->written);
     return mrhiPass_End(sim->device, pass) == mrhi_success && ran;
@@ -126,9 +125,8 @@ MVFX_NODISCARD static bool RecordQuery(mvfxGpuSim* sim, const SimGas* gas, const
         {.slot = 4, .resource = query->points, .size = MRHI_WHOLE_SIZE}};
     mrhiPassId pass = query->passes[1];
     bool ran = recorded && mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-               mrhiPass_SetComputePipeline(sim->device, pass,
-                                           mvfxGpuPipeline(sim->gpu, mvfx_kernelGasSample)) ==
-                   mrhi_success &&
+               mrhiPass_SetComputePipeline(
+                   sim->device, pass, mvfxSimPipeline(sim, mvfx_kernelGasSample)) == mrhi_success &&
                mrhiPass_SetBindings(sim->device, pass, 0, bindings, 5) == mrhi_success &&
                Dispatch(sim, pass, query->count);
     return mrhiPass_End(sim->device, pass) == mrhi_success && ran;

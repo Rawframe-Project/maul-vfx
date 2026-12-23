@@ -759,7 +759,7 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, SimGas* gas)
         uint32_t count = owns ? GAS_BUFFERS : (uint32_t)mvfxSimSplatBindings(gas, d, splat);
         bool ran =
             mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-            mrhiPass_SetComputePipeline(sim->device, pass, mvfxGpuPipeline(sim->gpu, d->kernel)) ==
+            mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, d->kernel)) ==
                 mrhi_success &&
             mrhiPass_SetBindings(sim->device, pass, 0, owns ? own : splat, count) == mrhi_success &&
             mrhiPass_SetRootBlock(sim->device, pass, 0, d->root, sizeof d->root) == mrhi_success &&

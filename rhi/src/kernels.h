@@ -243,7 +243,13 @@ typedef enum mvfxKernel
 // The device an object runs on.
 mrhiDevice* mvfxGpuDevice(const mvfxGpu* gpu);
 
-// A ready object's pipeline for a kernel.
+// An object's pipeline for a kernel; a simulation takes its own through
+// mvfxSimPipeline (sim_state.h).
 mrhiComputePipelineId mvfxGpuPipeline(const mvfxGpu* gpu, mvfxKernel kernel);
+
+// Marks the kernels an effect needs for its simulation: mvfx_success when
+// all are built, mvfx_errorState while one is not, or why one failed.
+mvfxResult mvfxTakeKernels(const mvfxGpu* gpu, const mvfxContext* context, mvfxEffectId effect,
+                           bool needs[MVFX_KERNEL_COUNT]);
 
 #endif

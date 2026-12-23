@@ -100,7 +100,7 @@ static void Close(Gpu* gpu)
 static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 {
     double deadline = BenchSeconds() + 10.0;
-    while (!mvfxGpu_IsReady(kernels) && BenchSeconds() < deadline)
+    while (mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuBuilding && BenchSeconds() < deadline)
     {
         mrhiDeviceNotification record;
         while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
@@ -108,7 +108,7 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
             (void)mvfxGpu_Notify(kernels, &record);
         }
     }
-    return mvfxGpu_IsReady(kernels);
+    return mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
 }
 
 // One step of the context and its frame on the GPU, waited for.
@@ -387,6 +387,7 @@ int main(void)
     }
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu.device;
+    def.allKernels = true;
     mvfxGpu* kernels = NULL;
     int failed = mvfxCreateGpu(&def, &kernels) != mvfx_success || !AwaitReady(&gpu, kernels);
     int64_t uploaded = 0;

@@ -492,7 +492,7 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, SimWater* water)
         const uint32_t root[4] = {d->now, 0, 0, 0};
         bool ran =
             mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-            mrhiPass_SetComputePipeline(sim->device, pass, mvfxGpuPipeline(sim->gpu, d->kernel)) ==
+            mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, d->kernel)) ==
                 mrhi_success &&
             mrhiPass_SetBindings(sim->device, pass, 0, bindings, WATER_BUFFERS) == mrhi_success &&
             mrhiPass_SetRootBlock(sim->device, pass, 0, root, sizeof root) == mrhi_success &&
@@ -518,8 +518,8 @@ MVFX_NODISCARD static bool RecordRead(mvfxGpuSim* sim, const SimWater* water, co
     uint32_t groups = (read->written + WATER_GROUP - 1u) / WATER_GROUP;
     bool ran =
         recorded && mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-        mrhiPass_SetComputePipeline(
-            sim->device, pass, mvfxGpuPipeline(sim->gpu, mvfx_kernelWaterRead)) == mrhi_success &&
+        mrhiPass_SetComputePipeline(sim->device, pass,
+                                    mvfxSimPipeline(sim, mvfx_kernelWaterRead)) == mrhi_success &&
         mrhiPass_SetBindings(sim->device, pass, 0, bindings, 4) == mrhi_success &&
         (groups == 0 || mrhiPass_Dispatch(sim->device, pass, groups < READ_ROW ? groups : READ_ROW,
                                           (groups + READ_ROW - 1u) / READ_ROW, 1) == mrhi_success);

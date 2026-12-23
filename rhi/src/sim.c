@@ -9,6 +9,7 @@
 
 #include "allocator.h"
 #include "grids.h"
+#include "kernel_needs.h"
 #include "kernels.h"
 #include "numbers.h"
 #include "record.h"
@@ -52,13 +53,6 @@ mvfxGpuSimDef mvfxDefaultGpuSimDef(void)
 #define RUN_FORCES    0xFFu
 #define RUN_COLLIDERS 0x1Fu
 
-// Whether an emitter's rigid bodies meet each other: they collide and
-// keep body contacts.
-MVFX_NODISCARD static bool MeetsBodies(const mvfxEmitterView* view)
-{
-    return (view->features & MVFX_FEATURE_COLLISION) != 0 && view->rigid.maxBodyContacts > 0;
-}
-
 // The least power of two at least n.
 static uint64_t PowerAbove(uint64_t n)
 {
@@ -76,7 +70,7 @@ static uint64_t PowerAbove(uint64_t n)
 // lists; none for an emitter whose bodies do not meet each other.
 static uint64_t RigidPairWords(const mvfxEmitterView* view, int32_t capacity)
 {
-    if (!view->rigid.enable || capacity <= 0 || !MeetsBodies(view))
+    if (!view->rigid.enable || capacity <= 0 || !mvfxMeetsBodies(view))
     {
         return 0u;
     }
@@ -341,7 +335,7 @@ static mvfxResult PrepareEmitter(mvfxGpuSim* sim, const mvfxGpuSimDef* def, int3
 MVFX_NODISCARD static bool IsDefValid(const mvfxGpuSimDef* def)
 {
     return def->cookie == MVFX_GPU_SIM_DEF_COOKIE && def->context != nullptr &&
-           mvfxGpu_IsReady(def->gpu) && mvfxRhiIsAllocatorValid(&def->allocator);
+           def->gpu != nullptr && mvfxRhiIsAllocatorValid(&def->allocator);
 }
 
 // Reads an effect's emitters, gases and surfaces into a simulation and
@@ -351,6 +345,10 @@ static mvfxResult CreateParts(mvfxGpuSim* sim, const mvfxGpuSimDef* def, mvfxGpu
     mvfxResult result = ReadViews(sim, def->effect, refusal);
     result = result == mvfx_success ? mvfxReadSimGases(sim, def->effect, &refusal->gas) : result;
     result = result == mvfx_success ? mvfxReadSimWaters(sim, def->effect) : result;
+    // After what the part does not run, so a host learns that first.
+    result = result == mvfx_success
+                 ? mvfxTakeKernels(sim->gpu, def->context, def->effect, sim->needs)
+                 : result;
     for (int32_t e = 0; result == mvfx_success && e < sim->emitterCount; ++e)
     {
         result = PrepareEmitter(sim, def, e);
@@ -853,7 +851,7 @@ bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId p
     }
     bool recorded =
         mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-        mrhiPass_SetComputePipeline(sim->device, pass, mvfxGpuPipeline(sim->gpu, kernel)) ==
+        mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, kernel)) ==
             mrhi_success &&
         mrhiPass_SetBindings(sim->device, pass, 0, bindings, BUFFER_COUNT + 2) == mrhi_success &&
         mrhiPass_SetRootBlock(sim->device, pass, 0, root, 4 * sizeof(uint32_t)) == mrhi_success &&
@@ -934,20 +932,20 @@ mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)
     }
     sim->uploaded = 0;
     const mvfxRecordPipelines pipelines = {
-        .records = mvfxGpuPipeline(sim->gpu, mvfx_kernelRecords),
-        .keys = mvfxGpuPipeline(sim->gpu, mvfx_kernelKeys),
-        .offsets = mvfxGpuPipeline(sim->gpu, mvfx_kernelSortOffsets),
-        .scatter = mvfxGpuPipeline(sim->gpu, mvfx_kernelSortScatter),
-        .ribbonKeys = mvfxGpuPipeline(sim->gpu, mvfx_kernelRibbonKeys),
-        .ribbonChains = mvfxGpuPipeline(sim->gpu, mvfx_kernelRibbonChains),
-        .ribbonPoints = mvfxGpuPipeline(sim->gpu, mvfx_kernelRibbonPoints),
-        .ribbonPieces = mvfxGpuPipeline(sim->gpu, mvfx_kernelRibbonPieces),
-        .lightCount = mvfxGpuPipeline(sim->gpu, mvfx_kernelLightCount),
-        .lightOffsets = mvfxGpuPipeline(sim->gpu, mvfx_kernelLightOffsets),
-        .lightWrite = mvfxGpuPipeline(sim->gpu, mvfx_kernelLightWrite),
-        .spriteQuads = mvfxGpuPipeline(sim->gpu, mvfx_kernelSpriteQuads),
-        .sheetFit = mvfxGpuPipeline(sim->gpu, mvfx_kernelSheetFit),
-        .sheetPoints = mvfxGpuPipeline(sim->gpu, mvfx_kernelSheetPoints)};
+        .records = mvfxSimPipeline(sim, mvfx_kernelRecords),
+        .keys = mvfxSimPipeline(sim, mvfx_kernelKeys),
+        .offsets = mvfxSimPipeline(sim, mvfx_kernelSortOffsets),
+        .scatter = mvfxSimPipeline(sim, mvfx_kernelSortScatter),
+        .ribbonKeys = mvfxSimPipeline(sim, mvfx_kernelRibbonKeys),
+        .ribbonChains = mvfxSimPipeline(sim, mvfx_kernelRibbonChains),
+        .ribbonPoints = mvfxSimPipeline(sim, mvfx_kernelRibbonPoints),
+        .ribbonPieces = mvfxSimPipeline(sim, mvfx_kernelRibbonPieces),
+        .lightCount = mvfxSimPipeline(sim, mvfx_kernelLightCount),
+        .lightOffsets = mvfxSimPipeline(sim, mvfx_kernelLightOffsets),
+        .lightWrite = mvfxSimPipeline(sim, mvfx_kernelLightWrite),
+        .spriteQuads = mvfxSimPipeline(sim, mvfx_kernelSpriteQuads),
+        .sheetFit = mvfxSimPipeline(sim, mvfx_kernelSheetFit),
+        .sheetPoints = mvfxSimPipeline(sim, mvfx_kernelSheetPoints)};
     // Each step's emitters and gases, the last step's record passes after
     // them; a split frame's steps recalled in turn (sim_lanes.c).
     bool split = sim->steps > 1;

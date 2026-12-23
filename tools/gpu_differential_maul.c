@@ -90,13 +90,14 @@ static bool Open(Gpu* gpu, char* name, size_t nameBytes)
     }
     mvfxGpuDef kernelsDef = mvfxDefaultGpuDef();
     kernelsDef.device = gpu->device;
+    kernelsDef.allKernels = true;
     if (mvfxCreateGpu(&kernelsDef, &gpu->kernels) != mvfx_success)
     {
         return false;
     }
     // The kernels compile on the driver's threads; a minute at most.
     double deadline = Now() + 60.0;
-    while (!mvfxGpu_IsReady(gpu->kernels) && Now() < deadline)
+    while (mvfxGpu_GetReadiness(gpu->kernels, NULL) == mvfx_gpuBuilding && Now() < deadline)
     {
         mrhiDeviceNotification note;
         while (mrhiDevice_TakeNotification(gpu->device, &note) == mrhi_success)
@@ -104,7 +105,7 @@ static bool Open(Gpu* gpu, char* name, size_t nameBytes)
             (void)mvfxGpu_Notify(gpu->kernels, &note);
         }
     }
-    return mvfxGpu_IsReady(gpu->kernels);
+    return mvfxGpu_GetReadiness(gpu->kernels, NULL) == mvfx_gpuReady;
 }
 
 // A vertex of a quad: place, colour in 8 bits, corner; 24 bytes.

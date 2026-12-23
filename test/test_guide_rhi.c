@@ -55,29 +55,6 @@ static void Close(Gpu* gpu)
     }
 }
 
-static double Seconds(void)
-{
-    struct timespec now = {0};
-    // hygiene: bounds waits on the device, never a result
-    (void)timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
-}
-
-// Polls the device, a minute at most, for the object's pipelines.
-static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
-{
-    double deadline = Seconds() + 60.0;
-    while (!mvfxGpu_IsReady(kernels) && Seconds() < deadline)
-    {
-        mrhiDeviceNotification record;
-        while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
-        {
-            (void)mvfxGpu_Notify(kernels, &record);
-        }
-    }
-    return mvfxGpu_IsReady(kernels);
-}
-
 // The GPU part: the first section's fountain on the device.
 static bool GpuFountain(mrhiDevice* device, mvfxGpu* kernels)
 {
@@ -107,6 +84,16 @@ static bool GpuFountain(mrhiDevice* device, mvfxGpu* kernels)
     instanceDef.effect = effect;
     instanceDef.planned = true;
     made = made && mvfxCreateInstance(context, &instanceDef, &instance) == mvfx_success;
+    // Its pipelines, requested where the program may wait and built once the
+    // device has answered for each.
+    made = made && mvfxGpu_RequestEffect(kernels, context, effect) == mvfx_success;
+    mrhiDeviceNotification built;
+    while (mrhiDevice_TakeNotification(device, &built) == mrhi_success)
+    {
+        (void)mvfxGpu_Notify(kernels, &built);
+    }
+    mvfxResult failure = mvfx_success;
+    made = made && mvfxGpu_GetEffectReadiness(kernels, context, effect, &failure) == mvfx_gpuReady;
     mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
     simDef.gpu = kernels;
     simDef.context = context;
@@ -199,7 +186,7 @@ int main(void)
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu.device;
     mvfxGpu* kernels = NULL;
-    CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && AwaitReady(&gpu, kernels), "kernels");
+    CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "kernels");
     CHECK(kernels != NULL && GpuFountain(gpu.device, kernels), "a fountain on the device");
     mvfxDestroyGpu(kernels);
     Close(&gpu);
