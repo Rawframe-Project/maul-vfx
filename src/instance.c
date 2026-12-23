@@ -731,9 +731,8 @@ static void ResetEmitter(mvfxInstance* instance, int32_t e)
     state->hasBounds = false;
     state->ribbonCounter = 0;
     state->beamStrike = instance->effect->emitters[e].delay;
-    // With a curve half a birth ahead: a whole number of them in a stretch
-    // then never falls where the curve ends, a rounding from the next.
-    state->distanceCarry = instance->effect->emitters[e].distanceCurve != nullptr ? 0.5 : 0.0;
+    state->distanceCarry =
+        instance->effect->emitters[e].distanceCurve != nullptr ? MVFX_CURVED_CARRY : 0.0;
     state->distanceAt = 0.0;
     state->distanceBefore = 0.0;
     state->distanceDelta = 0.0;

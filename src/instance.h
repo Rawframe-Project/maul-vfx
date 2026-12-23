@@ -130,6 +130,14 @@ typedef struct mvfxPlexusRoom
     int32_t linkCount;
 } mvfxPlexusRoom;
 
+// What a distance curve owes at an instance's start (distanceCarry). The half
+// keeps a whole number of births a stretch away from where the curve falls to
+// 0, however its rate and period round. The sliver, far under a tick's way,
+// does so for every other fraction: a birth due exactly there would come a
+// stretch late where a step's sum rounds down. The carry keeps both, through
+// any travel or rate the host sets.
+#define MVFX_CURVED_CARRY (0.5 + 0x1p-20)
+
 typedef struct mvfxEmitterState
 {
     unsigned char* particles;

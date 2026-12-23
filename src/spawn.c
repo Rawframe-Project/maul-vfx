@@ -452,7 +452,9 @@ bool mvfxHasBirthsAhead(const mvfxInstance* instance, int32_t emitter)
     {
         return false;
     }
-    if (compiled->ratePerDistance > 0.0f || compiled->beam.enable)
+    bool travels = compiled->ratePerDistance > 0.0f &&
+                   (compiled->distanceCurve == nullptr || compiled->periodIntegral > 0.0);
+    if (travels || compiled->beam.enable)
     {
         // It spawns whenever the instance moves, or strikes its beam again.
         return true;

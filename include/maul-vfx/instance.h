@@ -184,7 +184,8 @@ extern "C"
     /// Sets how far an instance has travelled, which says where in its
     /// stretch each emitter with a distance curve is (distanceCurve): one
     /// distance serves them all, each taking it by its own distancePeriod.
-    /// It holds from the next step on. An instance starts and restarts at 0
+    /// It is the way gone where the next step begins, so without the way
+    /// that mvfxInstance_SetTransform gives that step. An instance starts and restarts at 0
     /// and adds the length of each step's way, whichever direction it goes; a
     /// teleport adds none. What an emitter owes of its next birth stays, so
     /// setting it before every step loses and repeats none.

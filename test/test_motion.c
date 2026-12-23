@@ -244,6 +244,17 @@ static void TestDistance(void)
     mvfxDestroyContext(jump.context);
 }
 
+// Whether the scene's particles are births at places, as many as those.
+static bool AtPlaces(const Scene* scene, const float* places, int32_t want)
+{
+    bool same = Read(scene) == want;
+    for (int32_t k = 0; k < want && same; ++k)
+    {
+        same = fabsf(s_particles[k].position[0] - places[k]) <= 4e-3f;
+    }
+    return same;
+}
+
 // Whether the scene's particles are, in order, births of a curve that is 1
 // over a stretch's first half and 0 over the rest, four a stretch of 2 units,
 // the first at place first: an eighth of a stretch, then a quarter of its
@@ -288,6 +299,49 @@ static void TestDistanceCurve(void)
         CHECK(InBeats(&scene, 20, 0.125f), "four a stretch, all in its first half");
         mvfxDestroyContext(scene.context);
     }
+
+    // Two and a half a stretch: every fifth is due where the curve falls to
+    // 0, and stays there in steps of any length. An instance whose curve is
+    // 0 everywhere has no births ahead.
+    static const float uneven[13] = {0.2f, 0.6f, 1.0f, 2.4f, 2.8f, 4.2f, 4.6f,
+                                     5.0f, 6.4f, 6.8f, 8.2f, 8.6f, 9.0f};
+    emitter.ratePerDistance = 2.5f;
+    for (int32_t steps = 1; steps <= 400; steps += 7)
+    {
+        Scene scene = NewScene(&emitter);
+        for (int32_t s = 1; s <= steps; ++s)
+        {
+            MoveTo(&scene, 9.5 * (double)s / (double)steps, 0.0, 0.0, false);
+            CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 16) == mvfx_success,
+                  "step");
+        }
+        CHECK(AtPlaces(&scene, uneven, 13), "none a stretch late");
+        mvfxDestroyContext(scene.context);
+    }
+    emitter.distanceCurve = (mvfxCurve){&keys[3], 1, mvfx_tangentsGiven};
+    Scene silent = NewScene(&emitter);
+    CHECK(mvfxContext_StepTicks(silent.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
+    CHECK(mvfxInstance_IsFinished(silent.context, silent.instance), "finished");
+    mvfxDestroyContext(silent.context);
+    emitter.distanceCurve = (mvfxCurve){keys, 4, mvfx_tangentsGiven};
+
+    // Four a stretch of a length and a rate that no float holds: they stay
+    // four in each, not three and one late.
+    emitter.distancePeriod = 1.52f;
+    emitter.ratePerDistance = 8.0f / 1.52f;
+    Scene wheel = NewScene(&emitter);
+    MoveTo(&wheel, 1.52 * 30.6, 0.0, 0.0, false);
+    CHECK(mvfxContext_StepTicks(wheel.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
+    bool beats = Read(&wheel) == 124;
+    for (int32_t k = 0; k < 124 && beats; ++k)
+    {
+        float place = 1.52f * ((float)(k / 4) + 0.0625f + 0.125f * (float)(k % 4));
+        beats = fabsf(s_particles[k].position[0] - place) <= 0.02f;
+    }
+    CHECK(beats, "four in every beat");
+    mvfxDestroyContext(wheel.context);
+    emitter.distancePeriod = 2.0f;
+    emitter.ratePerDistance = 4.0f;
 
     // The host's travel sets the place in the stretch, from either side of
     // 0 and however far; a teleport adds nothing, and a restart begins anew.
