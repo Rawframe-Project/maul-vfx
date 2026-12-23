@@ -61,6 +61,20 @@ MVFX_NODISCARD static bool IsRibbonsDefValid(const mvfxGpuSim* sim, const mvfxGp
            IsViewWithin(&def->view);
 }
 
+// The plan an emitter's outputs are written by. In a frame that takes no
+// step the particles stand about the anchor of the last step recorded,
+// wherever the plans since moved it.
+MVFX_NODISCARD static mvfxResult OutputPlan(const mvfxGpuSim* sim, int32_t e, mvfxEmitterPlan* plan)
+{
+    const Emitter* emitter = &sim->emitters[e];
+    mvfxResult result = mvfxSimEmitterPlan(sim, e, plan);
+    if (result == mvfx_success && sim->steps == 0 && emitter->placed)
+    {
+        memcpy(plan->anchorAfter, emitter->anchor, sizeof plan->anchorAfter);
+    }
+    return result;
+}
+
 // The frame's particles, statistics and grids of an emitter a record pass
 // reads: the step's of the frame, an earlier record pass's, or imported.
 MVFX_NODISCARD static bool RecordInputs(mvfxGpuSim* sim, Emitter* emitter, mvfxRecordResources* out)
@@ -131,7 +145,7 @@ mvfxResult mvfxGpuSim_AddRecords(mvfxGpuSim* sim, const mvfxGpuRecordsDef* def)
         return mvfx_errorLimit;
     }
     mvfxEmitterPlan plan;
-    result = mvfxSimEmitterPlan(sim, def->emitter, &plan);
+    result = OutputPlan(sim, def->emitter, &plan);
     if (result != mvfx_success)
     {
         return result;
@@ -177,7 +191,7 @@ mvfxResult mvfxGpuSim_AddLights(mvfxGpuSim* sim, const mvfxGpuLightsDef* def)
         return mvfx_errorLimit;
     }
     mvfxEmitterPlan plan;
-    mvfxResult result = mvfxSimEmitterPlan(sim, def->emitter, &plan);
+    mvfxResult result = OutputPlan(sim, def->emitter, &plan);
     if (result != mvfx_success)
     {
         return result;
@@ -227,7 +241,7 @@ static mvfxResult AddRibbons(mvfxGpuSim* sim, const mvfxGpuRibbonsDef* def, mvfx
         return mvfx_errorLimit;
     }
     mvfxEmitterPlan plan;
-    result = mvfxSimEmitterPlan(sim, def->emitter, &plan);
+    result = OutputPlan(sim, def->emitter, &plan);
     if (result != mvfx_success)
     {
         return result;
@@ -391,7 +405,7 @@ static mvfxResult CheckQuads(mvfxGpuSim* sim, const mvfxGpuExpandDef* def, mvfxL
     {
         return mvfx_errorLimit;
     }
-    return mvfxSimEmitterPlan(sim, def->emitter, plan);
+    return OutputPlan(sim, def->emitter, plan);
 }
 
 // Adds the passes expanding an emitter's particles into a sink's quads

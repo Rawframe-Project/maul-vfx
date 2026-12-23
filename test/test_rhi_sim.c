@@ -529,11 +529,49 @@ static int32_t Held(Gpu* gpu, const mvfxGpuSim* sim, mvfxContext* context, mvfxI
     return (int32_t)live;
 }
 
+// The first record's place in the world, drawn in a frame that takes no
+// step.
+static bool Drawn(Gpu* gpu, mvfxGpuSim* sim, mvfxContext* context, double place[3])
+{
+    static const mvfxLayoutField field = {
+        .field = mvfx_recordPosition, .format = mvfx_formatFloat32, .components = 3};
+    mvfxLayoutDef layoutDef = mvfxDefaultLayoutDef();
+    layoutDef.fields = &field;
+    layoutDef.fieldCount = 1;
+    layoutDef.stride = 12;
+    mvfxGpuRecordsDef records = mvfxDefaultGpuRecordsDef();
+    records.view = (mvfxView){
+        .origin = {3840.0, 0, 0}, .eye = {0, 0, 5}, .forward = {0, 0, -1}, .up = {0, 1, 0}};
+    records.capacity = 1;
+    mrhiBufferDef bufferDef = mrhiDefaultBufferDef();
+    bufferDef.size = 16;
+    bufferDef.usage = mrhi_bufferStorage | mrhi_bufferCopySource;
+    mrhiBufferId buffer = {0};
+    mrhiFrameDef frame = mrhiDefaultFrameDef();
+    float at[3] = {0};
+    bool drawn = mvfxCreateLayout(context, &layoutDef, &records.layout) == mvfx_success &&
+                 mrhiCreateBuffer(gpu->device, &bufferDef, &buffer) == mrhi_success &&
+                 mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+                 mrhiImportBuffer(gpu->device, buffer, &records.records) == mrhi_success &&
+                 mvfxGpuSim_AddRecords(sim, &records) == mvfx_success &&
+                 mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
+                 mvfxGpuSim_Record(sim) == mvfx_success && Finish(gpu) &&
+                 ReadRange(gpu, buffer, 0, sizeof at, at, sizeof at);
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        place[k] = records.view.origin[k] + (double)at[k];
+    }
+    (void)mrhiDestroyBuffer(gpu->device, buffer);
+    (void)mvfxDestroyLayout(context, records.layout);
+    return drawn;
+}
+
 static void TestLostSteps(Gpu* gpu, mvfxGpu* kernels)
 {
     // Particles that stand still in the world while their instance goes
-    // on, far enough each step to take its anchor along: a step whose
-    // frame is dropped and one given no frame leave them where they were; and a clear
+    // on, far enough each step to take its anchor along: a step given
+    // no frame and one whose frame is dropped leave them where they were, also
+    // in a frame drawn between the two; and a clear
     // lost the same way clears at the next step.
     static const mvfxBurst burst = {.minCount = 20, .maxCount = 20, .cycles = 1, .probability = 1};
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
@@ -564,6 +602,7 @@ static void TestLostSteps(Gpu* gpu, mvfxGpu* kernels)
           "simulation");
     double before[3] = {0};
     double after[3] = {0};
+    double drawn[3] = {0};
     static const float upright[4] = {0, 0, 0, 1};
     double origin[3] = {0};
     bool stepped = true;
@@ -576,10 +615,11 @@ static void TestLostSteps(Gpu* gpu, mvfxGpu* kernels)
                   mvfxContext_StepTicks(context, StepTicks()) == mvfx_success;
         mrhiFrameDef frame = mrhiDefaultFrameDef();
         stepped =
-            stepped && (s != 3 || (mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+            stepped && (s != 4 || (mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
                                    mvfxGpuSim_AddPasses(sim) == mvfx_success &&
                                    mrhiDevice_DropFrame(gpu->device) == mrhi_success));
         stepped = stepped && (s == 3 || s == 4 || Simulate(gpu, sim));
+        stepped = stepped && (s != 3 || Drawn(gpu, sim, context, drawn));
         if (s == 2)
         {
             held = Held(gpu, sim, context, simDef.instance, before);
@@ -589,6 +629,9 @@ static void TestLostSteps(Gpu* gpu, mvfxGpu* kernels)
               fabs(after[0] - before[0]) < 1e-2 && fabs(after[1] - before[1]) < 1e-5 &&
               fabs(after[2] - before[2]) < 1e-5,
           "standing where they were after two steps the device never took");
+    CHECK(fabs(drawn[0] - before[0]) < 1e-2 && fabs(drawn[1] - before[1]) < 1e-5 &&
+              fabs(drawn[2] - before[2]) < 1e-5,
+          "drawn where they stand between the lost steps");
     CHECK(mvfxInstance_Stop(context, simDef.instance, mvfx_stopAndClear) == mvfx_success &&
               mvfxContext_StepTicks(context, StepTicks()) == mvfx_success &&
               mvfxContext_StepTicks(context, StepTicks()) == mvfx_success && Simulate(gpu, sim) &&
