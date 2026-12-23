@@ -22,11 +22,11 @@ The program builds each frame as it does for its own rendering:
 
 Nothing is read back within a step. Each emitter keeps a statistics record (its live count, its bounds and its capacity counts) on the device, which the program reads back as late as its frames lag; `mvfxGpuSim_GetBounds` maps it to bounds in the world. A program reading an emitter's buffers directly (`mvfxGpuSim_GetParticles`) reads only what the record counts: the first live count of the particles, and the events and links the record says were written; the slots and entries past those counts are undefined, and so is every buffer until the simulation's first step has run. Gases and water surfaces have records too, which the program hands back (`mvfxGpuSim_ReportGas`, `mvfxGpuSim_ReportWater`) so the instance knows when it has finished.
 
-A GPU object (`mvfxCreateGpu`) holds the part's kernels for one device. The program passes the device's notifications to `mvfxGpu_Notify` until `mvfxGpu_IsReady`. Its def is a root, as the context's is: `mvfxDefaultGpuDef` is built into the program from the headers it includes and stamps their ABI version, so `mvfxCreateGpu` refuses a program built against another release with `mvfx_errorVersion`.
+A GPU object (`mvfxCreateGpu`) holds the part's kernels for one device. `mvfxGpu_RequestEffect` asks for the pipelines an effect needs; the program then passes the device's notifications to `mvfxGpu_Notify` until `mvfxGpu_IsEffectReady`, and `mvfxCreateGpuSim` refuses the effect with `mvfx_errorState` before that. Its def is a root, as the context's is: `mvfxDefaultGpuDef` is built into the program from the headers it includes and stamps their ABI version, so `mvfxCreateGpu` refuses a program built against another release with `mvfx_errorVersion`.
 
-**The first start is long.** The object builds the pipelines of all its kernels, whatever the effects use. A native driver builds a pipeline inside the call that requests it: `mvfxCreateGpu` returns once 32 are built, and each answer `mvfxGpu_Notify` takes builds the next, on the calling thread. In a browser they build while the page runs. On an RTX 5080 with Vulkan and no pipeline cache, all of them take about three minutes ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)). So make the object behind a loading screen and not in the frame loop, and keep the device's pipeline cache between runs: write what `mrhiDevice_GetPipelineCache` gives once `mvfxGpu_IsReady`, and hand it to the next run's device in `mrhiDeviceDef.pipelineCache`. A new driver starts without it.
+**Pipelines take time.** A driver without a cache takes from a fraction of a second to many seconds for a pipeline ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)). So the object builds only those of the effects a program requests, and those two effects share only once. A native driver builds a pipeline inside the call that requests it: `mvfxGpu_RequestEffect` builds up to 32, and each answer `mvfxGpu_Notify` takes builds the next, on the calling thread. In a browser they build while the page runs, so the program polls once a frame. Request an effect behind a loading screen and not in the frame loop, and keep the device's pipeline cache between runs: write what `mrhiDevice_GetPipelineCache` gives once `mvfxGpu_IsReady` (all that was requested is built), and hand it to the next run's device in `mrhiDeviceDef.pipelineCache`. A new driver starts without it. A program that does not know its effects ahead sets `allKernels` in the def and waits for every pipeline.
 
-The fountain of [getting started](getting-started.md) on the device, with a device and a ready GPU object (`kernels`) in hand:
+The fountain of [getting started](getting-started.md) on the device, with a device and a GPU object (`kernels`) in hand:
 
 ```c
 mvfxContextDef contextDef = mvfxDefaultContextDef();
@@ -55,6 +55,15 @@ bool made = mvfxCreateEffect(context, &effectDef, &effect, NULL) == mvfx_success
 instanceDef.effect = effect;
 instanceDef.planned = true;
 made = made && mvfxCreateInstance(context, &instanceDef, &instance) == mvfx_success;
+// Its pipelines, requested where the program may wait and built once the
+// device has answered for each.
+made = made && mvfxGpu_RequestEffect(kernels, context, effect) == mvfx_success;
+mrhiDeviceNotification built;
+while (mrhiDevice_TakeNotification(device, &built) == mrhi_success)
+{
+    (void)mvfxGpu_Notify(kernels, &built);
+}
+made = made && mvfxGpu_IsEffectReady(kernels, context, effect);
 mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
 simDef.gpu = kernels;
 simDef.context = context;

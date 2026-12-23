@@ -108,6 +108,7 @@ static bool Open(mvfxGpu* kernels, const mvfxGasDef* gas, const mvfxGridDef* gri
     simDef.effect = effect;
     simDef.instance = scene->planned;
     mvfxGpuRefusal refusal;
+    CHECK(ReadyFor(&simDef), "the effect's kernels");
     mvfxResult opened = mvfxCreateGpuSim(&simDef, &scene->sim, &refusal);
     CHECK(opened == mvfx_success, "a gas's simulation");
     return opened == mvfx_success;

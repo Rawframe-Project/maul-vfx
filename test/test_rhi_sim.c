@@ -1419,8 +1419,8 @@ static void TestRefused(mvfxGpu* kernels)
     CHECK(mvfxCreateInstance(context, &instanceDef, &planned) == mvfx_success, "a gas planned");
     simDef.effect = effect;
     simDef.instance = planned;
-    CHECK(mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success && sim != NULL &&
-              refusal.emitter == -1 && refusal.gas == -1 && refusal.features == 0,
+    CHECK(ReadyFor(&simDef) && mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success &&
+              sim != NULL && refusal.emitter == -1 && refusal.gas == -1 && refusal.features == 0,
           "a gas with an obstacle run");
     mvfxDestroyGpuSim(sim);
     // A surface gas, planned: run.
@@ -1435,8 +1435,8 @@ static void TestRefused(mvfxGpu* kernels)
           "a surface gas planned");
     simDef.effect = effect;
     simDef.instance = planned;
-    CHECK(mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success && sim != NULL &&
-              refusal.emitter == -1 && refusal.gas == -1,
+    CHECK(ReadyFor(&simDef) && mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success &&
+              sim != NULL && refusal.emitter == -1 && refusal.gas == -1,
           "a surface gas run");
     mvfxDestroyGpuSim(sim);
     // Emitters coupled to a surface: run, whether their particles only
@@ -1465,6 +1465,7 @@ static void TestRefused(mvfxGpu* kernels)
         made = made && mvfxCreateInstance(context, &instanceDef, &planned) == mvfx_success;
         simDef.effect = effect;
         simDef.instance = planned;
+        made = made && ReadyFor(&simDef);
         mvfxResult result = mvfxCreateGpuSim(&simDef, &sim, &refusal);
         runs = runs && made && result == mvfx_success && refusal.features == 0;
         mvfxDestroyGpuSim(sim);

@@ -90,6 +90,7 @@ static bool Open(Gpu* gpu, char* name, size_t nameBytes)
     }
     mvfxGpuDef kernelsDef = mvfxDefaultGpuDef();
     kernelsDef.device = gpu->device;
+    kernelsDef.allKernels = true;
     if (mvfxCreateGpu(&kernelsDef, &gpu->kernels) != mvfx_success)
     {
         return false;

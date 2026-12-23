@@ -167,6 +167,7 @@ static mvfxGpuDef CountedDef(mrhiDevice* device)
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = device;
     def.allocator = (mvfxAllocator){.alloc = Allocate, .free = Free};
+    def.allKernels = true;
     return def;
 }
 
@@ -293,6 +294,90 @@ static void TestDefChecks(void)
     CHECK(stamped.version == MVFX_ABI_VERSION &&
               mvfxCreateGpu(&stamped, &kernels) == mvfx_errorInvalid,
           "the default stamps these headers, and still needs a device");
+}
+
+// Asks for an effect's pipelines and hands over the answers; how many it
+// asked for, -1 when refused, or when ready before the last answer.
+static int32_t AskFor(Gpu* gpu, mvfxGpu* kernels, mvfxContext* context, const mvfxEmitterDef* def,
+                      mvfxEffectId* effectOut)
+{
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = def;
+    effectDef.emitterCount = 1;
+    mrhiDeviceNotification mine = {0};
+    if (mvfxCreateEffect(context, &effectDef, effectOut, NULL) != mvfx_success ||
+        mvfxGpu_IsEffectReady(kernels, context, *effectOut) ||
+        mvfxGpu_RequestEffect(kernels, context, *effectOut) != mvfx_success ||
+        mvfxGpu_IsReady(kernels))
+    {
+        return -1;
+    }
+    int32_t asked = Pump(gpu, kernels, &mine);
+    return mvfxGpu_IsEffectReady(kernels, context, *effectOut) && mvfxGpu_IsReady(kernels) ? asked
+                                                                                           : -1;
+}
+
+// An object asked for effects one by one: each brings only the pipelines
+// it needs and none before it asked for, and its simulation is refused
+// until they are built.
+static void TestEffects(void)
+{
+    Gpu gpu;
+    CHECK(Open(&gpu, mrhi_success, 0), "a device");
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    mvfxGpuDef def = CountedDef(gpu.device);
+    def.allKernels = false;
+    mvfxGpu* kernels = NULL;
+    mrhiDeviceNotification mine = {0};
+    CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && Pump(&gpu, kernels, &mine) == 0 &&
+              mvfxGpu_IsReady(kernels),
+          "nothing asked for");
+    mvfxEmitterDef sprites = mvfxDefaultEmitterDef();
+    sprites.capacity = 16;
+    mvfxEmitterDef ribbon = sprites;
+    ribbon.ribbon.ids = mvfx_ribbonOne;
+    mvfxEmitterDef events = sprites;
+    events.events = mvfx_eventMaskBirth;
+    events.eventCapacity = 16;
+    mvfxEffectId effect = {0};
+    // The step's eight, the records' three and the sort's two.
+    CHECK(AskFor(&gpu, kernels, context, &sprites, &effect) == 13, "a sprite's kernels");
+    mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
+    instanceDef.effect = effect;
+    instanceDef.planned = true;
+    mvfxInstanceId instance = {0};
+    CHECK(mvfxCreateInstance(context, &instanceDef, &instance) == mvfx_success, "instance");
+    mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
+    simDef.gpu = kernels;
+    simDef.context = context;
+    simDef.effect = effect;
+    simDef.instance = instance;
+    simDef.allocator = def.allocator;
+    mvfxGpuSim* sim = NULL;
+    CHECK(mvfxCreateGpuSim(&simDef, &sim, NULL) == mvfx_success, "its simulation");
+    mvfxDestroyGpuSim(sim);
+    CHECK(AskFor(&gpu, kernels, context, &ribbon, &effect) == 5, "a ribbon's beside them");
+    CHECK(AskFor(&gpu, kernels, context, &events, &effect) == 4, "the events' beside them");
+    // A new object has none of them.
+    mvfxDestroyGpu(kernels);
+    CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "another object");
+    simDef.gpu = kernels;
+    CHECK(mvfxCreateGpuSim(&simDef, &sim, NULL) == mvfx_errorState && sim == NULL,
+          "refused before its kernels are asked for");
+    CHECK(mvfxGpu_RequestEffect(NULL, context, effect) == mvfx_errorInvalid &&
+              mvfxGpu_RequestEffect(kernels, NULL, effect) == mvfx_errorInvalid &&
+              !mvfxGpu_IsEffectReady(NULL, context, effect),
+          "NULL refused");
+    CHECK(mvfxDestroyEffect(context, effect) == mvfx_success &&
+              mvfxGpu_RequestEffect(kernels, context, effect) == mvfx_errorStale &&
+              !mvfxGpu_IsEffectReady(kernels, context, effect),
+          "an effect that is gone");
+    mvfxDestroyGpu(kernels);
+    mvfxDestroyContext(context);
+    Close(&gpu);
+    CHECK(s_held == 0, "every byte returned");
 }
 
 static void TestFailures(void)
@@ -563,6 +648,7 @@ int main(void)
     CHECK(s_budgets.shaders > 0 && s_budgets.pipelines > 0, "an object's budgets");
     TestDefChecks();
     TestLife();
+    TestEffects();
     TestFailures();
     TestSimFailures();
     TestOpening();

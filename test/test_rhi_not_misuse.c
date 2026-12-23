@@ -174,6 +174,7 @@ int main(void)
     CHECK(Open(&gpu), "a device");
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu.device;
+    def.allKernels = true;
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && AwaitReady(&gpu, kernels), "kernels");
     if (kernels == NULL)

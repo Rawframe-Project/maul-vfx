@@ -142,17 +142,29 @@ static int Open(Gpu* gpu)
         printf("the GPU object was not made: %s\n", mvfxGetResultName(kernels));
         return 1;
     }
+    return 0;
+}
+
+// Asks for the effect's pipelines and waits for them, as a game does
+// behind its loading screen.
+static bool AwaitEffect(Gpu* gpu, const mvfxContext* context, mvfxEffectId effect)
+{
+    if (mvfxGpu_RequestEffect(gpu->kernels, context, effect) != mvfx_success)
+    {
+        printf("the effect's pipelines were refused\n");
+        return false;
+    }
     double deadline = Seconds() + 60.0;
-    while (!mvfxGpu_IsReady(gpu->kernels) && Seconds() < deadline)
+    while (!mvfxGpu_IsEffectReady(gpu->kernels, context, effect) && Seconds() < deadline)
     {
         Drain(gpu);
     }
-    if (!mvfxGpu_IsReady(gpu->kernels))
+    if (!mvfxGpu_IsEffectReady(gpu->kernels, context, effect))
     {
-        printf("the GPU object's pipelines were not ready in a minute\n");
-        return 1;
+        printf("the effect's pipelines were not ready in a minute\n");
+        return false;
     }
-    return 0;
+    return true;
 }
 
 static void Close(Gpu* gpu)
@@ -306,7 +318,8 @@ static bool Play(Gpu* gpu)
     simDef.instance = planned;
     mvfxGpuSim* sim = NULL;
     mvfxGpuRefusal refusal;
-    ok = ok && mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success;
+    ok = ok && AwaitEffect(gpu, context, simDef.effect) &&
+         mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success;
     // Three seconds at 60 frames a second: the context steps both
     // instances, then the device runs the planned one's step.
     for (int32_t frame = 1; ok && frame <= 3 * 60; ++frame)

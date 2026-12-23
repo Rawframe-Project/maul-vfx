@@ -4,9 +4,9 @@
 // The GPU part, the optional target maul-vfx-rhi: effects simulated with
 // Maul RHI on the host's device. A GPU object holds the part's kernels,
 // whose pipelines a native driver builds on the calling thread, inside
-// mvfxCreateGpu and mvfxGpu_Notify, and a browser on its own: the host
-// passes the device's notifications to mvfxGpu_Notify until
-// mvfxGpu_IsReady. The core never depends on it; it is a static library,
+// mvfxGpu_RequestEffect and mvfxGpu_Notify, and a browser on its own: the
+// host requests an effect's, then passes the device's notifications to
+// mvfxGpu_Notify until mvfxGpu_IsEffectReady. The core never depends on it; it is a static library,
 // whose functions MVFX_RHI_API marks.
 
 #ifndef MAUL_VFX_RHI_GPU_H
@@ -15,6 +15,7 @@
 #include "maul-rhi/device.h"
 #include "maul-rhi/frame.h"
 #include "maul-vfx/base.h"
+#include "maul-vfx/effect.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -45,6 +46,10 @@ extern "C"
         // The device it runs on; the object does not own it, and the device
         // outlives it.
         mrhiDevice* device;
+        // Whether creation requests every kernel's pipeline, rather than
+        // each effect's as mvfxGpu_RequestEffect names it. A driver that
+        // keeps no cache takes minutes for all of them.
+        bool allKernels;
     } mvfxGpuDef;
 
 // The cookie of a GPU def, which its default sets and mvfxCreateGpu
@@ -71,13 +76,10 @@ extern "C"
         return def;
     }
 
-    /// Creates a GPU object: the part's kernels as shaders, their pipelines
-    /// requested from the device. It holds at most 32 requests unanswered:
-    /// each answer mvfxGpu_Notify takes requests the next kernel's
-    /// pipeline. A native driver builds a pipeline inside its request, so
-    /// this returns once 32 are built, and without a kept pipeline cache
-    /// that can take a minute or more: call it where the program may wait,
-    /// not in a frame. A browser builds them while the page runs.
+    /// Creates a GPU object: the part's kernels as shaders. Their pipelines
+    /// come with the effects that need them (mvfxGpu_RequestEffect), or all
+    /// at once for a def with `allKernels`, as if every effect were
+    /// requested here.
     ///
     /// @param def     The def, from mvfxDefaultGpuDef, naming a device.
     /// @param gpuOut  Receives the object; NULL on failure.
@@ -106,10 +108,10 @@ extern "C"
     MVFX_RHI_API void mvfxDestroyGpu(mvfxGpu* gpu);
 
     /// Takes a device notification: a pipeline of the object built, or
-    /// failed to build; then requests the next kernels' pipelines, which a
-    /// native driver builds before this returns. A request the device
-    /// refuses here leaves the object never ready, as a pipeline that failed
-    /// does.
+    /// failed to build; then requests the next kernels' pipelines of those
+    /// asked for, which a native driver builds before this returns. A
+    /// request the device refuses here leaves the object never ready, as a
+    /// pipeline that failed does.
     ///
     /// @param gpu           The object.
     /// @param notification  A notification from mrhiDevice_TakeNotification.
@@ -119,7 +121,8 @@ extern "C"
     /// Safe from any thread; the device is used by one thread at a time.
     MVFX_RHI_API bool mvfxGpu_Notify(mvfxGpu* gpu, const mrhiDeviceNotification* notification);
 
-    /// Returns whether every kernel's pipeline is built.
+    /// Returns whether every pipeline asked for is built: with nothing asked
+    /// for, true.
     ///
     /// @param gpu  The object.
     /// @return Whether it is ready; false for NULL, a pipeline that failed,
@@ -127,6 +130,42 @@ extern "C"
     /// @par Thread safety
     /// Safe from any thread; the device is used by one thread at a time.
     MVFX_RHI_API bool mvfxGpu_IsReady(const mvfxGpu* gpu);
+
+    /// Requests the pipelines an effect needs and no earlier request asked
+    /// for. The object holds at most 32 of the device's requests
+    /// unanswered: each answer mvfxGpu_Notify takes requests the next.
+    /// A native driver builds a pipeline inside its request, so this
+    /// returns once those it requests are built. Without a kept pipeline
+    /// cache that takes seconds or more: call it where the program may
+    /// wait, not in a frame. A browser builds them while the page runs.
+    ///
+    /// @param gpu      The object.
+    /// @param context  The context of the effect.
+    /// @param effect   The effect.
+    /// @return `mvfx_success`, also when nothing was left to request;
+    ///         `mvfx_errorInvalid` for a NULL argument; `mvfx_errorStale`
+    ///         for an effect that is gone; when the device refuses a
+    ///         pipeline, as mvfxCreateGpu, and the object is never ready
+    ///         then.
+    /// @par Thread safety
+    /// Safe from any thread; the context and the device are used by
+    /// one thread at a time.
+    MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpu_RequestEffect(mvfxGpu* gpu,
+                                                                 const mvfxContext* context,
+                                                                 mvfxEffectId effect);
+
+    /// Returns whether every pipeline an effect needs is built, so that
+    /// mvfxCreateGpuSim takes an instance of it.
+    ///
+    /// @param gpu      The object.
+    /// @param context  The context of the effect.
+    /// @param effect   The effect.
+    /// @return Whether they are; false for a NULL argument, an effect that
+    ///         is gone or was not requested, or a pipeline that failed.
+    /// @par Thread safety
+    /// Safe from any thread; the context is used by one thread at a time.
+    MVFX_RHI_API bool mvfxGpu_IsEffectReady(const mvfxGpu* gpu, const mvfxContext* context,
+                                            mvfxEffectId effect);
 
     // What a GPU object holds of its device's budgets (mrhiDeviceBudgets)
     // from its creation to its destruction. A later release may add fields

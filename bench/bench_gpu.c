@@ -387,6 +387,7 @@ int main(void)
     }
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu.device;
+    def.allKernels = true;
     mvfxGpu* kernels = NULL;
     int failed = mvfxCreateGpu(&def, &kernels) != mvfx_success || !AwaitReady(&gpu, kernels);
     int64_t uploaded = 0;

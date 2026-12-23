@@ -763,7 +763,8 @@ static void TestColliderBound(Gpu* gpu, mvfxGpu* kernels)
     simDef.instance = planned;
     mvfxGpuSim* sim = NULL;
     mvfxGpuRefusal refusal;
-    CHECK(mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success, "the simulation");
+    CHECK(ReadyFor(&simDef) && mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success,
+          "the simulation");
     static const float scales[3] = {3.8e-3f, 3.65e-3f, 3.8e-3f};
     static const mvfxResult expected[3] = {mvfx_success, mvfx_errorLimit, mvfx_success};
     int32_t right = 0;

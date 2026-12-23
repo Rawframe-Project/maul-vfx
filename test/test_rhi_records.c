@@ -388,7 +388,8 @@ static void TestRecordsRefused(Gpu* gpu, mvfxGpu* kernels)
     simDef.context = context;
     simDef.effect = effect;
     simDef.instance = planned;
-    CHECK(mvfxCreateGpuSim(&simDef, &sim, NULL) == mvfx_success, "a simulation");
+    CHECK(ReadyFor(&simDef) && mvfxCreateGpuSim(&simDef, &sim, NULL) == mvfx_success,
+          "a simulation");
     mvfxLayoutId layout = {0};
     def.fields = &word;
     CHECK(mvfxCreateLayout(context, &def, &layout) == mvfx_success, "a layout");

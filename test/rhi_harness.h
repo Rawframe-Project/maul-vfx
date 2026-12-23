@@ -259,6 +259,10 @@ int RunSuite(SceneSuite suite, const int* suiteFailures);
 // a burst; in the world.
 mvfxEmitterDef Sprite(void);
 
+// Requests the pipelines of a simulation's effect and waits for them, so
+// that a kernel recorded and not among an effect's needs fails its run.
+bool ReadyFor(const mvfxGpuSimDef* def);
+
 // Opens a run's context, effect and instances, the CPU one and the
 // planned one, and the planned one's simulation (NULL when refused).
 mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut);

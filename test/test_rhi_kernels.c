@@ -230,6 +230,7 @@ static void TestPcg4d(Gpu* gpu)
 {
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu->device;
+    def.allKernels = true;
     def.allocator = (mvfxAllocator){.alloc = Allocate, .free = Free};
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "the object");

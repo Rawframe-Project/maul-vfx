@@ -106,6 +106,9 @@ static double Seconds(void)
     return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
 }
 
+// The suite's device, for the pipelines each run's effect asks for.
+static mrhiDevice* s_device;
+
 // Polls the device, ten seconds at most, for the object's pipelines.
 static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 {
@@ -119,6 +122,13 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
         }
     }
     return mvfxGpu_IsReady(kernels);
+}
+
+bool ReadyFor(const mvfxGpuSimDef* def)
+{
+    Gpu gpu = {.device = s_device};
+    return mvfxGpu_RequestEffect(def->gpu, def->context, def->effect) == mvfx_success &&
+           AwaitReady(&gpu, def->gpu) && mvfxGpu_IsEffectReady(def->gpu, def->context, def->effect);
 }
 
 // What is known about the device's loss, when it is lost: a call that fails
@@ -2873,6 +2883,7 @@ mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
     simDef.hostMeshBytes = run->hostMeshBytes;
     mvfxGpuSim* sim = NULL;
     mvfxGpuRefusal refusal;
+    CHECK(ReadyFor(&simDef), "the effect's kernels");
     mvfxResult made = mvfxCreateGpuSim(&simDef, &sim, &refusal);
     if (made != mvfx_success)
     {
@@ -3328,10 +3339,11 @@ int RunSuite(SceneSuite suite, const int* suiteFailures)
         Close(&gpu);
         return opened;
     }
+    s_device = gpu.device;
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu.device;
     mvfxGpu* kernels = NULL;
-    CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && AwaitReady(&gpu, kernels), "kernels");
+    CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "the GPU object");
     if (kernels == NULL)
     {
         Close(&gpu);
