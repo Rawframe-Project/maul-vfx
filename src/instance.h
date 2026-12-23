@@ -391,6 +391,9 @@ typedef struct mvfxInstance
     // the last plans began, and whether the last plans begin after a clear.
     bool clearPending;
     bool planCleared;
+    // How many of its plans began after a clear, for a simulation that did
+    // not take one of them.
+    uint32_t planClears;
     // No birth past this tick; INT64_MAX until the instance is stopped.
     int64_t stopTick;
     // A stop's clear (mvfxInstance_StopAt) at the end of the step that

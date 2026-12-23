@@ -364,6 +364,11 @@ typedef struct Emitter
     bool cleared;
     bool first;
     bool zeroed;
+    // The anchor its particles on the device are offsets from, once a step
+    // has been recorded (placed), and the step's, which they are after it.
+    double anchor[3];
+    double anchorAfter[3];
+    bool placed;
     // Whether nothing lives in it over the step (mvfxEmitterPlan.idle), and
     // whether the last step recorded was such a one: its buffers then hold
     // nothing and its record says so, and its passes are left out.
@@ -439,6 +444,10 @@ struct mvfxGpuSim
     SimLanes* lanes;
     int32_t steps;
     int32_t step;
+    // The clears the last step recorded had taken (mvfxEmitterPlan.clears),
+    // and those of the frame's.
+    uint32_t clears;
+    uint32_t clearsAdded;
     // The bytes the last mvfxGpuSim_Record uploaded.
     uint64_t uploaded;
     // Whether it is being destroyed: its changing calls from its

@@ -658,6 +658,7 @@ mvfxResult mvfxAddSimGasPasses(mvfxGpuSim* sim, int32_t g)
     {
         return result;
     }
+    sim->clearsAdded = plan.clears;
     if (HasObstacles(&gas->view.def) &&
         !mvfxPlaceHostGrids(sim->context, plan.obstacles, plan.obstacleCount, plan.ownObstacleCount,
                             &gas->grids))

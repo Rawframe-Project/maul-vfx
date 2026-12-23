@@ -323,6 +323,63 @@ static void TestPasses(Gpu* gpu, mvfxGpu* kernels, bool kills)
     mvfxDestroyContext(context);
 }
 
+// A clear the device was not given: its step's frame dropped before the
+// record, then no frame at all. The next step recorded clears in its
+// place, its whole record written, and only then may steps be left out.
+static void TestLostClear(Gpu* gpu, mvfxGpu* kernels)
+{
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    mvfxEmitterDef emitter = Sprite();
+    emitter.rate = 0.0f;
+    emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = &emitter;
+    effectDef.emitterCount = 1;
+    mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
+    instanceDef.planned = true;
+    mvfxInstanceId instance = {0};
+    CHECK(mvfxCreateEffect(context, &effectDef, &instanceDef.effect, NULL) == mvfx_success &&
+              mvfxCreateInstance(context, &instanceDef, &instance) == mvfx_success,
+          "instance");
+    mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
+    simDef.gpu = kernels;
+    simDef.context = context;
+    simDef.effect = instanceDef.effect;
+    simDef.instance = instance;
+    mvfxGpuSim* sim = NULL;
+    mvfxGpuRefusal refusal;
+    CHECK(mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success, "simulation");
+    int64_t bytes[4] = {0};
+    bool stepped = true;
+    for (int32_t s = 0; s < 2; ++s)
+    {
+        stepped = stepped && mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+                  StepFrame(gpu, kernels, sim) &&
+                  mvfxGpuSim_GetUploadBytes(sim, &bytes[0]) == mvfx_success;
+    }
+    mrhiFrameDef frame = mrhiDefaultFrameDef();
+    CHECK(stepped && mvfxInstance_Stop(context, instance, mvfx_stopAndClear) == mvfx_success &&
+              mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+              mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+              mvfxGpuSim_AddPasses(sim) == mvfx_success &&
+              mrhiDevice_DropFrame(gpu->device) == mrhi_success &&
+              mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success,
+          "the clear's frame dropped, the next step given none");
+    for (int32_t s = 1; s < 4; ++s)
+    {
+        stepped = stepped && mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+                  StepFrame(gpu, kernels, sim) &&
+                  mvfxGpuSim_GetUploadBytes(sim, &bytes[s]) == mvfx_success;
+    }
+    int64_t whole = 4 * MVFX_GPU_STATISTICS_WORDS - 72;
+    CHECK(stepped && bytes[1] == bytes[0] + whole && bytes[2] == bytes[0] && bytes[3] == 0,
+          "cleared by the next step recorded, then one empty step, then none");
+    mvfxDestroyGpuSim(sim);
+    mvfxDestroyContext(context);
+}
+
 static void TestUploads(Gpu* gpu, mvfxGpu* kernels)
 {
     mvfxEmitterDef plain = Sprite();
@@ -428,6 +485,7 @@ int main(void)
     TestUploads(&gpu, kernels);
     TestPasses(&gpu, kernels, false);
     TestPasses(&gpu, kernels, true);
+    TestLostClear(&gpu, kernels);
     mvfxDestroyGpu(kernels);
     Close(&gpu);
     return s_failures == 0 ? 0 : 1;

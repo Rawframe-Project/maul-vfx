@@ -505,6 +505,99 @@ static void TestIdle(Gpu* gpu, mvfxGpu* kernels)
             "bursts with nothing alive between them");
 }
 
+// The first emitter's live count, and its first particle's place in the
+// world by the plan's anchor.
+static int32_t Held(Gpu* gpu, const mvfxGpuSim* sim, mvfxContext* context, mvfxInstanceId instance,
+                    double place[3])
+{
+    mvfxGpuParticles particles;
+    static mvfxEmitterPlan plan;
+    uint32_t live = 0;
+    float offset[3] = {0};
+    CHECK(mvfxGpuSim_GetParticles(sim, 0, &particles) == mvfx_success &&
+              mvfxInstance_GetEmitterPlan(context, instance, 0, &plan) == mvfx_success &&
+              ReadRange(gpu, particles.statistics, 0, sizeof live, &live, sizeof live),
+          "read");
+    for (int32_t k = 0; live > 0 && k < 3; ++k)
+    {
+        // The places are the first three arrays.
+        CHECK(ReadRange(gpu, particles.particles, 4u * (uint64_t)k * (uint64_t)particles.capacity,
+                        sizeof offset[k], &offset[k], sizeof offset[k]),
+              "a place");
+        place[k] = plan.anchorAfter[k] + (double)offset[k];
+    }
+    return (int32_t)live;
+}
+
+static void TestLostSteps(Gpu* gpu, mvfxGpu* kernels)
+{
+    // Particles that stand still in the world while their instance goes
+    // on, far enough each step to take its anchor along: a step whose
+    // frame is dropped and one given no frame leave them where they were; and a clear
+    // lost the same way clears at the next step.
+    static const mvfxBurst burst = {.minCount = 20, .maxCount = 20, .cycles = 1, .probability = 1};
+    mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
+    emitter.capacity = 64;
+    emitter.rate = 0.0f;
+    emitter.bursts = &burst;
+    emitter.burstCount = 1;
+    emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
+    emitter.space = mvfx_spaceWorld;
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = &emitter;
+    effectDef.emitterCount = 1;
+    mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
+    instanceDef.planned = true;
+    mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success &&
+              mvfxCreateEffect(context, &effectDef, &instanceDef.effect, NULL) == mvfx_success &&
+              mvfxCreateInstance(context, &instanceDef, &simDef.instance) == mvfx_success,
+          "instance");
+    simDef.gpu = kernels;
+    simDef.context = context;
+    simDef.effect = instanceDef.effect;
+    mvfxGpuSim* sim = NULL;
+    mvfxGpuRefusal refusal;
+    CHECK(ReadyFor(&simDef) && mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success,
+          "simulation");
+    double before[3] = {0};
+    double after[3] = {0};
+    static const float upright[4] = {0, 0, 0, 1};
+    double origin[3] = {0};
+    bool stepped = true;
+    int32_t held = 0;
+    for (int32_t s = 0; stepped && s < 6; ++s)
+    {
+        origin[0] += 1280.0;
+        stepped = mvfxInstance_SetTransform(context, simDef.instance, origin, upright, 1.0f,
+                                            false) == mvfx_success &&
+                  mvfxContext_StepTicks(context, StepTicks()) == mvfx_success;
+        mrhiFrameDef frame = mrhiDefaultFrameDef();
+        stepped =
+            stepped && (s != 3 || (mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+                                   mvfxGpuSim_AddPasses(sim) == mvfx_success &&
+                                   mrhiDevice_DropFrame(gpu->device) == mrhi_success));
+        stepped = stepped && (s == 3 || s == 4 || Simulate(gpu, sim));
+        if (s == 2)
+        {
+            held = Held(gpu, sim, context, simDef.instance, before);
+        }
+    }
+    CHECK(stepped && held == 20 && Held(gpu, sim, context, simDef.instance, after) == 20 &&
+              fabs(after[0] - before[0]) < 1e-2 && fabs(after[1] - before[1]) < 1e-5 &&
+              fabs(after[2] - before[2]) < 1e-5,
+          "standing where they were after two steps the device never took");
+    CHECK(mvfxInstance_Stop(context, simDef.instance, mvfx_stopAndClear) == mvfx_success &&
+              mvfxContext_StepTicks(context, StepTicks()) == mvfx_success &&
+              mvfxContext_StepTicks(context, StepTicks()) == mvfx_success && Simulate(gpu, sim) &&
+              Held(gpu, sim, context, simDef.instance, after) == 0,
+          "a clear the device was not given, taken at the next step");
+    mvfxDestroyGpuSim(sim);
+    mvfxDestroyContext(context);
+}
+
 static void TestValues(Gpu* gpu, mvfxGpu* kernels)
 {
     // Every value a birth draws: a size between bounds, a colour from a
@@ -1510,6 +1603,7 @@ static void Suite(Gpu* gpu, mvfxGpu* kernels)
     TestGridColliders(gpu, kernels);
     TestOldDeaths(gpu, kernels);
     TestIdle(gpu, kernels);
+    TestLostSteps(gpu, kernels);
     TestDepth(gpu, kernels);
     TestValues(gpu, kernels);
     TestTurns(gpu, kernels);

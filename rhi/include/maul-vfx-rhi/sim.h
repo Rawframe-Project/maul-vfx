@@ -1416,7 +1416,11 @@ extern "C"
 
     /// Records the passes mvfxGpuSim_AddPasses added, after the frame is
     /// compiled: the plans' bytes written, the kernels dispatched. Nothing
-    /// when it added none. The bytes are the frame's uploads
+    /// when it added none. The frame must then be submitted: the simulation
+    /// goes on from what it recorded, so a frame dropped after this call
+    /// leaves the device behind it, its last particles perhaps standing
+    /// still. One dropped before it, or refused by mvfxGpuSim_AddPasses,
+    /// loses that step's births and motion alone. The bytes are the frame's uploads
     /// (mvfxGpuSim_GetUploadBytes counts them): 2,216 an emitter (its
     /// numbers' 2,144 and its record map's 72; 28 more for one whose
     /// ribbons pin a head), 432 a force, 128 a collider

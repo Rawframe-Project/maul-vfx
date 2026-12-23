@@ -388,6 +388,7 @@ static void StepPlan(const mvfxInstance* live, int32_t emitter, int32_t s, mvfxE
                                 ? state->attachFrameCount
                                 : 0,
         .cleared = s == 0 && live->planCleared,
+        .clears = live->planClears,
         .idle = state->lastDeath <= start && state->planCount == 0 && state->planHostCount == 0,
         .owed = split ? state->planStepOwed[s] : state->owed,
     };

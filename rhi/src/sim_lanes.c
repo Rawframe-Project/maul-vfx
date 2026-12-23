@@ -381,29 +381,55 @@ static int32_t PlanStep(const mvfxGpuSim* sim, mvfxResult* result)
     return count > 0 && sim->step >= count ? count - 1 : sim->step;
 }
 
+// Whether a plan's step begins with a clear the device has not taken: its
+// own, or one of a plan that was never recorded, since the plan of one
+// step alone says cleared.
+MVFX_NODISCARD static bool OwesClear(const mvfxGpuSim* sim, int32_t step, bool cleared,
+                                     uint32_t clears)
+{
+    return cleared || (step == 0 && clears != sim->clears);
+}
+
 mvfxResult mvfxSimEmitterPlan(const mvfxGpuSim* sim, int32_t e, mvfxEmitterPlan* plan)
 {
     mvfxResult result = mvfx_success;
     int32_t step = PlanStep(sim, &result);
-    return result == mvfx_success
-               ? mvfxInstance_GetEmitterStepPlan(sim->context, sim->instance, e, step, plan)
-               : result;
+    result = result == mvfx_success
+                 ? mvfxInstance_GetEmitterStepPlan(sim->context, sim->instance, e, step, plan)
+                 : result;
+    if (result != mvfx_success)
+    {
+        return result;
+    }
+    plan->cleared = OwesClear(sim, step, plan->cleared, plan->clears);
+    // The particles on the device are where the last step recorded left
+    // them, about its anchor, whatever plans came between.
+    const Emitter* emitter = &sim->emitters[e];
+    for (int32_t k = 0; step == 0 && emitter->placed && !plan->cleared && k < 3; ++k)
+    {
+        plan->anchorBefore[k] = emitter->anchor[k];
+    }
+    return mvfx_success;
 }
 
 mvfxResult mvfxSimGasPlan(const mvfxGpuSim* sim, int32_t g, mvfxGasPlan* plan)
 {
     mvfxResult result = mvfx_success;
     int32_t step = PlanStep(sim, &result);
-    return result == mvfx_success
-               ? mvfxInstance_GetGasStepPlan(sim->context, sim->instance, g, step, plan)
-               : result;
+    result = result == mvfx_success
+                 ? mvfxInstance_GetGasStepPlan(sim->context, sim->instance, g, step, plan)
+                 : result;
+    plan->cleared = result == mvfx_success && OwesClear(sim, step, plan->cleared, plan->clears);
+    return result;
 }
 
 mvfxResult mvfxSimWaterPlan(const mvfxGpuSim* sim, int32_t w, mvfxWaterPlan* plan)
 {
     mvfxResult result = mvfx_success;
     int32_t step = PlanStep(sim, &result);
-    return result == mvfx_success
-               ? mvfxInstance_GetWaterStepPlan(sim->context, sim->instance, w, step, plan)
-               : result;
+    result = result == mvfx_success
+                 ? mvfxInstance_GetWaterStepPlan(sim->context, sim->instance, w, step, plan)
+                 : result;
+    plan->cleared = result == mvfx_success && OwesClear(sim, step, plan->cleared, plan->clears);
+    return result;
 }

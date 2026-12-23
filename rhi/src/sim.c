@@ -672,6 +672,7 @@ static mvfxResult AddStep(mvfxGpuSim* sim, int32_t e)
     Emitter* emitter = &sim->emitters[e];
     mvfxEmitterPlan plan;
     mvfxResult result = mvfxSimEmitterPlan(sim, e, &plan);
+    sim->clearsAdded = result == mvfx_success ? plan.clears : sim->clearsAdded;
     if (result != mvfx_success || emitter->capacity == 0)
     {
         return result;
@@ -701,6 +702,7 @@ static mvfxResult AddStep(mvfxGpuSim* sim, int32_t e)
     }
     mvfxSimFrameNumbers(sim, emitter, &plan);
     emitter->cleared = plan.cleared;
+    memcpy(emitter->anchorAfter, plan.anchorAfter, sizeof emitter->anchorAfter);
     // A beam and a liquid keep more than their particles.
     emitter->idle = plan.idle && !plan.cleared && !emitter->beam && !emitter->liquid;
     emitter->settled = emitter->settled && emitter->idle;
@@ -972,10 +974,19 @@ mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)
                                           &sim->emitters[sim->order[n]].records);
     }
     mvfxEndSimSteps(sim);
+    bool took = recorded && sim->steps > 0;
     sim->steps = 0;
     if (!recorded)
     {
         return mvfx_errorState;
+    }
+    // What the device holds from here on, for the next step it is given.
+    sim->clears = took ? sim->clearsAdded : sim->clears;
+    for (int32_t e = 0; took && e < sim->emitterCount; ++e)
+    {
+        Emitter* emitter = &sim->emitters[e];
+        memcpy(emitter->anchor, emitter->anchorAfter, sizeof emitter->anchor);
+        emitter->placed = true;
     }
     // The host's textures were the frame's.
     sim->hostDepth = (mrhiResourceId){0};
