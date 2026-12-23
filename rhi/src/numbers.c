@@ -204,6 +204,13 @@ static void Colliders(const mvfxEmitterPlan* plan, const uint32_t (*grids)[5], b
     }
 }
 
+bool mvfxBirthsMayDie(const mvfxEmitterView* view, const uint32_t words[MVFX_STEP_WORDS])
+{
+    return words[80 + 1] != 0u || words[80 + MVFX_FORCE_WORDS + 2] != 0u ||
+           words[MVFX_KILLS_FIRST] != 0u || words[MVFX_WATER_HEAD] != UINT32_MAX ||
+           view->rigid.enable;
+}
+
 mvfxStepSpans mvfxStepSpansOf(const mvfxEmitterPlan* plan, bool beam)
 {
     return (mvfxStepSpans){

@@ -465,6 +465,44 @@ static void TestFinished(void)
     mvfxDestroyContext(context);
 }
 
+// An emitter's plan says idle from its last particle's end to the next
+// birth, on a clock the CPU path's live count confirms.
+static void TestIdle(void)
+{
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    static const mvfxBurst burst = {
+        .minCount = 20, .maxCount = 20, .cycles = 3, .interval = 0.5f, .probability = 1};
+    mvfxEmitterDef emitter = Emitter(100);
+    emitter.rate = 0.0f;
+    emitter.bursts = &burst;
+    emitter.burstCount = 1;
+    emitter.lifetime = mvfxMakeRangeSource(0.1f, 0.2f);
+    mvfxEffectId effect = Effect(context, &emitter);
+    mvfxInstanceId cpu = Instance(context, effect, false);
+    mvfxInstanceId planned = Instance(context, effect, true);
+    static mvfxEmitterPlan plan;
+    bool right = true;
+    int32_t idle = 0;
+    int32_t before = 0;
+    for (int32_t s = 0; s < 120; ++s)
+    {
+        mvfxEmitterStats stats;
+        CHECK(mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+                  mvfxInstance_GetEmitterStats(context, cpu, 0, &stats) == mvfx_success &&
+                  mvfxInstance_GetEmitterPlan(context, planned, 0, &plan) == mvfx_success,
+              "stepped");
+        // A burst outlives the step it is born in.
+        right = right && plan.idle == (before == 0 && stats.live == 0);
+        idle += plan.idle ? 1 : 0;
+        before = stats.live;
+    }
+    CHECK(right && idle > 40 && idle < 100,
+          "idle while the CPU path holds nothing, and at no other step");
+    mvfxDestroyContext(context);
+}
+
 static void TestCleared(void)
 {
     mvfxContextDef contextDef = mvfxDefaultContextDef();
@@ -2084,6 +2122,7 @@ int main(void)
     TestBirths();
     TestRoom();
     TestFinished();
+    TestIdle();
     TestCleared();
     TestAnchors();
     TestHighWords();

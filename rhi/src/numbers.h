@@ -105,6 +105,11 @@ static inline uint32_t mvfxWordOf(int16_t array)
 #define MVFX_WATER_COUPLING   24
 #define MVFX_STEP_WORDS       (MVFX_WATER_HEAD + MVFX_WATER_COUPLING)
 static_assert(MVFX_STEP_WORDS * 4 <= 16384, "the step's numbers within their 16 KiB");
+// Whether anything may kill a birth on its way through the step whose
+// numbers these are, or mark it, as mayKillBirths of sim/births.wgsl asks.
+MVFX_NODISCARD bool mvfxBirthsMayDie(const mvfxEmitterView* view,
+                                     const uint32_t words[MVFX_STEP_WORDS]);
+
 // The words of a host frame for units held to the host's frames: its
 // origin, then its rotation.
 #define MVFX_FRAME_WORDS 8u

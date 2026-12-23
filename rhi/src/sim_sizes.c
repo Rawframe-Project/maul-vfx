@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sirac Ozmen
 //
-// What a host sizes its device and its simulation by: the passes an
-// emitter's step adds at most (its own, sim.c's PASS_*, then those of each
-// part it has) and the bytes the instance's colliders' grids take.
+// What a host asks a simulation: an emitter's buffers, and what it sizes
+// its device and its simulation by: the passes an emitter's step adds at
+// most (its own, sim.c's PASS_*, then those of each part it has), the
+// bytes a frame uploaded and those the instance's colliders' grids take.
 
 #include "grids.h"
 #include "sim_state.h"
@@ -42,4 +43,44 @@ mvfxResult mvfxContext_GetGpuHostGridBytes(const mvfxContext* context,
         return mvfx_errorLimit;
     }
     return mvfxHostGridBytes(context, colliders, count, bytesOut) ? mvfx_success : mvfx_errorStale;
+}
+
+mvfxResult mvfxGpuSim_GetParticles(const mvfxGpuSim* sim, int32_t emitter,
+                                   mvfxGpuParticles* particlesOut)
+{
+    if (particlesOut != nullptr)
+    {
+        *particlesOut = (mvfxGpuParticles){0};
+    }
+    if (sim == nullptr || particlesOut == nullptr || emitter < 0 || emitter >= sim->emitterCount)
+    {
+        return mvfx_errorInvalid;
+    }
+    const Emitter* e = &sim->emitters[emitter];
+    *particlesOut = (mvfxGpuParticles){
+        .particles = e->particles[e->current],
+        .statistics = e->statistics,
+        .capacity = e->capacity,
+        .words = e->particleWords,
+        .events = e->writesEvents ? e->events : (mrhiBufferId){0},
+        .eventFirst = e->writesEvents ? mvfxEventFirst(e->capacity) : 0,
+        .eventCapacity = e->writesEvents ? sim->views[emitter].eventCapacity : 0,
+        .links = e->plexus ? e->plexusBuffers[PLEXUS_LINKS] : (mrhiBufferId){0},
+        .linkCapacity = e->plexus ? sim->views[emitter].plexus.maxLinks : 0,
+    };
+    return mvfx_success;
+}
+
+mvfxResult mvfxGpuSim_GetUploadBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
+{
+    if (bytesOut != nullptr)
+    {
+        *bytesOut = 0;
+    }
+    if (sim == nullptr || bytesOut == nullptr)
+    {
+        return mvfx_errorInvalid;
+    }
+    *bytesOut = (int64_t)sim->uploaded;
+    return mvfx_success;
 }

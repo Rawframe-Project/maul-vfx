@@ -17,7 +17,7 @@ The CPU path stays in charge of what happens: a **planned** instance (`mvfxInsta
 The program builds each frame as it does for its own rendering:
 
 1. `mvfxContext_StepTicks` steps the context, planned instances included.
-2. After `mrhiDevice_BeginFrame`, `mvfxGpuSim_AddPasses` adds the step's passes to the frame, and the output passes the program asks for follow (records, lights, ribbons, sprites, gas and water reads and samples, surface meshes).
+2. After `mrhiDevice_BeginFrame`, `mvfxGpuSim_AddPasses` adds the step's passes to the frame, and the output passes the program asks for follow (records, lights, ribbons, sprites, gas and water reads and samples, surface meshes). An emitter in which nothing lives adds no passes, so an effect that waits between bursts costs the device nothing.
 3. After `mrhiDevice_CompileFrame`, `mvfxGpuSim_Record` records them.
 
 Nothing is read back within a step. Each emitter keeps a statistics record (its live count, its bounds and its capacity counts) on the device, which the program reads back as late as its frames lag; `mvfxGpuSim_GetBounds` maps it to bounds in the world. A program reading an emitter's buffers directly (`mvfxGpuSim_GetParticles`) reads only what the record counts: the first live count of the particles, and the events and links the record says were written; the slots and entries past those counts are undefined, and so is every buffer until the simulation's first step has run. Gases and water surfaces have records too, which the program hands back (`mvfxGpuSim_ReportGas`, `mvfxGpuSim_ReportWater`) so the instance knows when it has finished.

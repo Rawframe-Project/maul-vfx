@@ -385,6 +385,7 @@ mvfxResult mvfxAddSimWaterPasses(mvfxGpuSim* sim, int32_t w)
     {
         return result;
     }
+    sim->clearsAdded = plan.clears;
     // A host's terrain's grid into the room for it.
     if (IsShallow(water) && water->view.def.hostTerrain && plan.enableTerrain &&
         !mvfxPlaceHostGrids(sim->context, &plan.terrain, 1, 0, &water->grids))
