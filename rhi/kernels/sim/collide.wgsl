@@ -574,13 +574,19 @@ struct Fate {
     searches: u32,
 }
 
+// The fate of a move that met nothing.
+fn unmet(inverse: f32, death: vec2<u32>) -> Fate {
+    var fate = Fate();
+    fate.inverseLife = inverse;
+    fate.death = death;
+    return fate;
+}
+
 // A move from start met with the colliders, for a particle born at birth
 // with inverse life inverse, dying at death.
 fn meet(start: vec3<f32>, place: ptr<function, vec3<f32>>, velocity: ptr<function, vec3<f32>>,
         birth: vec2<u32>, inverse: f32, death: vec2<u32>) -> Fate {
-    var fate = Fate();
-    fate.inverseLife = inverse;
-    fate.death = death;
+    var fate = unmet(inverse, death);
     if (params.collisionHead.z == 0u) {
         return fate;
     }

@@ -45,6 +45,45 @@ const EMPTY_LOW: f32 = 3.40282347e38;
 @compute @workgroup_size(256, 1, 1)
 fn scatterBirths(@builtin(local_invocation_index) local: u32,
                  @builtin(workgroup_id) group: vec3<u32>) {
+    var mine = keptBirths(local, group.x);
+    for (var k = 0u; k < ITEMS; k++) {
+        if (mine[k].y != NONE) {
+            spawnAt(mine[k].x, mine[k].y, bornFree(mine[k].x));
+        }
+    }
+}
+
+// Scatter's births for an emitter whose particles collide.
+@compute @workgroup_size(256, 1, 1)
+fn scatterCollidingBirths(@builtin(local_invocation_index) local: u32,
+                          @builtin(workgroup_id) group: vec3<u32>) {
+    var mine = keptBirths(local, group.x);
+    for (var k = 0u; k < ITEMS; k++) {
+        if (mine[k].y != NONE) {
+            spawnAt(mine[k].x, mine[k].y, bornColliding(mine[k].x));
+        }
+    }
+}
+
+// Scatter's births for a rigid emitter.
+@compute @workgroup_size(256, 1, 1)
+fn scatterRigidBirths(@builtin(local_invocation_index) local: u32,
+                      @builtin(workgroup_id) group: vec3<u32>) {
+    var mine = keptBirths(local, group.x);
+    for (var k = 0u; k < ITEMS; k++) {
+        if (mine[k].y != NONE) {
+            spawnAt(mine[k].x, mine[k].y, bornRigid(mine[k].x));
+        }
+    }
+}
+
+// An invocation's births of its block that are kept: each its birth and
+// its place in the other buffer, NONE for an element that is none.
+fn keptBirths(local: u32, block: u32) -> array<vec2<u32>, ITEMS> {
+    var mine: array<vec2<u32>, ITEMS>;
+    for (var k = 0u; k < ITEMS; k++) {
+        mine[k] = vec2<u32>(0u, NONE);
+    }
     let c = params.counts.x;
     if (local == 0u) {
         liveCount = counts[1];
@@ -52,9 +91,9 @@ fn scatterBirths(@builtin(local_invocation_index) local: u32,
     }
     let live = workgroupUniformLoad(&liveCount);
     let count = workgroupUniformLoad(&taken);
-    let start = group.x * BLOCK;
+    let start = block * BLOCK;
     if (start + BLOCK <= live || start >= live + count) {
-        return;
+        return mine;
     }
     let first = start + local * ITEMS;
     var keep: array<u32, ITEMS>;
@@ -63,14 +102,15 @@ fn scatterBirths(@builtin(local_invocation_index) local: u32,
         keep[k] = keepAt(first + k, live);
         kept += keep[k];
     }
-    var at = blocks[group.x] + exclusiveScan(local, kept);
+    var at = blocks[block] + exclusiveScan(local, kept);
     for (var k = 0u; k < ITEMS; k++) {
         let i = first + k;
         if (keep[k] == 1u && at < c && i >= live) {
-            _ = spawnAt(i - live, at);
+            mine[k] = vec2<u32>(i - live, at);
         }
         at += keep[k];
     }
+    return mine;
 }
 
 // Scatter: each kept element to its place in the other buffer, its block's
