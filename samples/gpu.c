@@ -9,8 +9,8 @@
 // (skipped) when the adapter search finds none, and 1 on any failure,
 // which says what failed. As the tests do, it fails rather than skips
 // when MVFX_RHI_REQUIRED is set, and fails on an adapter of another
-// driver than the one it names ("vulkan" or "d3d12"), and at once on any
-// other value.
+// driver than the one it names ("vulkan", "d3d12" or "metal"), and at
+// once on any other value.
 
 // getenv is standard C; MSVC's runtime deprecates it for its own.
 #define _CRT_SECURE_NO_WARNINGS
@@ -49,6 +49,9 @@ typedef struct Gpu
     mvfxGpu* kernels;
     // How long the next frame is waited for.
     uint64_t waitNs;
+    // The frames submitted, and how long the first took, in seconds.
+    int32_t frames;
+    double firstSeconds;
 } Gpu;
 
 static uint32_t s_record[MVFX_GPU_STATISTICS_WORDS];
@@ -79,10 +82,11 @@ static int Open(Gpu* gpu)
     const char* required = getenv("MVFX_RHI_REQUIRED");
     bool vulkan = required != NULL && strcmp(required, "vulkan") == 0;
     bool d3d12 = required != NULL && strcmp(required, "d3d12") == 0;
-    if (required != NULL && !vulkan && !d3d12)
+    bool metal = required != NULL && strcmp(required, "metal") == 0;
+    if (required != NULL && !vulkan && !d3d12 && !metal)
     {
-        printf("MVFX_RHI_REQUIRED is \"%s\", which names no driver: set it to vulkan or d3d12, "
-               "or leave it unset\n",
+        printf("MVFX_RHI_REQUIRED is \"%s\", which names no driver: set it to vulkan, d3d12 or "
+               "metal, or leave it unset\n",
                required);
         return 1;
     }
@@ -116,9 +120,10 @@ static int Open(Gpu* gpu)
         return required != NULL ? 1 : 77;
     }
     mrhiAdapterInfo info = {0};
-    if (required != NULL && (mrhiAdapter_GetInfo(gpu->instance, adapter, &info) != mrhi_success ||
-                             (vulkan && info.driver != mrhi_driverVulkan) ||
-                             (d3d12 && info.driver != mrhi_driverD3d12)))
+    if (required != NULL &&
+        (mrhiAdapter_GetInfo(gpu->instance, adapter, &info) != mrhi_success ||
+         (vulkan && info.driver != mrhi_driverVulkan) ||
+         (d3d12 && info.driver != mrhi_driverD3d12) || (metal && info.driver != mrhi_driverMetal)))
     {
         printf("the adapter is not the %s driver's, which MVFX_RHI_REQUIRED names\n", required);
         return 1;
@@ -188,15 +193,21 @@ static void Close(Gpu* gpu)
 static bool Finish(Gpu* gpu)
 {
     mrhiRequestId submitted = {0};
+    double start = Seconds();
     mrhiResult waited = mrhiDevice_SubmitFrame(gpu->device, &submitted);
     waited = waited == mrhi_success ? mrhiRequest_WaitFrame(gpu->device, submitted, gpu->waitNs)
                                     : waited;
+    double seconds = Seconds() - start;
+    gpu->frames += 1;
+    if (gpu->frames == 1)
+    {
+        gpu->firstSeconds = seconds;
+    }
     if (waited == mrhi_timeout)
     {
-        printf(gpu->waitNs == FIRST_WAIT_NS
-                   ? "the first frame did not finish in 15 minutes: its kernels compile then, "
-                     "and a driver without a warm shader cache may take minutes\n"
-                   : "a frame did not finish in 10 seconds\n");
+        printf("frame %d did not finish in %.0f seconds; the first took %.0f, in which a driver "
+               "without a warm shader cache compiles the kernels\n",
+               gpu->frames, seconds, gpu->firstSeconds);
     }
     gpu->waitNs = WAIT_NS;
     Drain(gpu);

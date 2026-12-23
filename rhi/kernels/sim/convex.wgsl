@@ -200,11 +200,11 @@ fn triangle(s: ptr<function, Simplex>, i: u32, j: u32, k: u32) {
         // of dot products, summed over corners 10 or more reaches out,
         // miss it by thousandths of a reach in binary32 on a sliver (a
         // box's corners with a hull's) and stop GJK short, apart.
-        let n = cross(ab, ac);
+        let n = cross3(ab, ac);
         let p = (dot3(a, n) / dot3(n, n)) * n;
-        let wa = dot3(n, cross(b - p, c - p));
-        let wb = dot3(n, cross(c - p, a - p));
-        let wc = dot3(n, cross(a - p, b - p));
+        let wa = dot3(n, cross3(b - p, c - p));
+        let wb = dot3(n, cross3(c - p, a - p));
+        let wc = dot3(n, cross3(a - p, b - p));
         let total = wa + wb + wc;
         if (total > 0.0) {
             keepPoints(s, i, j, k, vec3<f32>(wa, wb, wc) / total, 3u);
@@ -232,7 +232,7 @@ fn tetrahedron(s: ptr<function, Simplex>) -> bool {
     for (var f = 0u; f < 4u; f++) {
         let at = faces[f];
         let a = (*s).p[at.x].w;
-        let n = cross((*s).p[at.y].w - a, (*s).p[at.z].w - a);
+        let n = cross3((*s).p[at.y].w - a, (*s).p[at.z].w - a);
         let origin = -dot3(a, n);
         let other = dot3((*s).p[at.w].w - a, n);
         // Beyond the face: the origin and the fourth point on its two
@@ -349,11 +349,11 @@ fn offSpan(s: ptr<function, Simplex>, w: vec3<f32>) -> f32 {
     }
     let ab = (*s).p[1].w - (*s).p[0].w;
     if ((*s).count == 2u) {
-        let n = cross(ab, d);
+        let n = cross3(ab, d);
         let length = dot3(ab, ab);
         return select(0.0, sqrt(dot3(n, n) / length), length > 0.0);
     }
-    let n = cross(ab, (*s).p[2].w - (*s).p[0].w);
+    let n = cross3(ab, (*s).p[2].w - (*s).p[0].w);
     let area = sqrt(dot3(n, n));
     return select(0.0, abs(dot3(d, n)) / area, area > 0.0);
 }
@@ -367,7 +367,7 @@ fn blow(a: Poly, b: Poly, s: ptr<function, Simplex>) -> bool {
         var across = vec3<f32>(0.0);
         var ways = 6u;
         if ((*s).count == 3u) {
-            across = cross((*s).p[1].w - (*s).p[0].w, (*s).p[2].w - (*s).p[0].w);
+            across = cross3((*s).p[1].w - (*s).p[0].w, (*s).p[2].w - (*s).p[0].w);
             ways = 2u;
         }
         var grown = false;
@@ -423,7 +423,7 @@ fn addTriangle(e: ptr<function, Epa>, i: u32, j: u32, k: u32) -> bool {
     if ((*e).faceCount >= EPA_FACES) {
         return false;
     }
-    let n = cross((*e).w[j] - (*e).w[i], (*e).w[k] - (*e).w[i]);
+    let n = cross3((*e).w[j] - (*e).w[i], (*e).w[k] - (*e).w[i]);
     let length = sqrt(dot3(n, n));
     if (!(length > 0.0)) {
         return false;
@@ -444,7 +444,7 @@ fn startEpa(e: ptr<function, Epa>, s: ptr<function, Simplex>) -> bool {
         (*e).w[i] = (*s).p[i].w;
         (*e).vertices[i] = (*s).p[i].a | ((*s).p[i].b << 8u);
     }
-    let n = cross((*s).p[1].w - (*s).p[0].w, (*s).p[2].w - (*s).p[0].w);
+    let n = cross3((*s).p[1].w - (*s).p[0].w, (*s).p[2].w - (*s).p[0].w);
     let flip = dot3(n, (*s).p[3].w - (*s).p[0].w) > 0.0;
     let b = select(1u, 2u, flip);
     let c = select(2u, 1u, flip);
@@ -475,7 +475,7 @@ fn setEdge(edges: ptr<function, array<u32, 204>>, j: u32, edge: u32) {
 // polytope convex, as the core's Joins: one with area, not folded back
 // onto the unseen face beyond the edge.
 fn joins(e: ptr<function, Epa>, beyond: u32, start: u32, end: u32, w: vec3<f32>) -> bool {
-    let n = cross((*e).w[end] - (*e).w[start], w - (*e).w[start]);
+    let n = cross3((*e).w[end] - (*e).w[start], w - (*e).w[start]);
     if (!(dot3(n, n) > 0.0)) {
         return false;
     }
@@ -695,7 +695,7 @@ fn faceAlong(p: Poly, d: vec3<f32>, along: ptr<function, f32>) -> u32 {
     return best;
 }
 
-// Clips a polygon to dot(x, l) <= limit, keeping points on the plane and
+// Clips a polygon to dot3(x, l) <= limit, keeping points on the plane and
 // adding no crossing beside them.
 fn clipPolygon(polygon: ptr<function, array<vec3<f32>, MANIFOLD_POINTS>>, count: u32,
                l: vec3<f32>, limit: f32, on: f32) -> u32 {

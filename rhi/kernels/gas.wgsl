@@ -56,6 +56,7 @@ fn heldFace(v: f32) -> f32 {
     return select(select(v, -MAX_SPEED, v < -MAX_SPEED), MAX_SPEED, v > MAX_SPEED);
 }
 
+// include: shared/vector.wgsl
 // include: shared/gas_numbers.wgsl
 
 // include: shared/gas_lattice.wgsl

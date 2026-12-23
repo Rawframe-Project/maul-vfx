@@ -17,7 +17,7 @@ struct Frame {
 
 // v less its part along a unit t, normalized; zero when nothing is left.
 fn acrossOf(v: vec3<f32>, t: vec3<f32>) -> vec3<f32> {
-    return unitOf(v - dot(v, t) * t);
+    return unitOf(v - dot3(v, t) * t);
 }
 
 // The normal across a unit tangent from the axis least along it.
@@ -35,7 +35,7 @@ fn firstNormal(t: vec3<f32>) -> vec3<f32> {
 
 // v reflected in the plane across d (of squared length c).
 fn reflectIn(d: vec3<f32>, c: f32, v: vec3<f32>) -> vec3<f32> {
-    return v - (2.0 * dot(d, v) / c) * d;
+    return v - (2.0 * dot3(d, v) / c) * d;
 }
 
 // Carries a frame to the next point (here, in the particles' space) by
@@ -48,7 +48,7 @@ fn advanceFrame(frame: ptr<function, Frame>, here: vec3<f32>, tangent: vec3<f32>
         (*frame).normal = firstNormal(tangent);
     } else {
         let d = rotate(params.turn, here - (*frame).place) / params.scales.x;
-        let c1 = dot(d, d);
+        let c1 = dot3(d, d);
         var normal = (*frame).normal;
         var bent = (*frame).tangent;
         if (c1 > 0.0) {
@@ -56,13 +56,13 @@ fn advanceFrame(frame: ptr<function, Frame>, here: vec3<f32>, tangent: vec3<f32>
             bent = reflectIn(d, c1, bent);
         }
         let e = tangent - bent;
-        let c2 = dot(e, e);
+        let c2 = dot3(e, e);
         var second = normal;
         if (c2 > 0.0) {
             second = reflectIn(e, c2, normal);
         }
         let held = acrossOf(second, tangent);
-        (*frame).normal = select(firstNormal(tangent), held, dot(held, held) > 0.0);
+        (*frame).normal = select(firstNormal(tangent), held, dot3(held, held) > 0.0);
     }
     (*frame).place = here;
     (*frame).tangent = tangent;
@@ -75,7 +75,7 @@ fn wayAt(normal: vec3<f32>, tangent: vec3<f32>, sides: u32, k: u32) -> array<vec
     let turn = sinCos(6.2831853 * f32(k % sides) / f32(sides));
     let sine = turn.x;
     let cosine = turn.y;
-    let binormal = cross(tangent, normal);
+    let binormal = cross3(tangent, normal);
     return array<vec3<f32>, 2>(cosine * normal + sine * binormal,
                                -sine * normal + cosine * binormal);
 }
@@ -123,11 +123,11 @@ fn writeTube(chainVertex: u32, chainIndex: u32, n: u32, g: u32, a: u32, b: u32, 
     vertex.face = select(-tangent, tangent, end);
     vertex.corner = vec2<f32>(0.5);
     writePoint(cap, a, b, fraction, place, vertex);
-    let binormal = cross(tangent, normal);
+    let binormal = cross3(tangent, normal);
     for (var k = 0u; k <= sides; k++) {
         let way = wayAt(normal, tangent, sides, k);
         vertex.side = way[1];
-        vertex.corner = vec2<f32>(0.5 + 0.5 * dot(way[0], normal), 0.5 + 0.5 * dot(way[0], binormal));
+        vertex.corner = vec2<f32>(0.5 + 0.5 * dot3(way[0], normal), 0.5 + 0.5 * dot3(way[0], binormal));
         writePoint(cap + 1u + k, a, b, fraction, place + half * way[0], vertex);
     }
     let at = chainIndex + (n - 1u) * sides * 6u + select(0u, sides * 3u, end);

@@ -63,8 +63,9 @@ fn spanOf() -> u32 {
 }
 
 fn rotate(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
-    let t = 2.0 * cross(q.xyz, v);
-    return v + q.w * t + cross(q.xyz, t);
+    let t = 2.0 * vec3<f32>(q.y * v.z - q.z * v.y, q.z * v.x - q.x * v.z, q.x * v.y - q.y * v.x);
+    return v + q.w * t + vec3<f32>(q.y * t.z - q.z * t.y, q.z * t.x - q.x * t.z,
+                                   q.x * t.y - q.y * t.x);
 }
 
 fn cellCount() -> u32 {

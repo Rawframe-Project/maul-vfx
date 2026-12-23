@@ -59,7 +59,7 @@ fn leastAxis(p: ptr<function, BoxPair>, margin: f32, n: ptr<function, vec3<f32>>
     for (var i = 0u; i < 9u; i++) {
         var e = vec3<f32>(0.0);
         e[i / 3u] = 1.0;
-        var l = cross(e, (*p).axes[i % 3u]);
+        var l = cross3(e, (*p).axes[i % 3u]);
         let square = dot3(l, l);
         if (!(square > 1e-10) || !isFinite(square)) {
             continue;
@@ -79,7 +79,7 @@ fn leastAxis(p: ptr<function, BoxPair>, margin: f32, n: ptr<function, vec3<f32>>
     return true;
 }
 
-// Clips a polygon to dot(x, l) <= limit, the clipping box reaching reach
+// Clips a polygon to dot3(x, l) <= limit, the clipping box reaching reach
 // along l, as the core's Clip: a point on the plane (within the
 // tolerance) is kept and no crossing is added beside it.
 fn clip(polygon: ptr<function, Polygon>, l: vec3<f32>, limit: f32, reach: f32) {

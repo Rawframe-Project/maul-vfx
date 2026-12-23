@@ -36,7 +36,7 @@ if(MAUL_VFX_RHI)
         # refusal's message as its whole output, both required.
         add_test(NAME sample_gpu_required_unknown
                  COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:sample_gpu>
-                         "-DEXPECT=MVFX_RHI_REQUIRED is .vulcan., which names no driver: set it to vulkan or d3d12, or leave it unset"
+                         "-DEXPECT=MVFX_RHI_REQUIRED is .vulcan., which names no driver: set it to vulkan, d3d12 or metal, or leave it unset"
                          -P ${PROJECT_SOURCE_DIR}/cmake/ExpectRefusal.cmake)
         set_tests_properties(sample_gpu_required_unknown PROPERTIES
                              ENVIRONMENT "MVFX_RHI_REQUIRED=vulcan" LABELS sample)

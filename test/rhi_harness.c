@@ -90,6 +90,7 @@ static void Close(Gpu* gpu)
 {
     if (gpu->device != NULL)
     {
+        WritePipelineCache(gpu->device);
         mrhiDestroyDevice(gpu->device);
     }
     if (gpu->instance != NULL)
@@ -2374,6 +2375,17 @@ static void Move(int32_t s, double pace)
     memcpy(s_rotation, q, sizeof s_rotation);
 }
 
+// Takes both still instances to a scale over the next step.
+static void ScaleTo(float scale)
+{
+    static const double place[3] = {0};
+    static const float q[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    CHECK(mvfxInstance_SetTransform(s_context, s_cpu, place, q, scale, false) == mvfx_success &&
+              mvfxInstance_SetTransform(s_context, s_planned, place, q, scale, false) ==
+                  mvfx_success,
+          "scaled");
+}
+
 // Sets both instances' parameters anew at step s: each one's default
 // with its x, y and z turning on a circle of radius 1.5.
 static void Aim(const Run* run, int32_t s)
@@ -3008,6 +3020,10 @@ void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
         if (run->moving)
         {
             Move(s, run->pace > 0.0 ? run->pace : 1.0);
+        }
+        if (run->lastScale > 0.0f && s == steps - 1)
+        {
+            ScaleTo(run->lastScale);
         }
         if (run->clearing && s == STEPS / 2)
         {

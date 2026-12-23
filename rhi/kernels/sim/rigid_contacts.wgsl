@@ -651,7 +651,7 @@ fn bodyAcross(b: Solid, d: vec3<f32>, n: vec3<f32>) -> f32 {
 }
 
 fn bodyWeight(b: Solid, q: vec4<f32>, on: vec3<f32>, n: vec3<f32>) -> f32 {
-    let c = cross(inLength(b, on), rotate(conjugate(q), n));
+    let c = cross3(inLength(b, on), rotate(conjugate(q), n));
     return b.inverseMass + dot3(c, inverseTimes(b, c));
 }
 
@@ -674,7 +674,7 @@ const MOST_TURN: i32 = 60;
 // The turn an impulse u at the body's point on (pose q) gives it, in its
 // frame, in its units, held at 2^MOST_TURN a component, as the core's TurnOf.
 fn turnOf(b: Solid, q: vec4<f32>, on: vec3<f32>, u: vec3<f32>) -> vec3<f32> {
-    let turned = rotate(q, inverseTimes(b, cross(inLength(b, on), rotate(conjugate(q), u))));
+    let turned = rotate(q, inverseTimes(b, cross3(inLength(b, on), rotate(conjugate(q), u))));
     let exponent = frexp(max(abs(turned.x), max(abs(turned.y), abs(turned.z)))).exp;
     let shift = select(-b.lengthUnit, MOST_TURN - exponent, exponent - b.lengthUnit > MOST_TURN);
     return ldexp(turned, vec3<i32>(shift));
@@ -697,7 +697,7 @@ fn bodyKick(b: ptr<function, Solid>, on: vec3<f32>, j: vec3<f32>) {
 }
 
 fn pointVelocity(b: Solid, r: vec3<f32>) -> vec3<f32> {
-    return cross(b.w, r) + b.v;
+    return cross3(b.w, r) + b.v;
 }
 
 // Where a friction impulse along the patch acts on the body at offset r,

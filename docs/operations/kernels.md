@@ -4,12 +4,13 @@ The GPU part's kernels are WGSL sources under `rhi/kernels/` (and the test-only 
 
 ## What CI checks
 
-CI has none of the shader tools, so it cannot rebuild a container. `python3 tools/gen_kernels.py --check` needs none of them: each committed container must carry, byte for byte, a fresh splice of its kernel's WGSL sources (the container keeps the WGSL beside the compiled forms). A kernel part edited without a rebuild fails the check. The check also refuses `atomicStore`, which the pinned SPIRV-Cross crosses into HLSL that DXC refuses; kernels write `_ = atomicExchange(&a, v);` instead. And it refuses a container with an entry whose MSL does not start by turning contraction off (`#pragma clang fp contract(off)`, which the script puts after the MSL's first include): Metal's compiler otherwise fuses a multiply and an add into one rounding, even in the safe math mode Maul RHI compiles in, where SPIR-V, DXIL and the core round each.
+CI has none of the shader tools, so it cannot rebuild a container. `python3 tools/gen_kernels.py --check` needs none of them: each committed container must carry, byte for byte, a fresh splice of its kernel's WGSL sources (the container keeps the WGSL beside the compiled forms). A kernel part edited without a rebuild fails the check. The check also refuses `atomicStore`, which the pinned SPIRV-Cross crosses into HLSL that DXC refuses; kernels write `_ = atomicExchange(&a, v);` instead. It refuses a kernel that calls `cross`, `dot`, `length`, `normalize`, `distance`, `mix` or `inverseSqrt` (see below). And it refuses a container with an entry whose MSL does not start by turning contraction off (`#pragma clang fp contract(off)`, which Maul RHI's `tools/mrhi_msl.py` writes from 0.38.2): Metal's compiler otherwise fuses a multiply and an add into one rounding, even in the safe math mode Maul RHI compiles in, where SPIR-V, DXIL and the core round each.
 
-Each directory of containers has a stamp, `containers.stamp`: the Maul RHI release whose tools cooked them, the flags their DXIL was compiled with, and each container's SHA-256. The container format has no place for these, and nothing in DXIL's bytes tells whether DXC compiled it with `-Gis`. Without it, DXC marks every float operation fast and folds the math, so a kernel on D3D12 would compute other than its source and the other APIs. The check refuses:
+Each directory of containers has a stamp, `containers.stamp`: the Maul RHI release whose tools cooked them, the flags their DXIL was compiled with, the pass run on naga's SPIR-V, and each container's SHA-256. The container format has no place for these, and nothing in DXIL's bytes tells whether DXC compiled it with `-Gis`. Without it, DXC marks every float operation fast and folds the math, so a kernel on D3D12 would compute other than its source and the other APIs. The check refuses:
 
 - a stamp of another release than `MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`;
 - a stamp whose flags lack `-Gis`;
+- a stamp without `spirv-pass no-contraction` (see below);
 - a container that is missing, not in its stamp or not the bytes stamped;
 - a stamped name that no kernel gives.
 
@@ -22,7 +23,7 @@ Maul RHI's container tools check the Metal code's text only, and no build cell m
 Needs, on the path:
 
 - `naga` (the WGSL compiler of the wgpu project; the committed containers were built with naga 30.0.1),
-- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.38.1, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
+- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.39.2, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
 - `spirv-val` from Ubuntu 24.04's `spirv-tools` (SPIRV-Tools 2025.1). The Vulkan SDK 1.4.341.1's SPIRV-Tools 2026.1 refuses naga's SPIR-V: naga 30 and 31 give workgroup arrays an `ArrayStride`, which that release refuses (`VUID-StandaloneSpirv-None-10684`) and which drivers ignore. Put Ubuntu's `spirv-val` ahead of the SDK's on the path,
 
 and a source tree of Maul RHI at the version the build uses (`MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`), for its container tools (`tools/mrhi_container.py`, `mrhi_dxil.py`, `mrhi_msl.py`).
@@ -33,7 +34,7 @@ python3 tools/gen_kernels.py ../maul-rhi            # every kernel
 python3 tools/gen_kernels.py ../maul-rhi sim gas    # some, by name
 ```
 
-The script refuses a tree of another release than the pin, and one whose `tools/mrhi_dxil.py` passes DXC no `-Gis`. Cooking some kernels by name needs a stamp of the same release and flags; after a move of Maul RHI, cook every kernel. The script then writes both stamps again: the digests of the containers it cooked, and the old stamp's for the rest, so a cook by name never vouches for a container it did not make.
+The script refuses a tree of another release than the pin, and one whose `tools/mrhi_dxil.py` passes DXC no `-Gis`. Cooking some kernels by name needs a stamp of the same release, flags and SPIR-V pass; after a move of Maul RHI, cook every kernel. The script then writes both stamps again: the digests of the containers it cooked, and the old stamp's for the rest, so a cook by name never vouches for a container it did not make.
 
 For each kernel the script splices its sources, compiles them to SPIR-V with naga under its Restrict index policy (every index held in range, [gpu.md](../internals/gpu.md#kernels)), validates them for Vulkan 1.3, crosses them to DXIL and to Metal with Maul RHI's tools, and writes the container with the WGSL beside the compiled forms into `<name>.container`. Each kernel's bindings are described by `<name>.json` beside it.
 
@@ -54,6 +55,16 @@ naga gives every struct explicit offsets, and spirv-cross then writes a struct's
 - to read an array of a uniform with a variable index, index through the uniform (`params.words.custom[i / 4u]`), not a `let` copy of it.
 
 `tools/check_msl.py` catches what this misses.
+
+Metal's vector built-ins round otherwise than their written forms, though contraction is off and Maul RHI asks for its precise functions ([#393](https://github.com/Rawframe-Project/maul-vfx/issues/393)). Its `cross` was apart from the written one on about one normal input in six. Box pairs' frames, turned by a `rotate` that called it, were apart from the core's in 64510 of 65536 pairs and none once it was written out. So a kernel calls none of `cross`, `dot`, `length`, `normalize`, `distance` and `mix`: `shared/vector.wgsl` writes `dot3`, `dot4` and `cross3` out in the core's order, a length is `sqrt(dot3(v, v))`, and a unit vector is `v / sqrt(dot3(v, v))`, as is `inverseSqrt`'s use, since Metal's precise `sqrt` and division round correctly. `gen_kernels.py --check` refuses those calls.
+
+SPIR-V lets a Vulkan driver fuse a multiply and an add into one rounding unless the instruction is decorated `NoContraction`, and naga decorates none. NVIDIA's driver on an RTX 5080 fused the gas lift's (324 of 8196 inputs apart from the core's, none once decorated), where lavapipe fuses none. So `gen_kernels.py` decorates every float arithmetic result of the SPIR-V the container carries and of the one its DXIL is crossed from, where spirv-cross writes it as `precise`. The MSL is crossed from naga's own module: its pragma already turns contraction off, and spirv-cross would write a decorated product as `fma(a, b, 0)`, which gives +0 where the product is -0.
+
+Vulkan rounds neither `sqrt` nor a division correctly, so on such a driver a length may be a unit in the last place from the core's. The NVIDIA and AMD drivers also compute `v * a * t` as `v * (a * t)`, though `NoContraction` forbids it. Making both exact everywhere doubled the largest kernels and the time a driver takes for them ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)), so the kernels do it only where they call `quotient` or `divide` (`shared/exact.wgsl`).
+
+The same driver drops the last two components of a `vec4` in a function's local array when a loop writes them one at a time (`frame[1][k] = ...`): they keep what they held. A kernel builds such a vector whole and writes it in one store, as `sourceFrame` in `sim/units.wgsl` does.
+
+SPIRV-Cross writes a load where its value is used, so a copy read inside a loop that stores what it copied would be read too late. Maul RHI's cook copies such loads itself from 0.39.1 (`tools/spirv_loads.py` there), so a kernel may keep one in a `let`.
 
 ## Size
 

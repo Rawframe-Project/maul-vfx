@@ -40,9 +40,9 @@
 # Metal's compiler fuses a multiply and an add into one rounding unless it
 # is told not to, even with fast math off (Maul RHI compiles the MSL in
 # Metal's safe math mode), where SPIR-V, DXIL (with -Gis) and the core
-# round each. Every entry's MSL therefore starts by turning contraction
-# off, a line this script puts after its first include, and --check
-# refuses a container with an entry whose MSL lacks it.
+# round each. Maul RHI's tools/mrhi_msl.py therefore opens every entry's
+# MSL by turning contraction off (from 0.38.2), and --check refuses a
+# container with an entry whose MSL lacks that line.
 #
 # usage: gen_kernels.py <a Maul RHI source tree, for its tools/> [NAME ...]
 #        gen_kernels.py --check
@@ -61,7 +61,6 @@ KERNELS = os.path.join(ROOT, "rhi", "kernels")
 TEST_KERNELS = os.path.join(ROOT, "test", "kernels")
 INCLUDE = "// include: "
 STAMP = "containers.stamp"
-METAL_INCLUDE = "#include <metal_stdlib>\n"
 NO_CONTRACTION = "#pragma clang fp contract(off)\n"
 
 
@@ -94,32 +93,82 @@ def spliced(path, seen):
     return "\n".join(lines)
 
 
+# SPIR-V lets a driver fuse a multiply and an add into one rounding unless
+# the instruction carries NoContraction, and naga marks none: NVIDIA's
+# Vulkan driver on an RTX 5080 fused a gas's lift (#393). So every float
+# arithmetic result of the SPIR-V the container carries, and of the one
+# DXIL is crossed from, is decorated NoContraction (spirv-cross writes
+# HLSL's precise for it). The stamp records the pass, and --check refuses
+# one without it.
+SPIRV_MAGIC = 0x07230203
+DECORATE = 71
+NO_CONTRACTION_DECORATION = 42
+# OpFNegate, OpFAdd, OpFSub, OpFMul, OpFDiv, OpFRem, OpFMod, the vector and
+# matrix products and OpDot: each has its result id in its third word.
+ARITHMETIC = {127, 129, 131, 133, 136, 140, 141, 142, 143, 144, 145, 146, 147, 148}
+# What may come before the types: the capabilities, extensions, imports,
+# memory model, entry points and execution modes, the debug instructions
+# and the annotations, in that order; decorations join the annotations.
+HEADER = {2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 15, 16, 17, 71, 72, 73, 74, 75, 317, 330, 331, 332,
+          5632, 5633}
+SPIRV_PASS = "no-contraction"
+
+
+def no_contraction(data):
+    """A SPIR-V module with every float arithmetic result decorated
+    NoContraction."""
+    if len(data) % 4 != 0 or len(data) < 20:
+        sys.exit("naga wrote no SPIR-V module")
+    words = [int.from_bytes(data[i:i + 4], "little") for i in range(0, len(data), 4)]
+    if words[0] != SPIRV_MAGIC:
+        sys.exit("naga wrote no little-endian SPIR-V module")
+    at, end, decorated, results = 5, 5, set(), []
+    in_header = True
+    while at < len(words):
+        count, opcode = words[at] >> 16, words[at] & 0xFFFF
+        if count == 0 or at + count > len(words):
+            sys.exit("naga wrote a SPIR-V instruction past the module's end")
+        if in_header and opcode in HEADER:
+            end = at + count
+        else:
+            in_header = False
+        if opcode == DECORATE and count >= 3 and words[at + 2] == NO_CONTRACTION_DECORATION:
+            decorated.add(words[at + 1])
+        if opcode in ARITHMETIC:
+            results.append(words[at + 2])
+        at += count
+    added = [word for result in results if result not in decorated
+             for word in ((3 << 16) | DECORATE, result, NO_CONTRACTION_DECORATION)]
+    words[end:end] = added
+    return b"".join(word.to_bytes(4, "little") for word in words)
+
+
 def build(work, tools, name):
     source = os.path.join(work, f"{name}.wgsl")
     with open(source, "w", encoding="utf-8", newline="\n") as file:
         file.write(spliced(os.path.join(folder(name), f"{name}.wgsl"), set()))
     module = os.path.join(work, f"{name}.spv")
+    precise = os.path.join(work, f"{name}.precise.spv")
     # Restrict holds every index into an array, a buffer or a texture in
     # range, so a kernel's result is defined for any input on every driver.
     run("naga", "--index-bounds-check-policy", "Restrict", source, module)
-    run("spirv-val", "--target-env", "vulkan1.3", module)
+    with open(module, "rb") as file:
+        words = no_contraction(file.read())
+    with open(precise, "wb") as file:
+        file.write(words)
+    for compiled in (module, precise):
+        run("spirv-val", "--target-env", "vulkan1.3", compiled)
     reflection = os.path.join(folder(name), f"{name}.json")
     dxil = os.path.join(work, "dxil")
     msl = os.path.join(work, "msl")
-    run(sys.executable, os.path.join(tools, "mrhi_dxil.py"), module, reflection, dxil)
+    run(sys.executable, os.path.join(tools, "mrhi_dxil.py"), precise, reflection, dxil)
+    # The MSL comes from naga's module as it is: its pragma already turns
+    # contraction off, and spirv-cross writes a NoContraction multiply as
+    # fma(a, b, 0), which gives +0 where the product is -0.
     run(sys.executable, os.path.join(tools, "mrhi_msl.py"), module, reflection, msl)
-    for entry in os.listdir(msl):
-        path = os.path.join(msl, entry)
-        with open(path, encoding="utf-8", newline="") as file:
-            code = file.read()
-        if METAL_INCLUDE not in code:
-            sys.exit(f"{name}: {entry} does not include metal_stdlib")
-        code = code.replace(METAL_INCLUDE, METAL_INCLUDE + NO_CONTRACTION, 1)
-        with open(path, "w", encoding="utf-8", newline="") as file:
-            file.write(code)
     container = os.path.join(work, f"{name}.mrsc")
     run(sys.executable, os.path.join(tools, "mrhi_container.py"), "--dxil", dxil, "--msl", msl,
-        module, source, reflection, container)
+        precise, source, reflection, container)
     with open(container, "rb") as file:
         return file.read()
 
@@ -175,8 +224,8 @@ def directories():
 
 
 def read_stamp(directory):
-    """A stamp's release, its DXC flags (a string) and each container's
-    SHA-256 by kernel name; None when it is missing."""
+    """A stamp's release, its DXC flags (a string), its SPIR-V pass and
+    each container's SHA-256 by kernel name; None when it is missing."""
     path = os.path.join(directory, STAMP)
     if not os.path.exists(path):
         return None
@@ -184,7 +233,9 @@ def read_stamp(directory):
         text = file.read()
     release = re.search(r"^maul-rhi (\S+)$", text, re.M)
     flags = re.search(r"^dxc-flags (.*)$", text, re.M)
+    spirv = re.search(r"^spirv-pass (\S+)$", text, re.M)
     return (release.group(1) if release else None, flags.group(1) if flags else None,
+            spirv.group(1) if spirv else None,
             dict(re.findall(r"^container (\S+) ([0-9a-f]{64})$", text, re.M)))
 
 
@@ -194,13 +245,15 @@ def write_stamp(directory, names, cooked, release, flags):
     vouches for no container it did not make; one the old stamp lacks is
     left out, and --check refuses it."""
     old = read_stamp(directory)
-    kept = old[2] if old is not None else {}
+    kept = old[3] if old is not None else {}
     lines = [
         "# Written by tools/gen_kernels.py and read by its --check: the Maul RHI",
         "# release whose tools cooked these containers, the flags its DXC",
-        "# compiles passed, and each container's SHA-256.",
+        "# compiles passed, the pass run on naga's SPIR-V and each",
+        "# container's SHA-256.",
         f"maul-rhi {release}",
         f"dxc-flags {' '.join(flags)}",
+        f"spirv-pass {SPIRV_PASS}",
     ]
     for name in sorted(names):
         data = committed(name) if name in cooked else None
@@ -221,12 +274,14 @@ def stamp_problems():
         if stamp is None:
             found.append(f"{shown}: missing")
             continue
-        stamped, flags, hashes = stamp
+        stamped, flags, spirv, hashes = stamp
         if stamped != release:
             found.append(f"{shown}: cooked with Maul RHI {stamped or 'of no release'}, "
                          f"cmake/Rhi.cmake pins {release}")
         if flags is None or "-Gis" not in flags.split():
             found.append(f"{shown}: its DXIL was compiled without -Gis")
+        if spirv != SPIRV_PASS:
+            found.append(f"{shown}: its SPIR-V had other passes than {SPIRV_PASS}")
         for name in names:
             data = committed(name)
             if data is None:
@@ -257,6 +312,15 @@ def committed(name):
 # CI runs no dxc; it goes when the pinned spirv-cross writes it right.
 REFUSED = {"atomicStore": "write `_ = atomicExchange(&a, v);` (spirv-cross 2021.01.15's HLSL)"}
 
+# Vector built-ins Metal rounds otherwise than their written forms, though
+# contraction is off and its functions are precise (#393): its cross was
+# apart from the written one on about one normal input in six, and the
+# frames of box pairs it turned in 984 of 1000. The kernels write them out
+# (shared/vector.wgsl), and inverseSqrt as a division by sqrt, which
+# Metal's precise functions round correctly.
+BUILT_IN_CALL = re.compile(r"\b(cross|dot|length|normalize|distance|mix|inverseSqrt)\(")
+BUILT_IN_INSTEAD = ("write it out as shared/vector.wgsl does (dot3, dot4, cross3, "
+                    "sqrt(dot3(v, v)), v / sqrt(...))")
 
 def check():
     stale = []
@@ -266,13 +330,17 @@ def check():
         for word, instead in REFUSED.items():
             if word in text:
                 sys.exit(f"{name}.wgsl uses {word}: {instead}")
+        called = BUILT_IN_CALL.search(text)
+        if called:
+            sys.exit(f"{name}.wgsl calls {called.group(1)}: {BUILT_IN_INSTEAD}")
         if data is None or text.encode("utf-8") not in data:
             stale.append(name)
             continue
         with open(os.path.join(folder(name), f"{name}.json"), encoding="utf-8") as file:
             entries = len(json.load(file)["entries"])
-        if data.count((METAL_INCLUDE + NO_CONTRACTION).encode("utf-8")) != entries:
-            sys.exit(f"{name}.container: an entry's MSL leaves contraction on (run gen_kernels.py)")
+        if data.count(NO_CONTRACTION.encode("utf-8")) != entries:
+            sys.exit(f"{name}.container: an entry's MSL leaves contraction on (cook it with "
+                     "Maul RHI 0.38.2 or later)")
     if stale:
         sys.exit(f"stale kernel containers (run gen_kernels.py): {' '.join(stale)}")
     found = stamp_problems()
@@ -300,9 +368,10 @@ def main():
     names = sys.argv[2:] or kernel_names()
     for directory in directories():
         stamp = read_stamp(directory)
-        if sys.argv[2:] and (stamp is None or stamp[:2] != (release, " ".join(flags))):
+        if sys.argv[2:] and (stamp is None or
+                             stamp[:3] != (release, " ".join(flags), SPIRV_PASS)):
             sys.exit(f"{os.path.relpath(os.path.join(directory, STAMP), ROOT)} names another "
-                     "Maul RHI release or other DXC flags: cook every kernel")
+                     "Maul RHI release, other DXC flags or no SPIR-V pass: cook every kernel")
     for name in names:
         with tempfile.TemporaryDirectory() as work:
             data = build(work, tools, name)

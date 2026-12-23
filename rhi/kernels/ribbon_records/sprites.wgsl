@@ -46,14 +46,14 @@ fn spriteAt(r: u32, live: u32) -> u32 {
 // Axes upright on up and turned about it to face the eye from center.
 fn facing(up: vec3<f32>, center: vec3<f32>) -> Axes {
     let upright = unitOf(up);
-    return Axes(unitOf(cross(upright, params.eye.xyz - center)), upright);
+    return Axes(unitOf(cross3(upright, params.eye.xyz - center)), upright);
 }
 
 // Axes in the view's plane turned by angle about the view axis.
 fn inView(angle: f32) -> Axes {
     let forward = params.forward.xyz;
-    let right = unitOf(cross(forward, ribbon.normal.xyz));
-    let up = unitOf(cross(right, forward));
+    let right = unitOf(cross3(forward, ribbon.normal.xyz));
+    let up = unitOf(cross3(right, forward));
     let turn = sinCos(angle);
     let sine = turn.x;
     let cosine = turn.y;
@@ -88,7 +88,7 @@ fn quadOf(i: u32, center: vec3<f32>, half: ptr<function, vec2<f32>>) -> Axes {
         }
         case BILLBOARD_DIRECTIONAL: {
             let along = rotate(params.turn, vectorAt(w.velocity, i)) / params.scales.x;
-            (*half).y += 0.5 * ribbon.normal.w * sqrt(dot(along, along));
+            (*half).y += 0.5 * ribbon.normal.w * sqrt(dot3(along, along));
             return facing(along, center);
         }
         default: {

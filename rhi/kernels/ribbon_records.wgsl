@@ -17,6 +17,7 @@
 // that does not), each point's distance walked along its chain and each
 // chain's length; ribbonPoints writes a record a point.
 
+// include: shared/vector.wgsl
 // include: shared/record_fields.wgsl
 
 // include: shared/record_bindings.wgsl
@@ -25,7 +26,7 @@
 
 // include: shared/sincos.wgsl
 
-// The ribbon fields of a layout (mvfxField).
+// The ribbon fields of a layout (mvfx_record*, maul-vfx/output.h).
 const FIELD_TANGENT: u32 = 11u;
 const FIELD_WIDTH: u32 = 12u;
 const FIELD_LENGTH: u32 = 13u;
@@ -419,7 +420,8 @@ fn piecesOf(e: u32) -> u32 {
 
 fn spanOf(e: u32) -> f32 {
     if (ribbon.cut.x <= 1u) {
-        return length(nextLess(e, elementCount(), particleOf(e))) / params.scales.x;
+        let next = nextLess(e, elementCount(), particleOf(e));
+        return sqrt(dot3(next, next)) / params.scales.x;
     }
     return bitcast<f32>(sortWords[scratchWord(SCRATCH_SPAN, e)]);
 }
@@ -509,7 +511,7 @@ fn splineAt(p: array<vec3<f32>, 4>, f: f32) -> vec3<f32> {
     t[0] = 0.0;
     for (var k = 1; k < 4; k++) {
         let d = p[k] - p[k - 1];
-        t[k] = t[k - 1] + sqrt(sqrt(dot(d, d)));
+        t[k] = t[k - 1] + sqrt(sqrt(dot3(d, d)));
     }
     if (t[1] == t[0] || t[2] == t[1] || t[3] == t[2]) {
         return p[1] + (p[2] - p[1]) * f;
@@ -534,11 +536,11 @@ fn cutOf(p: array<vec3<f32>, 4>) -> u32 {
     }
     let way = p[1] - p[0];
     let out = p[3] - p[2];
-    let lengths = sqrt(dot(way, way)) * sqrt(dot(out, out));
+    let lengths = sqrt(dot3(way, way)) * sqrt(dot3(out, out));
     if (lengths == 0.0) {
         return 1u;
     }
-    let cosine = dot(way, out) / lengths;
+    let cosine = dot3(way, out) / lengths;
     for (var k = 1u; k < most; k++) {
         if (cosine >= ribbon.bends[(k - 1u) / 4u][(k - 1u) % 4u]) {
             return k;
@@ -566,7 +568,8 @@ fn ribbonPieces(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (q < pieces) {
                     here = splineAt(p, f32(q) / f32(pieces));
                 }
-                span += length(here - before);
+                let d = here - before;
+                span += sqrt(dot3(d, d));
                 before = here;
             }
             span /= params.scales.x;
@@ -578,7 +581,7 @@ fn ribbonPieces(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // A vector made unit length; zero for zero, as the core's Normalize.
 fn unitOf(v: vec3<f32>) -> vec3<f32> {
-    let length = sqrt(dot(v, v));
+    let length = sqrt(dot3(v, v));
     return select(vec3<f32>(0.0), v / length, length > 0.0);
 }
 
@@ -665,7 +668,7 @@ fn writeSegment(e: u32, live: u32, chain: u32, first: u32, frame: ptr<function, 
     if (segment) {
         nextPlace = nextLess(e, live, i);
         if (last) {
-            ahead = own + length(nextPlace);
+            ahead = own + sqrt(dot3(nextPlace, nextPlace));
         } else {
             next = particleOf(e + 1u);
             if (stored) {
@@ -692,7 +695,8 @@ fn writeSegment(e: u32, live: u32, chain: u32, first: u32, frame: ptr<function, 
     let origin = placeOf(i);
     for (var q = 0u; q < points; q++) {
         if (q > 0u) {
-            walked += length(here - before) / params.scales.x;
+            let d = here - before;
+            walked += sqrt(dot3(d, d)) / params.scales.x;
         }
         // The head's point: the segment's end, its particle the youngest.
         let atHead = q == pieces;
@@ -719,8 +723,8 @@ fn writeSegment(e: u32, live: u32, chain: u32, first: u32, frame: ptr<function, 
             across = rotate(params.turn, ribbon.normal.xyz) / params.scales.x;
         }
         point.tangent = unitOf(rotate(params.turn, after - before) / params.scales.x);
-        point.side = unitOf(cross(point.tangent, across));
-        point.face = unitOf(cross(point.side, point.tangent));
+        point.side = unitOf(cross3(point.tangent, across));
+        point.face = unitOf(cross3(point.side, point.tangent));
         writeOut(first, n, g + q, i, select(next, i, q == 0u), fraction, world,
                  vectorAt(params.words.place, i) + here, point, frame);
         before = here;
@@ -873,11 +877,11 @@ fn writePoint(r: u32, a: u32, b: u32, fraction: f32, place: vec3<f32>, point: Po
             values = pointValues(field, a, point, &words);
             let other = pointValues(field, b, point, &words);
             var sign = 1.0;
-            if (field.x == FIELD_ORIENTATION && dot(values, other) < 0.0) {
+            if (field.x == FIELD_ORIENTATION && dot4(values, other) < 0.0) {
                 sign = -1.0;
             }
             values += (sign * other - values) * fraction;
-            let square = dot(values, values);
+            let square = dot4(values, values);
             if (field.x == FIELD_ORIENTATION && square > 0.0) {
                 values /= sqrt(square);
             }

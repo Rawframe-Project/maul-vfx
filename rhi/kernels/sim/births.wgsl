@@ -2,15 +2,32 @@
 // each birth of the plan drawn, placed and moved to the plan's end, its
 // values stored, and killBirths.
 
+// A tick's share of the plan: 1 for a plan of none.
+fn planShare(tick: u32) -> f32 {
+    if (params.counts.z == 0u) {
+        return 1.0;
+    }
+    return f32(tick) / f32(params.counts.z);
+}
+
 // The instance's place at a tick of the plan, between its places at the
-// plan's ends: origins from the anchor after, rotation and scale.
+// plan's ends: origins from the anchor after, rotation and scale. At the
+// plan's end the place there as it is, as the core's mvfxTransformAt gives
+// it: from + (to - from) loses a scale of 1e-6 to 0 on the way from 40.
 fn placeAt(tick: u32, origin: ptr<function, vec3<f32>>, rotation: ptr<function, vec4<f32>>) -> f32 {
-    let t = select(1.0, f32(tick) / f32(params.counts.z), params.counts.z > 0u);
-    *origin = mix(params.fromOrigin.xyz, params.toOrigin.xyz, t);
+    if (tick >= params.counts.z) {
+        *origin = params.toOrigin.xyz;
+        *rotation = params.toRotation;
+        return params.toOrigin.w;
+    }
+    let t = planShare(tick);
+    *origin = params.fromOrigin.xyz + (params.toOrigin.xyz - params.fromOrigin.xyz) * t;
     let a = params.fromRotation;
-    let b = params.toRotation * select(1.0, -1.0, dot(params.fromRotation, params.toRotation) < 0.0);
-    *rotation = normalize(mix(a, b, t));
-    return mix(params.fromOrigin.w, params.toOrigin.w, t);
+    let b = params.toRotation * select(1.0, -1.0, dot4(params.fromRotation, params.toRotation) < 0.0);
+    let r = a + (b - a) * t;
+    let square = dot4(r, r);
+    *rotation = select(r, r / sqrt(square), square > 0.0);
+    return params.fromOrigin.w + (params.toOrigin.w - params.fromOrigin.w) * t;
 }
 
 // A birth's tick and death tick made absolute (two words each).
@@ -353,7 +370,7 @@ fn moveByModules(start: vec3<f32>, place: vec3<f32>, age: f32, h: f32) -> vec3<f
     let out = start - params.modules[3].xyz;
     let square = dot3(out, out);
     let away = square > 0.0 && isFinite(square);
-    let unit = out * inverseSqrt(square);
+    let unit = out / sqrt(square);
     var p = start + scale * (place - start) + added * params.modules[0].xyz;
     if (away) {
         p += radial * unit;

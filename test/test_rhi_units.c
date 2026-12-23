@@ -479,6 +479,27 @@ static void TestTears(Gpu* gpu, mvfxGpu* kernels)
     emitter.events = mvfx_eventMaskTear | mvfx_eventMaskCollision;
     emitter.eventCapacity = 4096;
     Torn(gpu, kernels, &emitter, 20, "chains torn under a pull, their tears' events");
+    // The same in the instance's space and the air as the instance shrinks
+    // from the scale 40 to the least in the last step, one substep long: a
+    // tear at the step's end takes its direction through the scale there,
+    // which binary32 loses to 0 on the way from 40. No collider: near one
+    // an event may differ.
+    emitter.space = mvfx_spaceLocal;
+    emitter.unit.substeps = 1;
+    emitter.colliders = NULL;
+    emitter.colliderCount = 0;
+    emitter.collision = (mvfxCollision){0};
+    emitter.events = mvfx_eventMaskTear;
+    Compare(gpu, kernels,
+            &(Run){.emitters = &emitter,
+                   .emitterCount = 1,
+                   .steps = 12,
+                   .adopting = true,
+                   .tolerance = 2e-3f,
+                   .leastTorn = 20,
+                   .scale = 40.0f,
+                   .lastScale = MVFX_MIN_SCALE},
+            "chains torn as their instance shrinks");
     // Sheets hanging from their first rows in the air, torn the same way:
     // a quad a torn edge bounds takes no air and no shear.
     static const mvfxForce wind = {.kind = mvfx_forceWind,

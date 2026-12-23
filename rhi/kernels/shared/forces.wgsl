@@ -43,11 +43,11 @@ fn falloffAt(f: Force, x: vec3<f32>) -> f32 {
         }
         return weightOf(max(max(shares.x, shares.y), shares.z), f.extra.z);
     }
-    let distance = sqrt(dot(d, d));
-    let along = dot(d, f.axis.xyz);
+    let distance = sqrt(dot3(d, d));
+    let along = dot3(d, f.axis.xyz);
     if (kind == FALLOFF_TUBE) {
         let across = d - along * f.axis.xyz;
-        return weightOf(sqrt(dot(across, across)) / f.center.w, f.extra.z);
+        return weightOf(sqrt(dot3(across, across)) / f.center.w, f.extra.z);
     }
     var weight = weightOf(distance / f.center.w, f.extra.z);
     if (kind == FALLOFF_CONE && distance > 0.0) {
@@ -61,7 +61,7 @@ fn falloffAt(f: Force, x: vec3<f32>) -> f32 {
 // The attractor's acceleration at x.
 fn attract(f: Force, x: vec3<f32>, weight: f32) -> vec3<f32> {
     let d = f.point.xyz - x;
-    let distance = sqrt(dot(d, d));
+    let distance = sqrt(dot3(d, d));
     if (!(distance > 0.0)) {
         return vec3<f32>(0.0);
     }
@@ -76,13 +76,13 @@ fn attract(f: Force, x: vec3<f32>, weight: f32) -> vec3<f32> {
 fn swirl(f: Force, x: vec3<f32>, weight: f32) -> vec3<f32> {
     let u = f.vector.xyz;
     let r = x - f.point.xyz;
-    let across = r - dot(r, u) * u;
-    let distance = sqrt(dot(across, across));
+    let across = r - dot3(r, u) * u;
+    let distance = sqrt(dot3(across, across));
     if (!(distance > 0.0)) {
         return vec3<f32>(0.0);
     }
     let inverse = 1.0 / distance;
-    return weight * inverse * (f.vector.w * cross(u, across) - f.extra.y * across);
+    return weight * inverse * (f.vector.w * cross3(u, across) - f.extra.y * across);
 }
 
 // The twelve edges of a cube, four repeated to fill sixteen (Perlin 2002).

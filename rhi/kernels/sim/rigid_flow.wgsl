@@ -25,49 +25,50 @@ struct Principal {
 // The principal frame of a mass's inertia (xx, yy, zz, xy, xz, yz), as
 // the core's mvfxPrincipalOf in binary32.
 fn principalOf(m: Mass) -> Principal {
-    var a = array<vec3<f32>, 3>(vec3<f32>(m.inertia[0], m.inertia[3], m.inertia[4]),
-                                vec3<f32>(m.inertia[3], m.inertia[1], m.inertia[5]),
-                                vec3<f32>(m.inertia[4], m.inertia[5], m.inertia[2]));
+    // Entry (r, c) at 3 r + c.
+    var a = array<f32, 9>(m.inertia[0], m.inertia[3], m.inertia[4],
+                          m.inertia[3], m.inertia[1], m.inertia[5],
+                          m.inertia[4], m.inertia[5], m.inertia[2]);
+    // The axes, each written whole: a driver loses components of a vector
+    // in an array that a loop writes one at a time.
     var v = array<vec3<f32>, 3>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0),
                                 vec3<f32>(0.0, 0.0, 1.0));
     for (var sweep = 0u; sweep < MOST_SWEEPS; sweep++) {
-        if (a[0][1] == 0.0 && a[0][2] == 0.0 && a[1][2] == 0.0) {
+        if (a[1] == 0.0 && a[2] == 0.0 && a[5] == 0.0) {
             break;
         }
         for (var pair = 0u; pair < 3u; pair++) {
             let p = select(0u, 1u, pair == 2u);
             let q = select(2u, 1u, pair == 0u);
-            if (a[p][q] == 0.0) {
+            let apq = a[3u * p + q];
+            if (apq == 0.0) {
                 continue;
             }
-            let theta = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+            let theta = (a[4u * q] - a[4u * p]) / (2.0 * apq);
             let t = select(1.0, -1.0, theta < 0.0) / (abs(theta) + sqrt(theta * theta + 1.0));
             let c = 1.0 / sqrt(t * t + 1.0);
             let s = t * c;
-            let apq = a[p][q];
-            a[p][p] -= t * apq;
-            a[q][q] += t * apq;
-            a[p][q] = 0.0;
-            a[q][p] = 0.0;
+            a[4u * p] -= t * apq;
+            a[4u * q] += t * apq;
+            a[3u * p + q] = 0.0;
+            a[3u * q + p] = 0.0;
             let r = 3u - p - q;
-            let arp = a[r][p];
-            let arq = a[r][q];
-            a[r][p] = c * arp - s * arq;
-            a[p][r] = a[r][p];
-            a[r][q] = s * arp + c * arq;
-            a[q][r] = a[r][q];
-            for (var k = 0u; k < 3u; k++) {
-                let vkp = v[k][p];
-                let vkq = v[k][q];
-                v[k][p] = c * vkp - s * vkq;
-                v[k][q] = s * vkp + c * vkq;
-            }
+            let arp = a[3u * r + p];
+            let arq = a[3u * r + q];
+            a[3u * r + p] = c * arp - s * arq;
+            a[3u * p + r] = c * arp - s * arq;
+            a[3u * r + q] = s * arp + c * arq;
+            a[3u * q + r] = s * arp + c * arq;
+            let vp = v[p];
+            let vq = v[q];
+            v[p] = c * vp - s * vq;
+            v[q] = s * vp + c * vq;
         }
     }
     // Largest first, a tie keeping the earlier axis first.
     var order = vec3<u32>(0u, 1u, 2u);
     for (var i = 1u; i < 3u; i++) {
-        for (var j = i; j > 0u && a[order[j]][order[j]] > a[order[j - 1u]][order[j - 1u]]; j--) {
+        for (var j = i; j > 0u && a[4u * order[j]] > a[4u * order[j - 1u]]; j--) {
             let swap = order[j];
             order[j] = order[j - 1u];
             order[j - 1u] = swap;
@@ -76,25 +77,21 @@ fn principalOf(m: Mass) -> Principal {
     var out = Principal();
     var axes = array<vec3<f32>, 3>();
     for (var c = 0u; c < 3u; c++) {
-        out.moments[c] = a[order[c]][order[c]];
+        let axis = v[order[c]];
         var largest = 0u;
         for (var k = 1u; k < 3u; k++) {
-            largest = select(largest, k, abs(v[k][order[c]]) > abs(v[largest][order[c]]));
+            largest = select(largest, k, abs(axis[k]) > abs(axis[largest]));
         }
-        let sign = select(1.0, -1.0, v[largest][order[c]] < 0.0);
-        for (var k = 0u; k < 3u; k++) {
-            axes[k][c] = sign * v[k][order[c]];
-        }
+        axes[c] = select(1.0, -1.0, axis[largest] < 0.0) * axis;
     }
-    let det = dot(vec3<f32>(axes[0][0], axes[1][0], axes[2][0]),
-                  cross(vec3<f32>(axes[0][1], axes[1][1], axes[2][1]),
-                        vec3<f32>(axes[0][2], axes[1][2], axes[2][2])));
-    if (det < 0.0) {
-        for (var k = 0u; k < 3u; k++) {
-            axes[k][2] = -axes[k][2];
-        }
+    out.moments = vec3<f32>(a[4u * order[0]], a[4u * order[1]], a[4u * order[2]]);
+    if (dot3(axes[0], cross3(axes[1], axes[2])) < 0.0) {
+        axes[2] = -axes[2];
     }
-    out.rotation = quaternionOf(axes);
+    // Its rows, across the axes.
+    out.rotation = quaternionOf(array<vec3<f32>, 3>(vec3<f32>(axes[0].x, axes[1].x, axes[2].x),
+                                                    vec3<f32>(axes[0].y, axes[1].y, axes[2].y),
+                                                    vec3<f32>(axes[0].z, axes[1].z, axes[2].z)));
     return out;
 }
 
@@ -120,7 +117,7 @@ fn quaternionOf(m: array<vec3<f32>, 3>) -> vec4<f32> {
         q = vec4<f32>((m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, 0.25 * s,
                       (m[1][0] - m[0][1]) / s);
     }
-    return select(1.0, -1.0, q.w < 0.0) * q / sqrt(dot(q, q));
+    return select(1.0, -1.0, q.w < 0.0) * q / sqrt(dot4(q, q));
 }
 
 // The cosine and sine of a, as rotation.md's cossin: sinCos's pair
@@ -146,9 +143,9 @@ fn unitOf(q: vec4<f32>) -> vec4<f32> {
 // v turned by a unit quaternion, as rotation.md's rotate.
 fn turnVector(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
     let u = q.xyz;
-    let c = cross(u, v);
+    let c = cross3(u, v);
     let t = vec3<f32>(2.0 * c.x, 2.0 * c.y, 2.0 * c.z);
-    return (v + q.w * t) + cross(u, t);
+    return (v + q.w * t) + cross3(u, t);
 }
 
 // A turn by angle about a unit axis e, as rotation.md's turn.
@@ -233,7 +230,7 @@ fn flowTurned(p: Principal, h: f32, q: vec4<f32>, w: vec3<f32>, out: ptr<functio
     let start = unitOf(multiplyRotations(q, F));
     let pw = turnVector(vec4<f32>(-start.xyz, start.w), w);
     var L = vec3<f32>(pw.x, S.y * pw.y, S.z * pw.z);
-    var len = sqrt(dot(L, L));
+    var len = sqrt(dot3(L, L));
     let a = h * len * (invMin - invMid);
     let b = h * len * (invMid - invMax);
     let m = select(a * b * b, a * a * b, a * a * b > a * b * b);
@@ -245,7 +242,7 @@ fn flowTurned(p: Principal, h: f32, q: vec4<f32>, w: vec3<f32>, out: ptr<functio
         residualTurn(0u, invMax, invMid, t, &T, &L);
         residualTurn(2u, invMin, invMid, 0.5 * t, &T, &L);
     }
-    len = sqrt(dot(L, L));
+    len = sqrt(dot3(L, L));
     if (len > 0.0) {
         T = multiplyRotations(T, turnOn((1.0 / len) * L, h * len * invMid));
     }

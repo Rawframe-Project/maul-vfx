@@ -5,6 +5,7 @@
 // device, for test_rhi_kernels to hold against the core's: each element
 // four words, two in and two out (eight for remainders apart).
 
+// include: shared/vector.wgsl
 // include: shared/exact.wgsl
 // include: shared/drag.wgsl
 // include: shared/finite.wgsl

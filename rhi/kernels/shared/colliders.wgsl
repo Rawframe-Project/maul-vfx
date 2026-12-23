@@ -1,14 +1,10 @@
 // Colliders' fields and gaps as the core resolves them (src/collide.c):
-// spliced where a kernel names it, after shared/finite.wgsl,
+// spliced where a kernel names it, after shared/finite.wgsl, shared/vector.wgsl,
 // shared/forces.wgsl (rotate, sampleGrid) and shared/collider_numbers.wgsl,
 // beside a storage buffer of
 // words named grids that grid colliders read.
 
 const LARGEST: f32 = 3.40282347e38;
-
-fn dot3(a: vec3<f32>, b: vec3<f32>) -> f32 {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
 
 fn conjugate(q: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(-q.xyz, q.w);
