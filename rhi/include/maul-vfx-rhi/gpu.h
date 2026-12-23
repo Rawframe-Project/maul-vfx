@@ -4,9 +4,9 @@
 // The GPU part, the optional target maul-vfx-rhi: effects simulated with
 // Maul RHI on the host's device. A GPU object holds the part's kernels,
 // whose pipelines a native driver builds on the calling thread, inside
-// mvfxGpu_RequestEffect and mvfxGpu_Notify, and a browser on its own: the
-// host requests an effect's, then passes the device's notifications to
-// mvfxGpu_Notify while mvfxGpu_GetEffectReadiness says they are building.
+// mvfxGpu_RequestEffect and mvfxGpu_Notify, or on threads the host chooses
+// (mvfxGpuDef.hostBuilds), and a browser on its own: the host requests an effect's, then passes the
+// device's notifications to mvfxGpu_Notify while mvfxGpu_GetEffectReadiness says they are building.
 // The core never depends on it; it is a static library, whose functions
 // MVFX_RHI_API marks.
 
@@ -15,6 +15,7 @@
 
 #include "maul-rhi/device.h"
 #include "maul-rhi/frame.h"
+#include "maul-rhi/pipeline.h"
 #include "maul-vfx/base.h"
 #include "maul-vfx/effect.h"
 
@@ -51,6 +52,11 @@ extern "C"
         // each effect's as mvfxGpu_RequestEffect names it. A driver that
         // keeps no cache takes minutes for all of them.
         bool allKernels;
+        // Whether the host builds the pipelines, on threads it chooses:
+        // the object then only makes them, and mvfxGpu_TakeBuild hands them
+        // out. Without it a native driver builds each inside the call that
+        // requests it.
+        bool hostBuilds;
     } mvfxGpuDef;
 
     // How far the pipelines of an effect, or of a whole object, are.
@@ -126,7 +132,8 @@ extern "C"
 
     /// Takes a device notification: a pipeline of the object built, or
     /// failed to build; then requests the next kernels' pipelines of those
-    /// asked for, which a native driver builds before this returns. A
+    /// asked for, which a native driver builds before this returns unless
+    /// the host builds them (mvfxGpu_TakeBuild hands them out). A
     /// pipeline that failed, or a request the device refuses here, shows in
     /// the readiness of the effects that need it, and of no other.
     ///
@@ -137,6 +144,25 @@ extern "C"
     /// @par Thread safety
     /// Safe from any thread; the device is used by one thread at a time.
     MVFX_RHI_API bool mvfxGpu_Notify(mvfxGpu* gpu, const mrhiDeviceNotification* notification);
+
+    /// Takes the next pipeline the host is to build, of an object made with
+    /// `hostBuilds`: the host gives its id to a thread of its own, which
+    /// calls mrhiComputePipeline_Build with it and the device. That may run
+    /// while this thread uses the device and beside other builds. The answer
+    /// comes as any other, through mvfxGpu_Notify. Call it until it gives
+    /// none, after mvfxGpu_RequestEffect and again after answers came: the
+    /// object makes at most 32 ahead. A pipeline taken and never built keeps
+    /// its effects building. End the builds before the device is destroyed;
+    /// destroying the object does not wait for them, and one that begins
+    /// after it only returns a status.
+    ///
+    /// @param gpu          The object.
+    /// @param pipelineOut  Receives the pipeline; a null id when none waits.
+    /// @return Whether it gave one; false for a NULL argument and for an
+    ///         object without `hostBuilds`.
+    /// @par Thread safety
+    /// Safe from any thread; the device is used by one thread at a time.
+    MVFX_RHI_API bool mvfxGpu_TakeBuild(mvfxGpu* gpu, mrhiComputePipelineId* pipelineOut);
 
     /// Returns how far the pipelines asked for so far are, together: with
     /// nothing asked for, ready. For a def with `allKernels`, and to know
@@ -154,11 +180,15 @@ extern "C"
 
     /// Requests the pipelines an effect needs that are not built or on their
     /// way. One that failed is requested anew, so a host calls this again
-    /// once it has mended the reason, such as a full pipeline budget. The object holds at most 32
-    /// of the device's requests unanswered: each answer mvfxGpu_Notify takes requests the next. A
-    /// native driver builds a pipeline inside its request, so this returns once those it requests
-    /// are built. Without a kept pipeline cache that takes seconds or more: call it where the
-    /// program may wait, not in a frame. A browser builds them while the page runs.
+    /// once it has mended the reason, such as a full pipeline budget. The
+    /// object holds at most 32 of the device's requests unanswered: each
+    /// answer mvfxGpu_Notify takes requests the next. Without `hostBuilds`
+    /// a native driver builds a pipeline inside its request, so this
+    /// returns once those it requests are built. Without a kept pipeline
+    /// cache that takes seconds or more: call it where the program may
+    /// wait, not in a frame. With `hostBuilds` it returns at once, and
+    /// mvfxGpu_TakeBuild hands the pipelines out. A browser builds them
+    /// while the page runs.
     ///
     /// @param gpu      The object.
     /// @param context  The context of the effect.
@@ -198,8 +228,10 @@ extern "C"
                                                              mvfxResult* failureOut);
 
     // What a GPU object holds of its device's budgets (mrhiDeviceBudgets)
-    // from its creation to its destruction. A later release may add fields
-    // at the end.
+    // from its creation to its destruction; a pipeline a thread of the
+    // host's still builds then keeps its place until that build has ended
+    // and the device has begun a frame or its notifications were taken. A
+    // later release may add fields at the end.
     typedef struct mvfxGpuBudgets
     {
         // Shaders, of mrhiDeviceBudgets' shaders.
