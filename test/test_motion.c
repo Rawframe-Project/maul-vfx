@@ -244,6 +244,90 @@ static void TestDistance(void)
     mvfxDestroyContext(jump.context);
 }
 
+// Whether the scene's particles are, in order, births of a curve that is 1
+// over a stretch's first half and 0 over the rest, four a stretch of 2 units,
+// the first at place first: an eighth of a stretch, then a quarter of its
+// first half apart.
+static bool InBeats(const Scene* scene, int32_t want, float first)
+{
+    bool same = Read(scene) == want;
+    for (int32_t k = 0; k < want && same; ++k)
+    {
+        float place = first + 2.0f * (float)(k / 4) + 0.25f * (float)(k % 4);
+        same = fabsf(s_particles[k].position[0] - place) <= 4e-3f;
+    }
+    return same;
+}
+
+static void TestDistanceCurve(void)
+{
+    // The curve falls from 1 to 0 within one of its baked samples.
+    static const mvfxCurveKey keys[4] = {
+        {.time = 0.0f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.5f, .value = 1.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.501f, .value = 0.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 1.0f, .value = 0.0f, .interpolation = mvfx_interpolationLinear}};
+    mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
+    emitter.rate = 0.0f;
+    emitter.ratePerDistance = 4.0f;
+    emitter.distanceCurve = (mvfxCurve){keys, 4, mvfx_tangentsGiven};
+    emitter.distancePeriod = 2.0f;
+    emitter.lifetime = mvfxMakeRangeSource(100.0f, 100.0f);
+
+    // Nine units and a half in steps of 1/60 and of 1/12 of a second.
+    for (int32_t way = 0; way < 2; ++way)
+    {
+        int32_t steps = way == 0 ? 95 : 19;
+        int64_t ticks = MVFX_TICKS_PER_SECOND / (way == 0 ? 60 : 12);
+        Scene scene = NewScene(&emitter);
+        for (int32_t s = 1; s <= steps; ++s)
+        {
+            MoveTo(&scene, 9.5 * (double)s / (double)steps, 0.0, 0.0, false);
+            CHECK(mvfxContext_StepTicks(scene.context, ticks) == mvfx_success, "step");
+        }
+        CHECK(InBeats(&scene, 20, 0.125f), "four a stretch, all in its first half");
+        mvfxDestroyContext(scene.context);
+    }
+
+    // The host's travel sets the place in the stretch, from either side of
+    // 0 and however far; a teleport adds nothing, and a restart begins anew.
+    static const double travels[3] = {1.5, -0.5, 2e6 + 1.5};
+    for (int32_t t = 0; t < 3; ++t)
+    {
+        Scene scene = NewScene(&emitter);
+        CHECK(mvfxInstance_SetTravel(scene.context, scene.instance, travels[t]) == mvfx_success,
+              "set");
+        MoveTo(&scene, 100.0, 0.0, 0.0, true);
+        MoveTo(&scene, 0.0, 0.0, 0.0, true);
+        MoveTo(&scene, 3.5, 0.0, 0.0, false);
+        CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
+        CHECK(InBeats(&scene, 8, 0.625f), "half a unit before the next stretch");
+        CHECK(mvfxInstance_Restart(scene.context, scene.instance) == mvfx_success, "restart");
+        MoveTo(&scene, 0.0, 0.0, 0.0, true);
+        MoveTo(&scene, 3.5, 0.0, 0.0, false);
+        CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
+        CHECK(InBeats(&scene, 8, 0.125f), "a stretch anew");
+        CHECK(mvfxInstance_SetTravel(scene.context, scene.instance, (double)NAN) ==
+                      mvfx_errorInvalid &&
+                  mvfxInstance_SetTravel(scene.context, scene.instance, 0x1.8p52) ==
+                      mvfx_errorInvalid,
+              "refused");
+        mvfxDestroyContext(scene.context);
+    }
+
+    // A jump past the capacity ends on the same beat.
+    emitter.capacity = 8;
+    Scene jump = NewScene(&emitter);
+    MoveTo(&jump, 1000.0, 0.0, 0.0, false);
+    CHECK(mvfxContext_StepTicks(jump.context, MVFX_TICKS_PER_SECOND) == mvfx_success, "step");
+    CHECK(InBeats(&jump, 8, 996.125f), "the last two stretches of the way");
+    mvfxEmitterStats stats;
+    CHECK(mvfxInstance_GetEmitterStats(jump.context, jump.instance, 0, &stats) == mvfx_success &&
+              stats.owed == 2000 && stats.birthsDropped == 1992,
+          "the rest counted");
+    mvfxDestroyContext(jump.context);
+}
+
 static void TestHugeJumps(void)
 {
     // Across the whole range a host may give, at the highest distance rate:
@@ -426,11 +510,13 @@ static void TestRefusals(void)
     mvfxContextDef contextDef = mvfxDefaultContextDef();
     mvfxContext* context = NULL;
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
-    for (int32_t field = 0; field < 5; ++field)
+    const mvfxCurveKey along = {.value = 2.0f};
+    for (int32_t field = 0; field < 9; ++field)
     {
         // Past a named bound: mvfx_errorLimit, data a correct program may
         // pass, so no misuse.
-        mvfxResult want = field == 3 ? mvfx_errorLimit : mvfx_errorInvalid;
+        bool limit = field == 3 || field == 7 || field == 8;
+        mvfxResult want = limit ? mvfx_errorLimit : mvfx_errorInvalid;
         mvfxEmitterDef bad = mvfxDefaultEmitterDef();
         switch (field)
         {
@@ -447,8 +533,24 @@ static void TestRefusals(void)
         case 3:
             bad.ratePerDistance = MVFX_MAX_DISTANCE_RATE * 2.0f;
             break;
-        default:
+        case 4:
             bad.inheritVelocity = 11.0f;
+            break;
+        case 5:
+            // A curve without its stretch, a stretch without a curve.
+            bad.distanceCurve = (mvfxCurve){&along, 1, mvfx_tangentsGiven};
+            break;
+        case 6:
+            bad.distancePeriod = 1.0f;
+            break;
+        case 7:
+            bad.distanceCurve = (mvfxCurve){&along, 1, mvfx_tangentsGiven};
+            bad.distancePeriod = MVFX_MIN_DISTANCE_PERIOD * 0.5f;
+            break;
+        default:
+            bad.distanceCurve = (mvfxCurve){&along, 1, mvfx_tangentsGiven};
+            bad.distancePeriod = 1.0f;
+            bad.ratePerDistance = MVFX_MAX_DISTANCE_RATE * 0.75f;
             break;
         }
         mvfxEffectDef effectDef = mvfxDefaultEffectDef();
@@ -465,6 +567,7 @@ int main(void)
     TestWorldAndLocal();
     TestTurnAndScale();
     TestDistance();
+    TestDistanceCurve();
     TestHugeJumps();
     TestInheritedVelocity();
     TestRebase();

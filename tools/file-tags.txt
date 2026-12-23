@@ -525,6 +525,8 @@ mvfxEmitterDef
     60   orientationMode  i32  = 00000000
     61  rateParameter      i32                        = ffffffff
     62  cover  mvfxCoverCoupling
+    63  distanceCurve      mvfxCurve
+    64  distancePeriod     f32                        = 00000000
 
 mvfxQualityLevel
     1   capacityScale  f32  = 00000000

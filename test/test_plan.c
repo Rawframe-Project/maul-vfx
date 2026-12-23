@@ -519,7 +519,7 @@ static void TestCleared(void)
 
 static void TestAnchors(void)
 {
-    // A world-space emitter spawning by distance too, its instance moving
+    // A world-space emitter spawning by distance too, in beats, its instance moving
     // past the rebase distance: the CPU path's particles, and its anchors
     // before and after each plan.
     mvfxContextDef contextDef = mvfxDefaultContextDef();
@@ -527,7 +527,12 @@ static void TestAnchors(void)
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
     mvfxEmitterDef emitter = Emitter(1000);
     emitter.space = mvfx_spaceWorld;
+    static const mvfxCurveKey keys[2] = {
+        {.time = 0.25f, .value = 0.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 0.75f, .value = 2.0f, .interpolation = mvfx_interpolationLinear}};
     emitter.ratePerDistance = 0.02f;
+    emitter.distanceCurve = (mvfxCurve){.keys = keys, .keyCount = 2};
+    emitter.distancePeriod = 90.0f;
     mvfxInstanceId cpu = Instance(context, PeekedEffect(context, &emitter), false);
     mvfxInstanceId planned = Instance(context, Effect(context, &emitter), true);
     static const float unturned[4] = {0, 0, 0, 1};

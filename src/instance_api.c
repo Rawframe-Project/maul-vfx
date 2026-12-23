@@ -648,6 +648,30 @@ mvfxResult mvfxInstance_SetTransform(mvfxContext* context, mvfxInstanceId instan
     return result;
 }
 
+mvfxResult mvfxInstance_SetTravel(mvfxContext* context, mvfxInstanceId instance, double distance)
+{
+    if (context == nullptr)
+    {
+        return mvfx_errorInvalid;
+    }
+    if (mvfxRefusesHostCall(context))
+    {
+        return mvfx_errorBusy;
+    }
+    if (!(fabs(distance) <= 0x1p52))
+    {
+        mvfxCountMisuse(context);
+        return mvfx_errorInvalid;
+    }
+    mvfxInstance* live = mvfxContextInstance(context, instance);
+    if (live == nullptr)
+    {
+        return mvfx_errorStale;
+    }
+    live->travel = distance;
+    return mvfx_success;
+}
+
 mvfxResult mvfxInstance_SetVisible(mvfxContext* context, mvfxInstanceId instance, bool visible)
 {
     if (context == nullptr)

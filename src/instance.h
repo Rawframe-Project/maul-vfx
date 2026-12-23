@@ -307,6 +307,10 @@ typedef struct mvfxEmitterState
     // how many it takes, and the next of those to be born.
     double distanceCarry;
     double distanceDelta;
+    // With a distance curve: where in its stretch the step starts, and the
+    // births the stretch owes by there, unscaled.
+    double distanceAt;
+    double distanceBefore;
     double distanceSkip;
     uint64_t distanceTake;
     uint64_t distanceNext;
@@ -347,6 +351,9 @@ typedef struct mvfxInstance
     // The distance it travels over the step being taken, and its velocity
     // over it.
     double stepDistance;
+    // The distance it has travelled by the start of the step, or where the
+    // host set it.
+    double travel;
     float velocity[3];
     // The clock at the start of the step being taken.
     int64_t stepStart;

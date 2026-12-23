@@ -36,7 +36,8 @@ depth: direction force refusal
 collide: depth direction force grid refusal
 effect_gas: field_path force refusal
 effect_parts: direction effect field_path life refusal
-effect_check: collide cover effect effect_gas field_path force gas kill life over_life refusal shape value velocity velocity_modules water
+rate_check: curve curve_integral effect field_path refusal
+effect_check: collide cover effect effect_gas field_path force gas kill life over_life rate_check refusal shape value velocity velocity_modules water
 effect: allocator collide cover curve curve_integral defaults effect_gas elementary force gas hull kill over_life shape value velocity velocity_modules water
 rigid: appearance collide depth direction event instance integrate rigid_body rigid_contact rigid_flow rigid_pair rigid_sleep
 rigid_body: direction event instance rigid_shape

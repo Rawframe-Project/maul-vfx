@@ -110,6 +110,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/gas_lattice.c
     src/gas_liquid.c
     src/box.c
+    src/rate_check.c
     src/read_format.c
     src/cover.c
     src/cover_step.c

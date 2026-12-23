@@ -56,6 +56,8 @@ An instance's transform is an origin in double precision, a rotation and a unifo
 
 `mvfxInstance_SetTransform` sets where the instance will be at the end of the next step. Over that step it moves in a line from where it was, and every birth within the step takes the place the instance had at that birth's tick, so a fast-moving emitter leaves an even trail, not clumps at each frame. The move also feeds spawning by distance and the velocity emitters may inherit. A teleport places the instance at once, with no travel, no velocity, and its ribbons broken.
 
+`mvfxInstance_SetTravel` sets how far the instance has gone, in units of distance, which places every emitter with a `distanceCurve` in its stretch. Set it to the way a wheel has rolled and the beats fall with the wheel, also after a loaded game or a line begun again. Without it the instance counts its own way from 0, a teleport adding nothing.
+
 ## Seeds
 
 Every random draw depends on the instance's seed, the emitter and the particle's serial, never on the order things happen in. A seed of 0 takes one from the order the context made its instances, so the same calls give the same particles. A program that needs an instance to look the same in a replay or on another machine gives it the same seed and the same steps.

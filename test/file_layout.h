@@ -1068,9 +1068,13 @@ static const FileLayoutField s_layoutEmitterDefFields[] = {
      sizeof(((mvfxEmitterDef*)0)->rateParameter), fileFieldScalar, NULL, 0, 1, 0},
     {62, "cover", offsetof(mvfxEmitterDef, cover), sizeof(((mvfxEmitterDef*)0)->cover),
      fileFieldStruct, &s_layoutCoverCoupling, 0, 1, 0},
+    {63, "distanceCurve", offsetof(mvfxEmitterDef, distanceCurve),
+     sizeof(((mvfxEmitterDef*)0)->distanceCurve), fileFieldStruct, &s_layoutCurve, 0, 1, 0},
+    {64, "distancePeriod", offsetof(mvfxEmitterDef, distancePeriod),
+     sizeof(((mvfxEmitterDef*)0)->distancePeriod), fileFieldScalar, NULL, 0, 1, 0},
 };
 static const FileLayout s_layoutEmitterDef = {"mvfxEmitterDef", sizeof(mvfxEmitterDef),
-                                              alignof(mvfxEmitterDef), 58,
+                                              alignof(mvfxEmitterDef), 60,
                                               s_layoutEmitterDefFields};
 
 static const FileLayoutField s_layoutQualityLevelFields[] = {
