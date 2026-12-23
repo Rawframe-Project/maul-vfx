@@ -8,32 +8,121 @@ simulation's results.
 
 ## [0.20.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.19.0...v0.20.0) (2026-12-23)
 
+This release shortens the wait at an effect's first start on a GPU, and
+lets it happen on a thread of your own, so that a game's window need not
+stand still. It mends the GPU part on Metal, where a step could lose
+births at random. An emitter can now pulse with the way it goes. Hosts of
+the GPU part have to change a few calls, and effect files are written
+again, both as below.
 
-### ⚠ BREAKING CHANGES
+The CPU path's results do not change for any effect you have, nor do the
+GPU part's tolerances. The GPU part's own results move within them on
+every device.
 
-* **gpu:** `maul-vfx-rhi` builds with Maul RHI 0.41.1 exactly. A host that brings Maul RHI itself installs that release and hands the GPU part devices of it: before 1.0 its package accepts only its exact version. Source that Metal refuses is told by a pipeline's answer, so by an effect's readiness, and no longer by `mvfxCreateGpu`.
-* **gpu:** `maul-vfx-rhi` builds with Maul RHI 0.39.2 exactly. A host that installs Maul RHI itself installs that release: before 1.0 its package accepts only its exact version, so `find_package(maul-rhi 0.39.2)` passes over another and the build fetches 0.39.2 instead. A host that opens shared textures reads Maul RHI's notes for 0.39.0, where `mrhiImportSharedTexture` returns another status for a malformed description.
-* **spawn:** the effect file's version is 10; effect files of version 9 are refused and have to be written again. Effects kept as JSON need "format": 12, then `tools/effect_json.py --write`; nothing else in the form changes.
-* **gpu:** `mvfxCreateGpu` requests no pipeline. Ask for an effect's with `mvfxGpu_RequestEffect` and wait while `mvfxGpu_GetEffectReadiness` says building before `mvfxCreateGpuSim`, or set `mvfxGpuDef.allKernels` for every one at creation as before. `mvfxGpu_IsReady` is gone: compare `mvfxGpu_GetReadiness` with `mvfx_gpuReady`.
+### Before you upgrade
+
+**Ask for the pipelines of your effects.** `mvfxCreateGpu` no longer
+builds any. For each effect call `mvfxGpu_RequestEffect`, go on calling
+`mvfxGpu_Notify` with the device's events, and wait while
+`mvfxGpu_GetEffectReadiness` says `mvfx_gpuBuilding`. Only then call
+`mvfxCreateGpuSim`, which returns `mvfx_errorState` before. To have every
+pipeline built at creation as before, set `mvfxGpuDef.allKernels`; that
+is a long wait. `mvfxGpu_IsReady` is gone: compare
+`mvfxGpu_GetReadiness` with `mvfx_gpuReady`.
+
+**Take Maul RHI 0.41.1.** The GPU part builds with that release exactly,
+where 0.19.0 took 0.38.1. If your program brings Maul RHI itself, install
+0.41.1 and hand the GPU part devices of it. On Metal, source that the
+system refuses now shows as an effect that failed, and no longer as an
+error of `mvfxCreateGpu`.
+
+**Write your effect files again.** The format's version rises from 9 to
+10, and a file of an older version is refused with `mvfx_errorVersion`.
+Effects made in code are written again from their defs. For a file you
+have only in its binary or JSON form:
+
+1. If it has no JSON form, make one with 0.19.0's tool:
+   `python3 tools/effect_json.py to-json effect.mvfx effect.json`.
+2. In the JSON form, set `format` to 12. Nothing else changes.
+3. Put the JSON files in one folder and write them with this release's
+   tool: `python3 tools/effect_json.py --write folder`.
+
+From 0.18.0 or older, follow the notes of each release between first, and
+set `format` to 12 at the end.
 
 ### Added
 
-* **gpu:** build only the pipelines the effects need ([#418](https://github.com/Rawframe-Project/maul-vfx/issues/418)) ([f4f7fcf](https://github.com/Rawframe-Project/maul-vfx/commit/f4f7fcf95e6826d86806e93b5ffff940a1f4be6f))
-* **gpu:** let the host build the pipelines on threads of its own ([#422](https://github.com/Rawframe-Project/maul-vfx/issues/422)) ([8804fa4](https://github.com/Rawframe-Project/maul-vfx/commit/8804fa4c02bfc41c3d69b6f0d69ec87dba7d7d5a))
-* **spawn:** shape the rate by distance over a stretch of the way ([#427](https://github.com/Rawframe-Project/maul-vfx/issues/427)) ([a7aff6f](https://github.com/Rawframe-Project/maul-vfx/commit/a7aff6f651811ddd676c6ec7dda752df89bd015c)), closes [#425](https://github.com/Rawframe-Project/maul-vfx/issues/425)
-
-
-### Fixed
-
-* **gpu:** draw about the last recorded step's anchor ([#432](https://github.com/Rawframe-Project/maul-vfx/issues/432)) ([e2eb3c7](https://github.com/Rawframe-Project/maul-vfx/commit/e2eb3c74c02a84586006e277f13688b600351137)), closes [#428](https://github.com/Rawframe-Project/maul-vfx/issues/428)
-* **gpu:** read workgroup values before their barriers on Metal ([#430](https://github.com/Rawframe-Project/maul-vfx/issues/430)) ([b7f3a3d](https://github.com/Rawframe-Project/maul-vfx/commit/b7f3a3d8df718d134453850a589a056c5c537f44)), closes [#426](https://github.com/Rawframe-Project/maul-vfx/issues/426)
-* **gpu:** write out the kernels' vector functions to pass on Metal ([#414](https://github.com/Rawframe-Project/maul-vfx/issues/414)) ([63f2cf2](https://github.com/Rawframe-Project/maul-vfx/commit/63f2cf2f89a5072418cd449de9d2ff3fe713e18e))
-
+- **Pipelines for the effects you use.** A plain sprite emitter needs 13
+  pipelines, where every program waited for all 121 before. One that
+  fails to build fails only the effects that need it, says why, and is
+  built again when you ask again
+  ([#418](https://github.com/Rawframe-Project/maul-vfx/pull/418)).
+- **Pipelines built on your own threads.** With `mvfxGpuDef.hostBuilds`
+  set, a request compiles nothing. `mvfxGpu_TakeBuild` hands out the
+  pipelines one by one, and you have each built with
+  `mrhiComputePipeline_Build` on a thread of yours while your frame loop
+  goes on. A build cannot be stopped. The library still starts no thread
+  ([#422](https://github.com/Rawframe-Project/maul-vfx/pull/422)).
+- **Births that pulse with the way.** `distanceCurve` shapes
+  `ratePerDistance` over a stretch of `distancePeriod` units, for a steam
+  engine's exhaust, dust from hooves or a dashed trail. On a straight way
+  steps of any length give the same births.
+  `mvfxInstance_SetTravel` sets how far the instance has gone, to keep
+  the beat with a wheel of yours
+  ([#427](https://github.com/Rawframe-Project/maul-vfx/pull/427)).
 
 ### Changed
 
-* **gpu:** compile only what an emitter runs into its kernels ([#420](https://github.com/Rawframe-Project/maul-vfx/issues/420)) ([a1ea0a6](https://github.com/Rawframe-Project/maul-vfx/commit/a1ea0a6392d3e33aed61bc3bc580adde28b0380f))
-* **gpu:** leave out the passes a step has nothing for ([#423](https://github.com/Rawframe-Project/maul-vfx/issues/423)) ([85162b2](https://github.com/Rawframe-Project/maul-vfx/commit/85162b2d3803453bed392bd8f4c66aa233ccc487))
+- **A shorter first start.** The kernels every emitter runs no longer
+  hold what only rigid bodies, colliders or liquids need. With code the
+  driver had never seen, plain sprites were ready after 2.6 s on an Apple
+  M5 Pro. On an RTX 5080 (Vulkan) it was 40 and 73 s on a PC busy with
+  other programs, and 22 s with four threads building; of 0.19.0's 121
+  pipelines, 33 alone took 445 s of processor time there. That is still
+  long: ask for a level's effects while it loads, and keep the pipeline
+  cache between runs, as the guide says. An emitter of rigid bodies waits
+  about as long as before
+  ([#420](https://github.com/Rawframe-Project/maul-vfx/pull/420)).
+- **Effects with nothing to do cost next to nothing.** An emitter in
+  which nothing lives adds no passes to the frame, and a step without
+  births leaves out the passes only births need. Twelve empty sprite
+  effects took 0.025 ms a frame on an Apple M5 Pro, where they took 0.70
+  ms; twelve half full without births 0.63 ms instead of 0.85 ms
+  ([#423](https://github.com/Rawframe-Project/maul-vfx/pull/423)).
+
+### Fixed
+
+- **Metal: births lost at random.** A step could lose births that come
+  from another emitter's events, without a word in the statistics, and
+  did so far more often while another program used the GPU. 0.19.0 has
+  this fault too
+  ([#430](https://github.com/Rawframe-Project/maul-vfx/pull/430)).
+- **The GPU part agrees with the CPU path on Metal.** Boxes in contact,
+  units, gases and water were further apart there than the tolerances
+  allow. On NVIDIA's Vulkan driver a unit's frame lost components, and
+  the gas's lift was rounded otherwise
+  ([#414](https://github.com/Rawframe-Project/maul-vfx/pull/414)).
+- **A step the device never took.** When a frame was dropped or given no
+  step, a clear in it was lost and the particles stayed, and particles in
+  the world's space could stand some 1,024 units off for the rest of
+  their lives
+  ([#423](https://github.com/Rawframe-Project/maul-vfx/pull/423)). A
+  frame drawn without a step could show them off by as much
+  ([#432](https://github.com/Rawframe-Project/maul-vfx/pull/432)). If you
+  read the particles from their buffers yourself, keep the anchor of the
+  last recorded step's plan: they are offsets from that one.
+
+### Known
+
+On an RTX 5080 (Vulkan) five of the GPU part's test suites still part
+from the CPU path by more than the tolerances in some scenes, nearly all
+of them at extremes: bodies some nanometres across, hulls at their
+largest reach, sheets at the largest spacing, water past what 32-bit
+numbers hold. The driver's division and square root are up to a unit in
+the last place off, as Vulkan allows. 0.19.0 failed there in more scenes;
+one that passed with it, a confined fire carried by MacCormack's, is now
+0.0027 off
+([#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)).
 
 ## [0.19.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.18.0...v0.19.0) (2026-12-22)
 
