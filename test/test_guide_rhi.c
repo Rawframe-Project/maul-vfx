@@ -175,6 +175,67 @@ static bool GpuFountain(mrhiDevice* device, mvfxGpu* kernels)
     return made;
 }
 
+// A job queue in a program's place: its builds done one by one, here on
+// the thread that waits for them.
+typedef struct Jobs
+{
+    mrhiComputePipelineId pipelines[64];
+    int32_t count;
+} Jobs;
+
+static void PushBuild(Jobs* jobs, mrhiDevice* device, mrhiComputePipelineId pipeline)
+{
+    (void)device;
+    if (jobs->count < 64)
+    {
+        jobs->pipelines[jobs->count++] = pipeline;
+    }
+}
+
+// Pipelines the program builds: an effect of sprites ready by them.
+static bool HostBuilds(mrhiDevice* device)
+{
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    mvfxGpuDef def = mvfxDefaultGpuDef();
+    def.device = device;
+    def.hostBuilds = true;
+    mvfxGpu* kernels = NULL;
+    mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
+    emitter.capacity = 16;
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = &emitter;
+    effectDef.emitterCount = 1;
+    mvfxEffectId effect = {0};
+    Jobs queue = {0};
+    Jobs* jobs = &queue;
+    bool made = mvfxCreateContext(&contextDef, &context) == mvfx_success &&
+                mvfxCreateGpu(&def, &kernels) == mvfx_success &&
+                mvfxCreateEffect(context, &effectDef, &effect, NULL) == mvfx_success &&
+                mvfxGpu_RequestEffect(kernels, context, effect) == mvfx_success;
+
+    mrhiComputePipelineId pipeline;
+    while (mvfxGpu_TakeBuild(kernels, &pipeline))
+    {
+        PushBuild(jobs, device, pipeline);
+    }
+
+    for (int32_t j = 0; j < queue.count; ++j)
+    {
+        made = made && mrhiComputePipeline_Build(device, queue.pipelines[j]) == mrhi_success;
+    }
+    mrhiDeviceNotification note;
+    while (mrhiDevice_TakeNotification(device, &note) == mrhi_success)
+    {
+        (void)mvfxGpu_Notify(kernels, &note);
+    }
+    made = made && queue.count > 0 &&
+           mvfxGpu_GetEffectReadiness(kernels, context, effect, NULL) == mvfx_gpuReady;
+    mvfxDestroyGpu(kernels);
+    mvfxDestroyContext(context);
+    return made;
+}
+
 int main(void)
 {
     Gpu gpu;
@@ -190,6 +251,7 @@ int main(void)
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success, "kernels");
     CHECK(kernels != NULL && GpuFountain(gpu.device, kernels), "a fountain on the device");
     mvfxDestroyGpu(kernels);
+    CHECK(HostBuilds(gpu.device), "pipelines the program builds");
     Close(&gpu);
     return s_failures == 0 ? 0 : 1;
 }

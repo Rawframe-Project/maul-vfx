@@ -233,6 +233,10 @@ struct mvfxGpu
     mvfxResult failures[MVFX_KERNEL_COUNT];
     // The device's requests unanswered.
     int32_t pending;
+    // Whether the host builds the pipelines (mvfxGpuDef.hostBuilds), and
+    // those of the requested it has taken to build.
+    bool hostBuilds;
+    bool taken[MVFX_KERNEL_COUNT];
 };
 
 // Creates container c's shader.
@@ -251,6 +255,8 @@ static mrhiResult Request(mvfxGpu* gpu, int32_t k)
     pipeline.shader = gpu->shaders[s_kernels[k].container];
     pipeline.entry = s_kernels[k].entry;
     pipeline.entryLength = strlen(s_kernels[k].entry);
+    pipeline.build = gpu->hostBuilds ? mrhi_buildByProgram : mrhi_buildAtCreation;
+    gpu->taken[k] = false;
     return mrhiCreateComputePipeline(gpu->device, &pipeline, &gpu->pipelines[k], &gpu->requests[k]);
 }
 
@@ -354,6 +360,7 @@ mvfxResult mvfxCreateGpu(const mvfxGpuDef* def, mvfxGpu** gpuOut)
     *gpu = (mvfxGpu){0};
     gpu->allocator = def->allocator;
     gpu->device = def->device;
+    gpu->hostBuilds = def->hostBuilds;
     mrhiResult made = mrhi_success;
     for (int32_t c = 0; made == mrhi_success && c < MVFX_CONTAINER_COUNT; ++c)
     {
@@ -421,6 +428,28 @@ bool mvfxGpu_Notify(mvfxGpu* gpu, const mrhiDeviceNotification* notification)
                 Fail(gpu, k, notification->outcome);
             }
             RequestAsked(gpu);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool mvfxGpu_TakeBuild(mvfxGpu* gpu, mrhiComputePipelineId* pipelineOut)
+{
+    if (pipelineOut != nullptr)
+    {
+        *pipelineOut = (mrhiComputePipelineId){0};
+    }
+    if (gpu == nullptr || pipelineOut == nullptr || !gpu->hostBuilds)
+    {
+        return false;
+    }
+    for (int32_t k = 0; k < MVFX_KERNEL_COUNT; ++k)
+    {
+        if (gpu->states[k] == KERNEL_REQUESTED && !gpu->taken[k])
+        {
+            gpu->taken[k] = true;
+            *pipelineOut = gpu->pipelines[k];
             return true;
         }
     }

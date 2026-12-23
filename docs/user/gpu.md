@@ -26,7 +26,21 @@ A GPU object (`mvfxCreateGpu`) holds the part's kernels for one device. `mvfxGpu
 
 **Pipelines take time.** A driver without a cache takes from a fraction of a second to many seconds for a pipeline ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)). So the object builds only those of the effects a program requests, and those two effects share only once. Four kernels, the one that moves particles and the three that make births, come in three forms each, so that a plain sprite does not wait for colliders or rigid bodies. The part chooses the form from the effect's def, and a host never names one. A native driver builds a pipeline inside the call that requests it: `mvfxGpu_RequestEffect` builds up to 32, and each answer `mvfxGpu_Notify` takes builds the next, on the calling thread. In a browser they build while the page runs, so the program polls once a frame. Request an effect behind a loading screen and not in the frame loop, and keep the device's pipeline cache between runs: write what `mrhiDevice_GetPipelineCache` gives once `mvfxGpu_GetReadiness` says that all that was requested is ready, and hand it to the next run's device in `mrhiDeviceDef.pipelineCache`. A new driver starts without it. On Direct3D 12 Maul RHI gives an empty cache today ([maul-rhi#708](https://github.com/Rawframe-Project/maul-rhi/issues/708)), so a later start there depends on the driver's own. A program that does not know its effects ahead sets `allKernels` in the def and waits for every pipeline.
 
-**A new effect in the middle of a game.** On a native driver `mvfxGpu_RequestEffect` stops the calling thread for each pipeline that is missing, and nothing for those already built, so a game asks for its effects ahead: a level's while it loads. `mvfxGpu_GetEffectReadiness` says whether an effect needs that at all. One that comes up unforeseen can play on the CPU path, an instance without `planned`, whose particles are the same within the GPU part's tolerances, until a moment when the game may wait. In a browser the request does not wait: the program plays on and starts the simulation once the effect is ready.
+**Building on another thread.** With `hostBuilds` in the def a request compiles nothing, and the frame loop goes on. `mvfxGpu_TakeBuild` hands out the pipelines one by one; the program gives each to a thread of its own, which calls `mrhiComputePipeline_Build`, and takes more after each answer:
+
+```c
+mrhiComputePipelineId pipeline;
+while (mvfxGpu_TakeBuild(kernels, &pipeline))
+{
+    PushBuild(jobs, device, pipeline);
+}
+```
+
+One thread is enough, and a second or a third shortens the wait where the machine has the memory: a driver may take gigabytes for the largest kernels. A build cannot be stopped, so end them before the device is destroyed.
+
+**What to show meanwhile.** Until an effect is ready its instances can play on the CPU path, without `planned`; the particles are the same within the GPU part's tolerances. Or leave the effect out, or keep it for a moment that can wait, such as a loading screen. New instances then start on the device once the effect is ready.
+
+**A new effect in the middle of a game.** Without `hostBuilds`, `mvfxGpu_RequestEffect` stops the calling thread on a native driver for each pipeline that is missing, and for none already built, so a game asks for its effects ahead: a level's while it loads. `mvfxGpu_GetEffectReadiness` says whether an effect needs that at all. In a browser, and with `hostBuilds`, the request does not wait.
 
 **When a pipeline fails.** A driver may fail to build one, and a device may refuse one, for instance past its pipeline budget. `mvfxGpu_GetEffectReadiness` then says failed and gives the reason, so a program waits only while it says building, and plays that effect on the CPU path. Only the effects that need that pipeline fail. After mending the reason, the program requests the effect again: what failed is built anew, and nothing else.
 

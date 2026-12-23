@@ -15,6 +15,7 @@
 
 #include "maul-rhi/device.h"
 #include "maul-rhi/frame.h"
+#include "maul-rhi/pipeline.h"
 #include "maul-vfx/base.h"
 #include "maul-vfx/effect.h"
 
@@ -51,6 +52,11 @@ extern "C"
         // each effect's as mvfxGpu_RequestEffect names it. A driver that
         // keeps no cache takes minutes for all of them.
         bool allKernels;
+        // Whether the host builds the pipelines, on threads it chooses:
+        // the object then only makes them, and mvfxGpu_TakeBuild hands them
+        // out. Without it a native driver builds each inside the call that
+        // requests it.
+        bool hostBuilds;
     } mvfxGpuDef;
 
     // How far the pipelines of an effect, or of a whole object, are.
@@ -137,6 +143,25 @@ extern "C"
     /// @par Thread safety
     /// Safe from any thread; the device is used by one thread at a time.
     MVFX_RHI_API bool mvfxGpu_Notify(mvfxGpu* gpu, const mrhiDeviceNotification* notification);
+
+    /// Takes the next pipeline the host is to build, of an object made with
+    /// `hostBuilds`: the host gives its id to a thread of its own, which
+    /// calls mrhiComputePipeline_Build with it and the device. That may run
+    /// while this thread uses the device and beside other builds. The answer
+    /// comes as any other, through mvfxGpu_Notify. Call it until it gives
+    /// none, after mvfxGpu_RequestEffect and again after answers came: the
+    /// object makes at most 32 ahead. A pipeline taken and never built keeps
+    /// its effects building. End the builds before the device is destroyed;
+    /// destroying the object does not wait for them, and one that begins
+    /// after it only returns a status.
+    ///
+    /// @param gpu          The object.
+    /// @param pipelineOut  Receives the pipeline; a null id when none waits.
+    /// @return Whether it gave one; false for a NULL argument and for an
+    ///         object without `hostBuilds`.
+    /// @par Thread safety
+    /// Safe from any thread; the device is used by one thread at a time.
+    MVFX_RHI_API bool mvfxGpu_TakeBuild(mvfxGpu* gpu, mrhiComputePipelineId* pipelineOut);
 
     /// Returns how far the pipelines asked for so far are, together: with
     /// nothing asked for, ready. For a def with `allKernels`, and to know
