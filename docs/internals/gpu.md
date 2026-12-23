@@ -22,7 +22,7 @@ A float becomes an integer in a kernel only once its value is defined for a NaN.
 - rejected first: `corners` in `water_sample.wgsl`, the buckets in `surface_gas.wgsl`, `cellAt` in `liquid_gas.wgsl`, `locate` in `shared/grid_sample.wgsl`, the depth image's projection in `sim/collide.wgsl`, the unorm and snorm formats in `shared/formats.wgsl`, `cellOf` in `shared/cell_floor.wgsl` and `reaches` in `gas.wgsl`;
 - integers by construction: the solid ids stored as floats (`gas.wgsl`, `liquid_gas.wgsl`), the beam noise's cell (`sim/beam.wgsl`, a share of the beam times a validated frequency) and the point counts summed in `ribbon_records.wgsl`.
 
-A GPU object ([rhi/src/kernels.c](../../rhi/src/kernels.c)) creates the shaders and requests the pipelines from the device, a bounded number at a time, built asynchronously as Maul RHI's requests are; nothing runs until all are ready.
+A GPU object ([rhi/src/kernels.c](../../rhi/src/kernels.c)) creates the shaders and requests the pipelines from the device, a bounded number at a time; nothing runs until all are ready. Maul RHI answers each request later, but a native driver has built the pipeline by the time the request returns, on the calling thread; only a browser builds it on its own.
 
 ## A step on the device
 
