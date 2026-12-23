@@ -8,7 +8,8 @@
 // colliders and kill rules, one the host spawns into, and one writing
 // events with another spawning from them, and one of a mesh shape, its mesh
 // uploaded at the first step alone; a surface's of waves and one's of
-// shallow water beside one.
+// shallow water beside one. And the passes a step runs, none for an emitter
+// with nothing alive.
 
 #include "test_harness.h"
 
@@ -28,6 +29,7 @@
 
 static mrhiTestAdapter s_adapter;
 static mrhiTestDriverDef s_driver;
+static mrhiTestFrameLog s_frames;
 
 typedef struct Gpu
 {
@@ -42,6 +44,7 @@ static bool Open(Gpu* gpu)
     s_adapter = (mrhiTestAdapter){
         .info = {.driver = mrhi_driverTest, .kind = mrhi_adapterDiscrete},
         .limits = mrhiDefaultLimits(),
+        .frameLog = &s_frames,
     };
     s_driver = (mrhiTestDriverDef){
         .chain = {.next = NULL, .type = mrhi_structTestDriver},
@@ -141,6 +144,26 @@ static int64_t StepBytes(const mvfxEmitterPlan* plan, bool events, bool beam, bo
            64 * (int64_t)plan->hostBirthCount;
 }
 
+// A frame of a simulation's step, its answers taken, so that a run's
+// frames never fill the device's queue.
+static bool StepFrame(Gpu* gpu, mvfxGpu* kernels, mvfxGpuSim* sim)
+{
+    mrhiFrameDef frame = mrhiDefaultFrameDef();
+    mrhiRequestId token = {0};
+    bool stepped = mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+                   mvfxGpuSim_AddPasses(sim) == mvfx_success &&
+                   mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
+                   mvfxGpuSim_Record(sim) == mvfx_success &&
+                   mrhiDevice_SubmitFrame(gpu->device, &token) == mrhi_success &&
+                   mrhiRequest_WaitFrame(gpu->device, token, 1000000000ull) == mrhi_success;
+    mrhiDeviceNotification record;
+    while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
+    {
+        (void)mvfxGpu_Notify(kernels, &record);
+    }
+    return stepped;
+}
+
 // A water surface the measured effect holds beside its emitters (none for
 // NULL): its numbers and its record, 1,132 bytes a step for waves, 2,540
 // for shallow water.
@@ -208,21 +231,7 @@ static void Measure(Gpu* gpu, mvfxGpu* kernels, const mvfxEmitterDef* emitters, 
             CHECK(mvfxInstance_Spawn(context, instance, 0, &spawn) == mvfx_success, "spawned");
         }
         CHECK(mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success, "stepped");
-        mrhiFrameDef frame = mrhiDefaultFrameDef();
-        mrhiRequestId token = {0};
-        exact = mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
-                mvfxGpuSim_AddPasses(sim) == mvfx_success &&
-                mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
-                mvfxGpuSim_Record(sim) == mvfx_success &&
-                mrhiDevice_SubmitFrame(gpu->device, &token) == mrhi_success &&
-                mrhiRequest_WaitFrame(gpu->device, token, 1000000000ull) == mrhi_success;
-        // Each frame's answer taken, so the scenes' frames never fill the
-        // device's queue.
-        mrhiDeviceNotification record;
-        while (mrhiDevice_TakeNotification(gpu->device, &record) == mrhi_success)
-        {
-            (void)mvfxGpu_Notify(kernels, &record);
-        }
+        exact = StepFrame(gpu, kernels, sim);
         int64_t expected =
             s_water == NULL ? 0 : (s_water->model == mvfx_waterShallow ? 2540 : 1132);
         for (int32_t e = 0; exact && e < count; ++e)
@@ -245,6 +254,71 @@ static void Measure(Gpu* gpu, mvfxGpu* kernels, const mvfxEmitterDef* emitters, 
     }
     printf("%s: %lld bytes the last step\n", what, (long long)last);
     CHECK(exact && births > 0, what);
+    mvfxDestroyGpuSim(sim);
+    mvfxDestroyContext(context);
+}
+
+// The passes a step runs: all nine where births may meet a kill rule,
+// eight without one, six without births, and none, with nothing uploaded,
+// from the second step in which nothing lives until the next birth.
+static void TestPasses(Gpu* gpu, mvfxGpu* kernels, bool kills)
+{
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    static const mvfxBurst burst = {
+        .minCount = 20, .maxCount = 20, .cycles = 3, .interval = 0.25f, .probability = 1};
+    static const mvfxKillRule rule = {
+        .kind = mvfx_killInsideSphere, .center = {0, 3, 0}, .radius = 0.5f};
+    mvfxEmitterDef emitter = Sprite();
+    emitter.rate = 0.0f;
+    emitter.bursts = &burst;
+    emitter.lifetime = mvfxMakeRangeSource(0.05f, 0.1f);
+    emitter.killRules = &rule;
+    emitter.killRuleCount = kills ? 1 : 0;
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = &emitter;
+    effectDef.emitterCount = 1;
+    mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
+    instanceDef.planned = true;
+    mvfxInstanceId instance = {0};
+    CHECK(mvfxCreateEffect(context, &effectDef, &instanceDef.effect, NULL) == mvfx_success &&
+              mvfxCreateInstance(context, &instanceDef, &instance) == mvfx_success,
+          "instance");
+    mvfxGpuSimDef simDef = mvfxDefaultGpuSimDef();
+    simDef.gpu = kernels;
+    simDef.context = context;
+    simDef.effect = instanceDef.effect;
+    simDef.instance = instance;
+    mvfxGpuSim* sim = NULL;
+    mvfxGpuRefusal refusal;
+    CHECK(mvfxCreateGpuSim(&simDef, &sim, &refusal) == mvfx_success, "simulation");
+    bool right = true;
+    bool idle = false;
+    int32_t left = 0;
+    int32_t bursts = 0;
+    for (int32_t s = 0; right && s < 60; ++s)
+    {
+        mvfxEmitterPlan plan;
+        int64_t bytes = -1;
+        right = mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+                mvfxInstance_GetEmitterPlan(context, instance, 0, &plan) == mvfx_success &&
+                StepFrame(gpu, kernels, sim) &&
+                mvfxGpuSim_GetUploadBytes(sim, &bytes) == mvfx_success;
+        bool none = idle && plan.idle;
+        uint32_t passes = none ? 0u : (plan.birthCount == 0 ? 6u : (kills ? 9u : 8u));
+        // The first frame zeroes the device's new buffers in one more.
+        if (right && s > 0 && (s_frames.passes != passes || (bytes == 0) != none))
+        {
+            printf("step %d: %u passes, %u expected, %lld bytes\n", s, s_frames.passes, passes,
+                   (long long)bytes);
+            right = false;
+        }
+        left += none ? 1 : 0;
+        bursts += plan.birthCount > 0 ? 1 : 0;
+        idle = plan.idle;
+    }
+    CHECK(right && left > 20 && bursts == 3, "only the passes with something to do");
     mvfxDestroyGpuSim(sim);
     mvfxDestroyContext(context);
 }
@@ -352,6 +426,8 @@ int main(void)
     mvfxGpu* kernels = NULL;
     CHECK(mvfxCreateGpu(&def, &kernels) == mvfx_success && AwaitReady(&gpu, kernels), "kernels");
     TestUploads(&gpu, kernels);
+    TestPasses(&gpu, kernels, false);
+    TestPasses(&gpu, kernels, true);
     mvfxDestroyGpu(kernels);
     Close(&gpu);
     return s_failures == 0 ? 0 : 1;

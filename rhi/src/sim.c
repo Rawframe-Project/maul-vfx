@@ -506,32 +506,6 @@ void mvfxDestroyGpuSim(mvfxGpuSim* sim)
     mvfxRhiRelease(&allocator, sim, sizeof *sim, alignof(mvfxGpuSim));
 }
 
-mvfxResult mvfxGpuSim_GetParticles(const mvfxGpuSim* sim, int32_t emitter,
-                                   mvfxGpuParticles* particlesOut)
-{
-    if (particlesOut != nullptr)
-    {
-        *particlesOut = (mvfxGpuParticles){0};
-    }
-    if (sim == nullptr || particlesOut == nullptr || emitter < 0 || emitter >= sim->emitterCount)
-    {
-        return mvfx_errorInvalid;
-    }
-    const Emitter* e = &sim->emitters[emitter];
-    *particlesOut = (mvfxGpuParticles){
-        .particles = e->particles[e->current],
-        .statistics = e->statistics,
-        .capacity = e->capacity,
-        .words = e->particleWords,
-        .events = e->writesEvents ? e->events : (mrhiBufferId){0},
-        .eventFirst = e->writesEvents ? mvfxEventFirst(e->capacity) : 0,
-        .eventCapacity = e->writesEvents ? sim->views[emitter].eventCapacity : 0,
-        .links = e->plexus ? e->plexusBuffers[PLEXUS_LINKS] : (mrhiBufferId){0},
-        .linkCapacity = e->plexus ? sim->views[emitter].plexus.maxLinks : 0,
-    };
-    return mvfx_success;
-}
-
 // An emitter's events buffer, or the simulation's word for one that
 // writes none.
 static mrhiBufferId EventsOf(const mvfxGpuSim* sim, const Emitter* emitter)
@@ -581,7 +555,17 @@ MVFX_NODISCARD static bool AddPassesAfter(mvfxGpuSim* sim, Emitter* emitter, int
            (p != PASS_MEASURE || mvfxAddSimPlexusPasses(sim, emitter));
 }
 
-// Adds an emitter's passes: one writing the plan's bytes, one a kernel.
+// Whether an emitter's step runs its pass p: room and the births' scatter
+// where it may take births, their kills where anything may kill one too.
+MVFX_NODISCARD static bool RunsPass(const Emitter* emitter, int32_t p)
+{
+    bool ofBirths = p == PASS_ROOM || p == PASS_KILL || p == PASS_SCATTER_BIRTHS;
+    return !ofBirths || (emitter->bears && (p != PASS_KILL || emitter->birthsMayDie));
+}
+
+// Adds an emitter's passes: one writing the plan's bytes, one a kernel;
+// none for a step that would find it as empty as the step before left it,
+// its buffers known to the frame all the same, since others read them.
 MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
 {
     const mrhiBufferId buffers[BUFFER_COUNT] = {emitter->step,
@@ -604,6 +588,10 @@ MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
     if (events && !mvfxImportEventValues(sim, emitter))
     {
         return false;
+    }
+    if (emitter->idle && emitter->settled)
+    {
+        return true;
     }
     const mrhiResourceId* r = emitter->resources;
     mrhiAccess written[9 + MVFX_MAX_GASES] = {
@@ -641,9 +629,10 @@ MVFX_NODISCARD static bool AddEmitterPasses(mvfxGpuSim* sim, Emitter* emitter)
         def.accessCount = p == PASS_WRITE ? writes : BUFFER_COUNT + 2;
         // Its writes outlive the frame, read by the next step or the host.
         def.neverCull = true;
-        bool added = p == PASS_SPAWN_COPY
-                         ? mvfxAddSpawnCopyPass(sim, emitter)
-                         : mrhiAddPass(sim->device, &def, &emitter->passes[p]) == mrhi_success;
+        bool added = !RunsPass(emitter, p) ||
+                     (p == PASS_SPAWN_COPY
+                          ? mvfxAddSpawnCopyPass(sim, emitter)
+                          : mrhiAddPass(sim->device, &def, &emitter->passes[p]) == mrhi_success);
         added = added && AddPassesAfter(sim, emitter, p, used);
         if (!added)
         {
@@ -712,6 +701,11 @@ static mvfxResult AddStep(mvfxGpuSim* sim, int32_t e)
     }
     mvfxSimFrameNumbers(sim, emitter, &plan);
     emitter->cleared = plan.cleared;
+    // A beam and a liquid keep more than their particles.
+    emitter->idle = plan.idle && !plan.cleared && !emitter->beam && !emitter->liquid;
+    emitter->settled = emitter->settled && emitter->idle;
+    emitter->bears = plan.birthCount > 0 || plan.hostBirthCount > 0 || emitter->spawnSource >= 0;
+    emitter->birthsMayDie = mvfxBirthsMayDie(&sim->views[e], emitter->words);
     // Only a frame's first step: a split frame's lanes are recalled while
     // it is recorded, each as it was added.
     emitter->first = sim->step == 0 && !emitter->zeroed;
@@ -720,7 +714,7 @@ static mvfxResult AddStep(mvfxGpuSim* sim, int32_t e)
     {
         return mvfx_errorState;
     }
-    emitter->added = true;
+    emitter->added = !emitter->settled;
     return mvfx_success;
 }
 
@@ -874,10 +868,12 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
     uint32_t blocks = mvfxScanBlocks(emitter->capacity);
     bool recorded =
         RecordWrites(sim, emitter) && mvfxRecordSpawn(sim, emitter, groups) &&
-        mvfxRecordSimKernel(sim, emitter, PASS_ROOM, mvfx_kernelRoom, 1) &&
+        (!RunsPass(emitter, PASS_ROOM) ||
+         mvfxRecordSimKernel(sim, emitter, PASS_ROOM, mvfx_kernelRoom, 1)) &&
         mvfxRecordSimGrid(sim, emitter) &&
         mvfxRecordSimKernel(sim, emitter, PASS_UPDATE, mvfx_kernelUpdate, groups) &&
-        mvfxRecordSimKernel(sim, emitter, PASS_KILL, mvfx_kernelKillBirths, groups) &&
+        (!RunsPass(emitter, PASS_KILL) ||
+         mvfxRecordSimKernel(sim, emitter, PASS_KILL, mvfx_kernelKillBirths, groups)) &&
         (!emitter->rigid ||
          (emitter->rigidPairs
               ? mvfxRecordSimKernel(sim, emitter, PASS_UNITS, mvfx_kernelRigidPairs, 1)
@@ -889,7 +885,9 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
                                                       emitter->unitGroups))) &&
         mvfxRecordSimKernel(sim, emitter, PASS_REDUCE, mvfx_kernelReduce, blocks) &&
         mvfxRecordSimKernel(sim, emitter, PASS_OFFSETS, mvfx_kernelOffsets, 1) &&
-        mvfxRecordSimKernel(sim, emitter, PASS_SCATTER_BIRTHS, mvfx_kernelScatterBirths, blocks) &&
+        (!RunsPass(emitter, PASS_SCATTER_BIRTHS) ||
+         mvfxRecordSimKernel(sim, emitter, PASS_SCATTER_BIRTHS, mvfx_kernelScatterBirths,
+                             blocks)) &&
         mvfxRecordSimKernel(sim, emitter, PASS_SCATTER, mvfx_kernelScatter, blocks) &&
         mvfxRecordSimContacts(sim, emitter) &&
         (!emitter->contacts ||
@@ -900,6 +898,7 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
         mvfxRecordSimKernel(sim, emitter, PASS_MEASURE, mvfx_kernelMeasure, 1) &&
         mvfxRecordSimPlexus(sim, emitter) && mvfxRecordSimEvents(sim, emitter, blocks);
     emitter->current = recorded ? 1 - emitter->current : emitter->current;
+    emitter->settled = recorded && emitter->idle;
     return recorded;
 }
 
@@ -981,19 +980,5 @@ mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)
     // The host's textures were the frame's.
     sim->hostDepth = (mrhiResourceId){0};
     sim->hostNormals = (mrhiResourceId){0};
-    return mvfx_success;
-}
-
-mvfxResult mvfxGpuSim_GetUploadBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
-{
-    if (bytesOut != nullptr)
-    {
-        *bytesOut = 0;
-    }
-    if (sim == nullptr || bytesOut == nullptr)
-    {
-        return mvfx_errorInvalid;
-    }
-    *bytesOut = (int64_t)sim->uploaded;
     return mvfx_success;
 }

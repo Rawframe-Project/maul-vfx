@@ -403,6 +403,11 @@ extern "C"
         // mvfx_stopAndClear, restarted, or just created): the simulation
         // drops every particle it holds first.
         bool cleared;
+        // Whether nothing lives in the emitter from the plan's start to its
+        // end: every particle it held dies by the start whatever befalls
+        // it, and the plan gives none. A simulation that has taken one such
+        // step holds nothing and may leave out those that follow it.
+        bool idle;
         // Its forces as resolved for the step (the last, when the plan
         // covers several), held over the plan: each particle takes them
         // at its place at the plan's start, each birth at its birth.

@@ -364,6 +364,15 @@ typedef struct Emitter
     bool cleared;
     bool first;
     bool zeroed;
+    // Whether nothing lives in it over the step (mvfxEmitterPlan.idle), and
+    // whether the last step recorded was such a one: its buffers then hold
+    // nothing and its record says so, and its passes are left out.
+    bool idle;
+    bool settled;
+    // Whether the step may give births, and whether anything may kill one
+    // on its way (mvfxBirthsMayDie): the passes only births need.
+    bool bears;
+    bool birthsMayDie;
     // The gases its forces follow: each one's region in the grids buffer
     // that its current faces are copied to (UINT32_MAX for a gas it does
     // not follow), and for the step the first float of the faces copied

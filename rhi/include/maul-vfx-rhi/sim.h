@@ -442,8 +442,13 @@ extern "C"
 
     /// Adds the passes of the context's last step to the frame the host
     /// builds (after mrhiDevice_BeginFrame, before mrhiDevice_CompileFrame): a transfer
-    /// pass and seven compute passes an emitter, four more for one that
-    /// writes events (mvfxGpuParticles). It reads the instance's
+    /// pass and at most eight compute passes an emitter, more for one that
+    /// writes events (mvfxGpuParticles) or has neighbors, contacts, units
+    /// or a liquid. A step that can give no birth leaves out the passes
+    /// only births need. An emitter in which nothing lives
+    /// (mvfxEmitterPlan.idle) adds none from the second such step on: its
+    /// buffers and its record stay as the first left them, empty, and
+    /// nothing is uploaded for it. It reads the instance's
     /// plans, which must stay until mvfxGpuSim_Record. A step whose
     /// instance's grids pass the room the def keeps adds no pass: the
     /// particles stay as they were, the step's plans unsimulated.
@@ -1446,7 +1451,8 @@ extern "C"
     /// 1,104 and its record's 20) and 2,532 one of shallow water (its
     /// numbers' 2,512), its terrain's values (mvfxGridView's bytes) at the
     /// first step and after each change, and 80 a read of it: which the
-    /// device's frameUploadBytes must hold.
+    /// device's frameUploadBytes must hold. An emitter whose passes were
+    /// left out uploads nothing.
     ///
     /// @param sim  The simulation.
     /// @return `mvfx_success`; `mvfx_errorInvalid` for a NULL simulation;

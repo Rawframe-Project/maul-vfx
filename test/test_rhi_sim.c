@@ -481,6 +481,30 @@ static void TestOldDeaths(Gpu* gpu, mvfxGpu* kernels)
     SetStepTicks(STEP_TICKS);
 }
 
+static void TestIdle(Gpu* gpu, mvfxGpu* kernels)
+{
+    // Three bursts with nothing alive between them, on a moving instance,
+    // each death a birth in an emitter that empties later: what the steps
+    // left out would have written is what the next burst finds.
+    static const mvfxBurst burst = {
+        .minCount = 150, .maxCount = 150, .cycles = 3, .interval = 0.3f, .probability = 1};
+    mvfxEmitterDef emitters[2] = {Sprite(), Sprite()};
+    emitters[0].rate = 0.0f;
+    emitters[0].bursts = &burst;
+    emitters[0].burstCount = 1;
+    emitters[0].lifetime = mvfxMakeRangeSource(0.04f, 0.08f);
+    emitters[0].events = mvfx_eventMaskDeath;
+    emitters[0].eventCapacity = 512;
+    emitters[1].rate = 0.0f;
+    emitters[1].burstCount = 0;
+    emitters[1].lifetime = mvfxMakeRangeSource(0.05f, 0.1f);
+    emitters[1].eventSpawn = (mvfxEventSpawn){
+        .enable = true, .kind = mvfx_eventDeath, .minCount = 1, .maxCount = 1, .capacity = 512};
+    Compare(gpu, kernels,
+            &(Run){.emitters = emitters, .emitterCount = 2, .steps = 60, .moving = true},
+            "bursts with nothing alive between them");
+}
+
 static void TestValues(Gpu* gpu, mvfxGpu* kernels)
 {
     // Every value a birth draws: a size between bounds, a colour from a
@@ -1485,6 +1509,7 @@ static void Suite(Gpu* gpu, mvfxGpu* kernels)
     TestCollision(gpu, kernels);
     TestGridColliders(gpu, kernels);
     TestOldDeaths(gpu, kernels);
+    TestIdle(gpu, kernels);
     TestDepth(gpu, kernels);
     TestValues(gpu, kernels);
     TestTurns(gpu, kernels);
