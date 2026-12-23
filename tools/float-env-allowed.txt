@@ -35,6 +35,7 @@ reports a stored count, tick, flag, identity, name or the version, computing no 
     mvfxGetEffectFieldPath
 
 hands over stored or compiled values as they are, copying them, computing no float:
+    mvfxInstance_SetTravel
     mvfxEffect_GetGasView
     mvfxEffect_GetWaterView
     mvfxGrid_GetView
