@@ -171,7 +171,11 @@
         "include": { "name": "^(rhi_|guide_rhi$|sample_gpu$)" },
         "exclude": { "label": "^nightly$" }
       },
-      "environment": { "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation", "GALLIVM_PERF": "nopt" }
+      "environment": {
+        "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation",
+        "VK_KHRONOS_VALIDATION_VALIDATE_SYNC": "true",
+        "GALLIVM_PERF": "nopt"
+      }
     },
     {
       "name": "lavapipe",
@@ -186,8 +190,11 @@
       "name": "linux-rhi-lavapipe",
       "inherits": "lavapipe",
       "configurePreset": "linux-rhi-lavapipe",
-      "description": "Under the Vulkan validation layer, whose messages fail a test.",
-      "environment": { "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation" }
+      "description": "Under the Vulkan validation layer, its synchronization check on, whose messages fail a test.",
+      "environment": {
+        "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation",
+        "VK_KHRONOS_VALIDATION_VALIDATE_SYNC": "true"
+      }
     },
     {
       "name": "linux-rhi-lavapipe-asan",
