@@ -43,7 +43,7 @@ A birth's source age, which its values drawn over the emitter's age read, comes 
 
 Nothing is read back within a step. Every count the step needs on the device (the live count, the room left) lives in buffers the next pass reads, and each emitter's statistics record (live count, bounds, the capacity counts) is left for the host to read back frames later. Bounds are measured as a box per block of the compacted pool, then reduced in one workgroup by a fixed tree, so the result does not depend on which thread finishes first.
 
-Rigid bodies that meet each other solve their pairs colour by colour in one workgroup, as the CPU path solves them in order; that keeps them equal to the CPU path at the cost of using one compute unit.
+Rigid bodies that meet each other solve their pairs colour by colour in one workgroup, a dispatch for each substep or, where many may meet, for each part of one, as the CPU path solves them in order; that keeps them equal to the CPU path at the cost of using one compute unit.
 
 ## Equal within tolerances
 

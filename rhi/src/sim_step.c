@@ -338,18 +338,9 @@ MVFX_NODISCARD static bool RecordWrites(mvfxGpuSim* sim, Emitter* emitter)
     return mrhiPass_End(sim->device, pass) == mrhi_success && recorded;
 }
 
-// Records a kernel's pass over the emitter's buffers.
-bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p, mvfxKernel kernel,
-                         uint32_t groups)
-{
-    static const uint32_t none[4] = {0};
-    return mvfxRecordSimDispatch(sim, emitter, emitter->passes[p],
-                                 mvfxFormOf(&sim->views[emitter - sim->emitters], kernel), groups,
-                                 none);
-}
-
-bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
-                           mvfxKernel kernel, uint32_t groups, const uint32_t root[4])
+// Begins a pass of a kernel over the emitter's buffers.
+MVFX_NODISCARD static bool BeginKernel(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
+                                       mvfxKernel kernel)
 {
     mrhiBinding bindings[BUFFER_COUNT + 2];
     for (int32_t b = 0; b < BUFFER_COUNT; ++b)
@@ -364,13 +355,97 @@ bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId p
                                                    .viewKind = mrhi_texture2d,
                                                    .range = TEXTURE_RANGES[t]};
     }
-    bool recorded =
-        mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-        mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, kernel)) ==
-            mrhi_success &&
-        mrhiPass_SetBindings(sim->device, pass, 0, bindings, BUFFER_COUNT + 2) == mrhi_success &&
-        mrhiPass_SetRootBlock(sim->device, pass, 0, root, 4 * sizeof(uint32_t)) == mrhi_success &&
-        mrhiPass_Dispatch(sim->device, pass, groups, 1, 1) == mrhi_success;
+    return mrhiPass_Begin(sim->device, pass) == mrhi_success &&
+           mrhiPass_SetComputePipeline(sim->device, pass, mvfxSimPipeline(sim, kernel)) ==
+               mrhi_success &&
+           mrhiPass_SetBindings(sim->device, pass, 0, bindings, BUFFER_COUNT + 2) == mrhi_success;
+}
+
+// Records a dispatch of the pass's kernel with these root words.
+MVFX_NODISCARD static bool Dispatch(mvfxGpuSim* sim, mrhiPassId pass, uint32_t groups,
+                                    const uint32_t root[4])
+{
+    return mrhiPass_SetRootBlock(sim->device, pass, 0, root, 4 * sizeof(uint32_t)) ==
+               mrhi_success &&
+           mrhiPass_Dispatch(sim->device, pass, groups, 1, 1) == mrhi_success;
+}
+
+bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p, mvfxKernel kernel,
+                         uint32_t groups)
+{
+    static const uint32_t none[4] = {0};
+    return mvfxRecordSimDispatch(sim, emitter, emitter->passes[p],
+                                 mvfxFormOf(&sim->views[emitter - sim->emitters], kernel), groups,
+                                 none);
+}
+
+bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
+                           mvfxKernel kernel, uint32_t groups, const uint32_t root[4])
+{
+    bool recorded = BeginKernel(sim, emitter, pass, kernel) && Dispatch(sim, pass, groups, root);
+    return mrhiPass_End(sim->device, pass) == mrhi_success && recorded;
+}
+
+// Records a part of a substep for all the emitter's bodies, so many a
+// dispatch.
+MVFX_NODISCARD static bool DispatchBodies(mvfxGpuSim* sim, mrhiPassId pass, uint32_t part,
+                                          uint32_t substep, uint32_t capacity)
+{
+    bool recorded = true;
+    for (uint32_t first = 0; recorded && first < capacity; first += MVFX_RIGID_PART_BODIES)
+    {
+        const uint32_t root[4] = {part, substep, first, first + MVFX_RIGID_PART_BODIES};
+        recorded = Dispatch(sim, pass, 1, root);
+    }
+    return recorded;
+}
+
+// Records a substep of bodies that meet each other part by part.
+MVFX_NODISCARD static bool DispatchParts(mvfxGpuSim* sim, mrhiPassId pass, uint32_t substep,
+                                         uint32_t capacity)
+{
+    // The rounds of each stage (sim/rigid_pairs.wgsl).
+    static const uint32_t rounds[4] = {3, 3, 1, 8};
+    const uint32_t start[4] = {MVFX_RIGID_START, substep, 0, 0};
+    const uint32_t places[4] = {MVFX_RIGID_PLACES, substep, 0, 0};
+    const uint32_t colour[4] = {MVFX_RIGID_COLOUR, substep, 0, 0};
+    const uint32_t end[4] = {MVFX_RIGID_END, substep, 0, 0};
+    bool recorded = Dispatch(sim, pass, 1, start) &&
+                    DispatchBodies(sim, pass, MVFX_RIGID_COUNT, substep, capacity) &&
+                    Dispatch(sim, pass, 1, places) &&
+                    DispatchBodies(sim, pass, MVFX_RIGID_WRITE, substep, capacity) &&
+                    Dispatch(sim, pass, 1, colour);
+    for (uint32_t stage = 0; stage < 4; ++stage)
+    {
+        for (uint32_t round = 0; recorded && round < rounds[stage]; ++round)
+        {
+            const uint32_t root[4] = {MVFX_RIGID_PASS, substep, stage, round};
+            recorded = Dispatch(sim, pass, 1, root);
+        }
+    }
+    return recorded && Dispatch(sim, pass, 1, end);
+}
+
+// Records an emitter's rigid pass: its bodies that meet each other in one
+// workgroup, a dispatch a substep, or a part of one where they may be
+// many: a dispatch that holds a device for long resets its driver.
+MVFX_NODISCARD static bool RecordRigid(mvfxGpuSim* sim, const Emitter* emitter, uint32_t groups)
+{
+    if (!emitter->rigidPairs)
+    {
+        return mvfxRecordSimKernel(sim, emitter, PASS_UNITS, mvfx_kernelRigid, groups);
+    }
+    const mvfxEmitterView* view = &sim->views[emitter - sim->emitters];
+    mrhiPassId pass = emitter->passes[PASS_UNITS];
+    uint32_t capacity = (uint32_t)emitter->capacity;
+    bool whole =
+        (uint64_t)capacity * (uint64_t)view->rigid.maxBodyContacts <= MVFX_RIGID_WHOLE_CONTACTS;
+    bool recorded = BeginKernel(sim, emitter, pass, mvfxFormOf(view, mvfx_kernelRigidPairs));
+    for (uint32_t s = 0; recorded && s < (uint32_t)view->rigid.substeps; ++s)
+    {
+        const uint32_t root[4] = {MVFX_RIGID_WHOLE, s, 0, 0};
+        recorded = whole ? Dispatch(sim, pass, 1, root) : DispatchParts(sim, pass, s, capacity);
+    }
     return mrhiPass_End(sim->device, pass) == mrhi_success && recorded;
 }
 
@@ -393,10 +468,7 @@ MVFX_NODISCARD static bool RecordStep(mvfxGpuSim* sim, Emitter* emitter)
         mvfxRecordSimKernel(sim, emitter, PASS_UPDATE, mvfx_kernelUpdate, groups) &&
         (!RunsPass(emitter, PASS_KILL) ||
          mvfxRecordSimKernel(sim, emitter, PASS_KILL, mvfx_kernelKillBirths, groups)) &&
-        (!emitter->rigid ||
-         (emitter->rigidPairs
-              ? mvfxRecordSimKernel(sim, emitter, PASS_UNITS, mvfx_kernelRigidPairs, 1)
-              : mvfxRecordSimKernel(sim, emitter, PASS_UNITS, mvfx_kernelRigid, groups))) &&
+        (!emitter->rigid || RecordRigid(sim, emitter, groups)) &&
         (!emitter->liquid || mvfxRecordSimLiquid(sim, emitter)) &&
         (!emitter->units ||
          (emitter->selfCollides ? mvfxRecordSimSelf(sim, emitter)

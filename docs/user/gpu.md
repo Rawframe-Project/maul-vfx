@@ -180,7 +180,7 @@ For the same reason a box collider's half sizes and a sphere's radius that an em
 - **Rigid particles beside anything that kills within a step.**
 - **Covers**, the shade of a body's particles on each other ([output](output.md#shade-within-a-body-and-under-it)).
 
-Rigid bodies that meet each other step in one workgroup, as the CPU path solves them in order, so they use one compute unit of the device.
+Rigid bodies that meet each other step in one workgroup, a dispatch for each substep or, where many may meet, for each part of one, as the CPU path solves them in order, so they use one compute unit of the device.
 
 ## Budgets
 

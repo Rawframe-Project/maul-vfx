@@ -311,8 +311,8 @@ struct Step {
 struct Root {
     phase: u32,
     substep: u32,
-    unused0: u32,
-    unused1: u32,
+    first: u32,
+    end: u32,
 }
 
 var<immediate> root: Root;

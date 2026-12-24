@@ -95,6 +95,23 @@ enum
 // The words of a pair contact in the pool (sim/rigid_pairs.wgsl's
 // PAIR_WORDS).
 #define MVFX_RIGID_PAIR_WORDS 18u
+// What a substep's parts hand on (pairStateAt).
+#define MVFX_RIGID_STATE_WORDS 6u
+// What a dispatch of the rigid pairs runs (PART_* in sim/rigid_pairs.wgsl):
+// a substep whole, or its parts, the passes' stages' rounds among them. An
+// emitter whose bodies may hold at most MVFX_RIGID_WHOLE_CONTACTS contacts
+// takes a substep whole; a dispatch of a larger one's finds the pairs of
+// at most MVFX_RIGID_PART_BODIES bodies.
+#define MVFX_RIGID_WHOLE          0u
+#define MVFX_RIGID_START          1u
+#define MVFX_RIGID_COUNT          2u
+#define MVFX_RIGID_PLACES         3u
+#define MVFX_RIGID_WRITE          4u
+#define MVFX_RIGID_COLOUR         5u
+#define MVFX_RIGID_PASS           6u
+#define MVFX_RIGID_END            7u
+#define MVFX_RIGID_WHOLE_CONTACTS 4096u
+#define MVFX_RIGID_PART_BODIES    4096u
 
 // The passes of an emitter's particle contacts (sim_contacts.c), after
 // its scatter: its numbers' write, its radii, its keys, the sort's four

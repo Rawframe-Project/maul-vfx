@@ -391,26 +391,27 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
 // body's candidates' contacts counted, their places in the pool by the
 // bodies' order, then each body's pairs in its candidates' order written
 // (one visit a body each round: lavapipe inlines every call, and the
-// pairs' contacts are the kernel's largest code). Returns the pool's
-// contacts.
-fn pairFind(t: u32, live: u32) -> u32 {
-    if (bodyContacts() == 0u) {
-        return 0u;
-    }
-    let grid = pairLevels(t, live);
+// pairs' contacts are the kernel's largest code). The parts of it the
+// dispatch runs, over its bodies (pairRuns, pairBodies). Returns the
+// pool's contacts, as they were for a part before their places.
+fn pairFind(t: u32, live: u32, grid: PairGrid, before: u32) -> u32 {
     if (grid.count < 2u) {
         return 0u;
     }
+    var pool = before;
     let room = bodyContacts() * grid.count;
     if (t == 0u) {
         _ = atomicExchange(&pairCapped, 0u);
     }
-    var total = 0u;
+    let bodies = pairBodies(live);
     for (var round = 0u; round < 2u; round++) {
-        if (round == 1u) {
-            total = pairUniform(t, pairScan(t, live, 1u, 8u));
+        if (round == 1u && pairRuns(PART_PLACES)) {
+            pool = min(pairUniform(t, pairScan(t, live, 1u, 8u)), room);
         }
-        for (var a = t; a < live; a += PAIR_GROUP) {
+        if (!pairRuns(select(PART_COUNT, PART_WRITE, round == 1u))) {
+            continue;
+        }
+        for (var a = bodies.x + t; a < bodies.y; a += PAIR_GROUP) {
             if (!isEnded(a)) {
                 pairVisit(a, grid, round == 1u, room);
             }
@@ -420,5 +421,5 @@ fn pairFind(t: u32, live: u32) -> u32 {
     if (t == 0u) {
         counts[STATISTICS_RIGID_CANDIDATES] += atomicLoad(&pairCapped);
     }
-    return min(total, room);
+    return pool;
 }
