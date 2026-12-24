@@ -52,16 +52,28 @@
 // seconds.
 #define WARM_WAIT_NS  UINT64_MAX
 #define FRAME_WAIT_NS 20000000000ull
+// The longest a frame may take, in seconds: Windows resets the driver of a
+// card that one dispatch holds for about as long, and every program on it
+// with it. On a card every frame is held to it, the warm-up's too, since
+// its driver compiles a kernel before the frame. A software adapter gets
+// longer and compiles a kernel in the frame that first dispatches it. So a
+// scene of its with a longer frame after the warm-up is run once more, and
+// what the frame takes then counts: a kernel is compiled once.
+#define LONGEST_FRAME          2.0
+#define LONGEST_SOFTWARE_FRAME 3.0
 static uint64_t s_waitNs = WARM_WAIT_NS;
 // Whether the warm-up is over.
 static bool s_warm;
 
-// The longest a frame after the warm-up and after a run's first took, in
-// seconds.
+// The longest a frame took that is held to the bound, in seconds, and of
+// the frames that may have compiled their kernels, so a run shows how far
+// they are from its test's timeout.
 static double s_longestFrame;
-// The longest a frame waited for with the warm-up's wait took, in seconds,
-// so a run shows how far its first frames are from that wait.
-static double s_longestWarmFrame;
+static double s_longestCompiling;
+// The longest frame of the scene that Compare runs, below 0 outside of one.
+static double s_sceneFrame = -1.0;
+// Whether the device's adapter is a software one.
+static bool s_software;
 
 // The ticks a step of the run takes.
 static int64_t s_stepTicks = STEP_TICKS;
@@ -83,7 +95,12 @@ static int Open(Gpu* gpu)
     def.budgets.frameBarriers = 32768u;
     def.budgets.frameCommandBytes = 8u << 20u;
     mrhiAdapterId adapter;
-    return OpenDevice(def, &gpu->instance, &adapter, &gpu->device);
+    int opened = OpenDevice(def, &gpu->instance, &adapter, &gpu->device);
+    mrhiAdapterInfo info;
+    s_software = opened == 0 &&
+                 mrhiAdapter_GetInfo(gpu->instance, adapter, &info) == mrhi_success &&
+                 info.kind == mrhi_adapterSoftware;
+    return opened;
 }
 
 static void Close(Gpu* gpu)
@@ -173,6 +190,17 @@ static bool DidPart(mrhiDevice* device, const char* call, mvfxResult result)
     return result == mvfx_success;
 }
 
+// Counts a frame of so many seconds: to its scene, or outside of one to the
+// frames held to the bound, or to those that may have compiled.
+static void TellFrame(double seconds)
+{
+    bool compiling = s_software && (!s_warm || (s_sceneFrame < 0.0 && s_waitNs == WARM_WAIT_NS));
+    double* longest = compiling             ? &s_longestCompiling
+                      : s_sceneFrame >= 0.0 ? &s_sceneFrame
+                                            : &s_longestFrame;
+    *longest = seconds > *longest ? seconds : *longest;
+}
+
 // Submits the frame recorded and waits for it, its notifications drained. A
 // frame whose wait went through may still have ended in an error, which its
 // notifications say.
@@ -185,11 +213,7 @@ bool Finish(Gpu* gpu)
                             ? mrhiRequest_WaitFrame(gpu->device, token, s_waitNs)
                             : mrhi_success;
     bool done = submitted == mrhi_success && waited == mrhi_success;
-    double* longest = s_waitNs == FRAME_WAIT_NS ? &s_longestFrame : &s_longestWarmFrame;
-    if (Seconds() - start > *longest)
-    {
-        *longest = Seconds() - start;
-    }
+    TellFrame(Seconds() - start);
     if (!done)
     {
         printf("frame: submitted %s, waited %s after %.3f s\n", mrhiGetResultName(submitted),
@@ -2908,7 +2932,8 @@ mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
     return sim;
 }
 
-void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
+// Runs a scene as Compare.
+static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
 {
     mvfxEffectId effect = {0};
     mvfxGpuSim* sim = OpenRun(kernels, run, &effect);
@@ -3265,6 +3290,22 @@ void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
     mvfxDestroyContext(s_context);
 }
 
+void Compare(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* what)
+{
+    s_sceneFrame = 0.0;
+    RunScene(gpu, kernels, run, what);
+    if (s_software && s_warm && s_sceneFrame >= LONGEST_SOFTWARE_FRAME)
+    {
+        printf("  a frame took %.3f s, which may have compiled its kernels: once more\n",
+               s_sceneFrame);
+        s_longestCompiling = s_sceneFrame > s_longestCompiling ? s_sceneFrame : s_longestCompiling;
+        s_sceneFrame = 0.0;
+        RunScene(gpu, kernels, run, what);
+    }
+    s_longestFrame = s_sceneFrame > s_longestFrame ? s_sceneFrame : s_longestFrame;
+    s_sceneFrame = -1.0;
+}
+
 mvfxContext* RunContext(void)
 {
     return s_context;
@@ -3371,8 +3412,10 @@ int RunSuite(SceneSuite suite, const int* suiteFailures)
     s_warm = true;
     s_waitNs = FRAME_WAIT_NS;
     suite(&gpu, kernels);
-    printf("longest frame after the warm-up: %.3f s; with the warm-up's wait: %.3f s\n",
-           s_longestFrame, s_longestWarmFrame);
+    printf("longest frame: %.3f s; of those that may compile their kernels: %.3f s\n",
+           s_longestFrame, s_longestCompiling);
+    CHECK(s_longestFrame < (s_software ? LONGEST_SOFTWARE_FRAME : LONGEST_FRAME),
+          "no frame holds the device for long");
     (void)mrhiDestroyGraphicsPipeline(gpu.device, s_fill);
     (void)mrhiDestroyShader(gpu.device, s_fillShader);
     mvfxDestroyGpu(kernels);

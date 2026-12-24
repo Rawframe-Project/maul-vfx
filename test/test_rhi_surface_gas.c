@@ -687,8 +687,11 @@ static void Meshed(Gpu* gpu, mvfxGpu* kernels, const mvfxGasDef* gas, const doub
     printf("%s\n", what);
     uint32_t whole[MVFX_GPU_SURFACE_MESH_COUNTS] = {0, 0, 0, 0};
     uint32_t counts[MVFX_GPU_SURFACE_MESH_COUNTS] = {0, 0, 0, 0};
-    same = same && SameMesh(gpu, sim, 0.0f, MESH_VERTICES, MESH_INDICES, whole) &&
-           SameMesh(gpu, sim, 0.01f, MESH_VERTICES, MESH_INDICES, counts) &&
+    // The first frame that makes a mesh compiles its kernels on lavapipe.
+    LongFrames(true);
+    same = same && SameMesh(gpu, sim, 0.0f, MESH_VERTICES, MESH_INDICES, whole);
+    LongFrames(false);
+    same = same && SameMesh(gpu, sim, 0.01f, MESH_VERTICES, MESH_INDICES, counts) &&
            SameMesh(gpu, sim, SampleLevel(gas, 1), MESH_VERTICES, MESH_INDICES, counts) &&
            SameMesh(gpu, sim, SampleLevel(gas, -1), MESH_VERTICES, MESH_INDICES, counts) &&
            SameMesh(gpu, sim, gas->surface.reach * gas->surface.radius, MESH_VERTICES, MESH_INDICES,

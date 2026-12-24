@@ -10,8 +10,9 @@ var<workgroup> pairLeft: atomic<u32>;
 var<workgroup> pairColours: atomic<u32>;
 
 // The runs' arrays after the pool's room: each run's first contact, its
-// priority, its colour, its next colour (while colouring), then the
-// entries (body, run) sorted, then (colour, run) sorted.
+// priority, its colour, its next colour (while colouring; then the
+// colours' first places), then the entries (body, run) sorted, then where
+// each run waits (while colouring; then (colour, run) sorted).
 fn runsAt() -> u32 {
     return poolAt(bodyContacts() * params.counts.x);
 }
@@ -59,31 +60,69 @@ fn bodyRunRange(x: u32, runs: u32) -> vec2<u32> {
     return vec2<u32>(sortedFrom(bodyRunsAt(), n, x, 0u), sortedFrom(bodyRunsAt(), n, x + 1u, 0u));
 }
 
+// While colouring, where run r waits, in the room of the runs in colour
+// order: the neighbour whose colour it waits for (NONE for none yet) and
+// that one's place among r's neighbours.
+fn runWaitAt(r: u32) -> u32 {
+    return colourRunsAt() + 2u * r;
+}
+
+// Colour k's first place in the runs in colour order, once they are: in the
+// room of the next colours.
+fn colourStartAt(k: u32) -> u32 {
+    return runNextAt(k);
+}
+
+// Neighbour e of a run, whose bodies' entries are the two ranges.
+fn neighbourAt(ranges: vec4<u32>, e: u32) -> u32 {
+    let first = ranges.y - ranges.x;
+    let entry = select(ranges.z + e - first, ranges.x + e, e < first);
+    return blocks[bodyRunsAt() + 2u * entry + 1u];
+}
+
+// The colours readyColour looks at in a pass over a run's neighbours, a
+// bit each.
+const COLOUR_WORDS: u32 = 8u;
+
 // Whether run r's neighbours before it all have colours, and the least
 // colour none of them has (NONE while one has none), as the core's
-// greedy colouring in descending priority (Jones and Plassmann).
+// greedy colouring in descending priority (Jones and Plassmann). A colour
+// is never taken back, so a waiting run looks only at the neighbour it
+// waits for, then on from there; and it marks the colours taken in one
+// pass. With a pass over all neighbours each round and for each colour, a
+// hundred bodies born at one place held the device for seconds.
 fn readyColour(r: u32, runs: u32) -> u32 {
-    let head = runStartAt(r);
-    let first = blocks[head];
-    let bodies = vec2<u32>(blocks[poolAt(first)], blocks[poolAt(first) + 1u]);
-    for (var colour = 0u; colour <= runs; colour++) {
-        var taken = false;
-        for (var side = 0u; side < 2u; side++) {
-            let range = bodyRunRange(bodies[side], runs);
-            for (var e = range.x; e < range.y; e++) {
-                let s = blocks[bodyRunsAt() + 2u * e + 1u];
-                if (s == r || !runBefore(s, r)) {
-                    continue;
-                }
-                let c = blocks[runColourAt(s)];
-                if (c == NONE) {
-                    return NONE;
-                }
-                taken = taken || c == colour;
+    let waits = runWaitAt(r);
+    let on = blocks[waits];
+    if (on != NONE && blocks[runColourAt(on)] == NONE) {
+        return NONE;
+    }
+    let head = poolAt(blocks[runStartAt(r)]);
+    let ranges =
+        vec4<u32>(bodyRunRange(blocks[head], runs), bodyRunRange(blocks[head + 1u], runs));
+    let neighbours = ranges.y - ranges.x + ranges.w - ranges.z;
+    for (var e = blocks[waits + 1u]; e < neighbours; e++) {
+        let s = neighbourAt(ranges, e);
+        if (s != r && runBefore(s, r) && blocks[runColourAt(s)] == NONE) {
+            blocks[waits] = s;
+            blocks[waits + 1u] = e;
+            return NONE;
+        }
+    }
+    for (var base = 0u; base <= runs; base += 32u * COLOUR_WORDS) {
+        var taken = array<u32, COLOUR_WORDS>();
+        for (var e = 0u; e < neighbours; e++) {
+            let s = neighbourAt(ranges, e);
+            // A colour below base wraps past the pass's.
+            let bit = blocks[runColourAt(s)] - base;
+            if (s != r && bit < 32u * COLOUR_WORDS && runBefore(s, r)) {
+                taken[bit / 32u] |= 1u << (bit % 32u);
             }
         }
-        if (!taken) {
-            return colour;
+        for (var w = 0u; w < COLOUR_WORDS; w++) {
+            if (taken[w] != 0xFFFFFFFFu) {
+                return base + 32u * w + countTrailingZeros(~taken[w]);
+            }
         }
     }
     return NONE;
@@ -120,6 +159,8 @@ fn pairColour(t: u32, pool: u32) -> vec2<u32> {
         blocks[runPriorityAt(r)] =
             pcg4d(vec4<u32>(blocks[infoAt(a) + 2u], blocks[infoAt(b) + 2u], PAIR_SALT, 0u)).x;
         blocks[runColourAt(r)] = NONE;
+        blocks[runWaitAt(r)] = NONE;
+        blocks[runWaitAt(r) + 1u] = 0u;
         blocks[bodyRunsAt() + 4u * r] = a;
         blocks[bodyRunsAt() + 4u * r + 1u] = r;
         blocks[bodyRunsAt() + 4u * r + 2u] = b;
@@ -130,7 +171,8 @@ fn pairColour(t: u32, pool: u32) -> vec2<u32> {
     if (t == 0u) {
         _ = atomicExchange(&pairColours, 0u);
     }
-    loop {
+    // Each round colours a run at least, the first of those left.
+    for (var round = 0u; round <= runs; round++) {
         if (t == 0u) {
             _ = atomicExchange(&pairLeft, 0u);
         }
@@ -163,6 +205,13 @@ fn pairColour(t: u32, pool: u32) -> vec2<u32> {
     }
     pairWait();
     pairSort(t, colourRunsAt(), runs);
+    for (var e = t; e < runs; e += PAIR_GROUP) {
+        let colour = blocks[colourRunsAt() + 2u * e];
+        if (e == 0u || blocks[colourRunsAt() + 2u * e - 2u] != colour) {
+            blocks[colourStartAt(colour)] = e;
+        }
+    }
+    pairWait();
     return vec2<u32>(runs, colours);
 }
 
@@ -174,11 +223,11 @@ fn pairPass(t: u32, stage: u32, round: u32, found: vec3<u32>, h: f32, still: f32
     let colours = found.y;
     let pool = found.z;
     let backward = round % 2u == 1u;
-    let n = powerAbove(runs);
     for (var k = 0u; k < colours; k++) {
         let colour = select(k, colours - 1u - k, backward);
-        let first = sortedFrom(colourRunsAt(), n, colour, 0u);
-        let end = sortedFrom(colourRunsAt(), n, colour + 1u, 0u);
+        // The least colour free is taken, so none between is empty.
+        let first = blocks[colourStartAt(colour)];
+        let end = select(runs, blocks[colourStartAt(colour + 1u)], colour + 1u < colours);
         for (var e = first + t; e < end; e += PAIR_GROUP) {
             let r = blocks[colourRunsAt() + 2u * e + 1u];
             let head = blocks[runStartAt(r)];

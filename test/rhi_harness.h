@@ -297,7 +297,8 @@ void DropFrames(bool dropping);
 // split is counted from its speed.
 bool ReportGases(Gpu* gpu, mvfxGpuSim* sim);
 // Whether frames wait as long as the warm-up's: a run of kernels the
-// warm-up does not compile compiles them at its first frame.
+// warm-up does not compile compiles them at its first frame on a software
+// adapter, and there no such frame outside Compare is held to the bound.
 void LongFrames(bool slow);
 bool ReadBack(Gpu* gpu, const mvfxGpuSim* sim, int32_t emitter);
 // Reads bytes of a buffer from byte first back into out, which holds
