@@ -719,14 +719,13 @@ extern "C"
     /// (mrhiDeviceBudgets' frameCommandBytes, 1 MiB by default, past which
     /// mvfxGpuSim_Record fails). Maul RHI gives a pass its commands in
     /// pieces of 4 KiB. The total is a piece for each pass that
-    /// mvfxGpuSim_GetEmitterPasses, mvfxGpuSim_GetGasPasses and
-    /// mvfxGpuSim_GetWaterPasses count, and more for the pass of rigid
-    /// bodies that meet each other. That one holds a dispatch for each
-    /// substep or, for more than 4,096 contacts of room (the capacity times
-    /// maxBodyContacts), 21 and two more for each further 4,096 bodies of
-    /// its capacity: 68 KiB at 32 substeps of up to 4,096 bodies. A frame of
-    /// an effect with a liquid gas takes them once for each step it splits
-    /// into (mvfxInstance_GetPlanSteps).
+    /// mvfxGpuSim_GetEmitterPasses, mvfxGpuSim_GetGasPasses,
+    /// mvfxGpuSim_GetWaterPasses and mvfxGpuSim_GetCoverPasses count, and more for the pass of
+    /// rigid bodies that meet each other. That one holds a dispatch for each substep or, for more
+    /// than 4,096 contacts of room (the capacity times maxBodyContacts), 21 and two more for each
+    /// further 4,096 bodies of its capacity: 68 KiB at 32 substeps of up to 4,096 bodies. A frame
+    /// of an effect with a liquid gas takes them once for each step it splits into
+    /// (mvfxInstance_GetPlanSteps).
     ///
     /// The passes that other calls add in the frame come beside it, 4 KiB
     /// each: a record or sprite call adds 2, or 11 when it sorts; a ribbon
@@ -814,6 +813,83 @@ extern "C"
     /// @par Thread safety
     /// Safe from any thread.
     MVFX_RHI_API int32_t mvfxGpuSim_GetWaterPasses(const mvfxGpuSim* sim, int32_t water);
+
+    // Where a cover's map goes (mvfxGpuSim_AddCoverMap): the cover, and two
+    // storage buffers of the frame open. `cells` takes size x size words from
+    // byte cellsOffset, a multiple of 4: a cell's depth and its depth times
+    // the body's mean distance, two half floats, the depth in the low bits,
+    // as mvfxInstance_ReadCover writes them as float16. `entry`, another
+    // buffer, takes MVFX_GPU_COVER_ENTRY_BYTES from byte entryOffset, a
+    // multiple of 16, so that maps of many bodies lie in one buffer and their
+    // entries in another. An entry is four times four binary32 values, as
+    // mvfxCoverInfo tells them: the corner less `origin` and 1 (0 for a map
+    // that holds no body, whose cells and places are 0); edgeX and the cells
+    // a side; edgeY and 0; away and 0.
+    typedef struct mvfxGpuCoverMapDef
+    {
+        uint32_t cookie;
+        int32_t cover;
+        mrhiResourceId cells;
+        uint64_t cellsOffset;
+        mrhiResourceId entry;
+        uint64_t entryOffset;
+        // The place in the world the corner is told from: near the view, so
+        // that binary32 holds it.
+        double origin[3];
+    } mvfxGpuCoverMapDef;
+
+// The cookie of a cover map def, which its default sets and
+// mvfxGpuSim_AddCoverMap checks.
+#define MVFX_GPU_COVER_MAP_DEF_COOKIE 0x6D76636Du
+
+// The bytes of a cover map's entry.
+#define MVFX_GPU_COVER_ENTRY_BYTES 64
+
+    /// Returns the default cover map def: cover 0, told from the world's
+    /// origin, no buffers yet.
+    ///
+    /// @return The def, with a valid cookie.
+    /// @par Thread safety
+    /// Safe from any thread.
+    MVFX_RHI_API mvfxGpuCoverMapDef mvfxDefaultGpuCoverMapDef(void);
+
+    /// Adds the passes writing what a cover's whole body leaves of the light
+    /// behind it, for its shadow on the ground, into buffers of the frame
+    /// the host builds: a transfer pass and a compute pass, after the
+    /// step's passes of the frame (mvfxGpuSim_AddPasses) or, without them,
+    /// reading the map the last recorded step left (a map of no body before
+    /// one). mvfxGpuSim_Record records them, and the next
+    /// mvfxGpuSim_AddPasses lets go of those of a frame the host dropped.
+    /// Once a cover a frame. Nothing past the cells and the entry is
+    /// touched; the buffers must hold them.
+    ///
+    /// @param sim  The simulation.
+    /// @param def  Where the map goes, from mvfxDefaultGpuCoverMapDef.
+    /// @return `mvfx_success`; `mvfx_errorInvalid` for a NULL argument, a
+    ///         def without its cookie, a cover out of range, an offset not a
+    ///         multiple of 4 (of 16 for the entry's), a null buffer, one
+    ///         buffer for both, or an origin past 2^52;
+    ///         `mvfx_errorLimit` for a cover written already this frame;
+    ///         `mvfx_errorState` when the device refuses a pass or an
+    ///         import (no frame open); `mvfx_errorBusy` while it is
+    ///         destroyed (a call from its allocator).
+    /// @par Thread safety
+    /// Safe from any thread; the device is used by one thread at a time.
+    MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpuSim_AddCoverMap(mvfxGpuSim* sim,
+                                                                  const mvfxGpuCoverMapDef* def);
+
+    /// Returns the passes an effect's covers add at most to a frame
+    /// (mvfxGpuSim_AddPasses), all of them together and once however many
+    /// steps the frame splits into: one writing their numbers, one emptying
+    /// the maps, one taking the particles' discs, one fitting the maps about
+    /// them, one drawing, one summing the slices and one reading each
+    /// particle's depth, 7 in all.
+    ///
+    /// @param sim  The simulation.
+    /// @return The passes; 0 for a NULL simulation or one without covers.
+    /// @par Thread safety
+    /// Safe from any thread.
+    MVFX_RHI_API int32_t mvfxGpuSim_GetCoverPasses(const mvfxGpuSim* sim);
 
 // A water surface's statistics record, 32-bit words, which its step
 // writes: whether it moves at the step's end (1 or 0) and that end's tick
@@ -1484,7 +1560,9 @@ extern "C"
     /// it or of the mesh bound; 1,124 a surface of waves (its numbers'
     /// 1,104 and its record's 20) and 2,532 one of shallow water (its
     /// numbers' 2,512), its terrain's values (mvfxGridView's bytes) at the
-    /// first step and after each change, and 80 a read of it: which the
+    /// first step and after each change, and 80 a read of it; 1,952 an
+    /// emitter in a cover, 240 more for each cover it is in, and 96 a map
+    /// written for the ground: which the
     /// device's frameUploadBytes must hold. An emitter whose passes were
     /// left out uploads nothing.
     ///
@@ -1502,6 +1580,7 @@ extern "C"
     /// to 16 plain emitters (no neighbors, contacts, plexus, units, rigid
     /// bodies, liquid, events or water surface) take each kernel in one
     /// pass, where one simulation after another takes a pass an emitter.
+    /// The covers of up to 16 simulations share theirs too.
     /// The particles are the same either way. Many small effects cost far
     /// less so, and count less against the device's framePasses; one call
     /// shares passes among a single simulation's emitters too, as

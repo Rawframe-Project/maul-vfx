@@ -44,7 +44,7 @@ mvfxGpuSimDef mvfxDefaultGpuSimDef(void)
      MVFX_FEATURE_EVENT_SPAWN | MVFX_FEATURE_RIBBON | MVFX_FEATURE_BEAM | MVFX_FEATURE_LIGHT |     \
      MVFX_FEATURE_NEIGHBORS | MVFX_FEATURE_STEERING | MVFX_FEATURE_PAIR_FORCE |                    \
      MVFX_FEATURE_CONTACTS | MVFX_FEATURE_PLEXUS | MVFX_FEATURE_UNITS | MVFX_FEATURE_RIGID |       \
-     MVFX_FEATURE_GAS_SPLAT | MVFX_FEATURE_LIQUID | MVFX_FEATURE_WATER)
+     MVFX_FEATURE_GAS_SPLAT | MVFX_FEATURE_LIQUID | MVFX_FEATURE_WATER | MVFX_FEATURE_COVER)
 #define RUN_FORCES    0xFFu
 #define RUN_COLLIDERS 0x1Fu
 
@@ -342,7 +342,7 @@ static mvfxResult CreateParts(mvfxGpuSim* sim, const mvfxGpuSimDef* def, mvfxGpu
                      ? mvfx_success
                      : mvfxSimRefusal(sim);
     }
-    return result;
+    return result == mvfx_success ? mvfxCreateSimCovers(sim) : result;
 }
 
 mvfxResult mvfxCreateGpuSim(const mvfxGpuSimDef* def, mvfxGpuSim** simOut,
@@ -464,6 +464,7 @@ void mvfxDestroyGpuSim(mvfxGpuSim* sim)
     {
         mvfxDestroySimWater(sim, &sim->waters[w]);
     }
+    mvfxDestroySimCovers(sim);
     DestroyBuffer(sim, sim->ownCount);
     DestroyBuffer(sim, sim->ownSort);
     DestroyBuffer(sim, sim->ownDigits);

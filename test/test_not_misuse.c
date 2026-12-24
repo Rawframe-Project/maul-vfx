@@ -509,6 +509,11 @@ static void TestPlans(const Scene* s)
     CHECK(mvfxEffect_GetWaterView(none, s->effect, 0, &waterView) == mvfx_errorInvalid &&
               Zero(&waterView, sizeof waterView),
           "mvfxEffect_GetWaterView");
+    mvfxCoverPlan coverPlan;
+    memset(&coverPlan, 0xEE, sizeof coverPlan);
+    CHECK(mvfxInstance_GetCoverPlan(none, i, 0, &coverPlan) == mvfx_errorInvalid &&
+              Zero(&coverPlan, sizeof coverPlan),
+          "mvfxInstance_GetCoverPlan");
     static mvfxWaterPlan waterPlan;
     memset(&waterPlan, 0xEE, sizeof waterPlan);
     CHECK(mvfxInstance_GetWaterPlan(none, i, 0, &waterPlan) == mvfx_errorInvalid &&

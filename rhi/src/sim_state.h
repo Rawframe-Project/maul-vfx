@@ -16,6 +16,7 @@
 #include "record.h"
 #include "records.h"
 #include "refusal.h"
+#include "sim_cover.h"
 #include "sim_gas.h"
 #include "sim_water.h"
 
@@ -464,6 +465,9 @@ struct mvfxGpuSim
     // Its water surfaces, stepped after every gas.
     int32_t waterCount;
     SimWater waters[MVFX_MAX_WATERS];
+    // Its covers, worked out after the frame's last step (NULL for an effect
+    // without).
+    SimCovers* covers;
     // An effect that splits its steps (one with a liquid gas): its
     // emitters', gases' and surfaces' lanes of each step (sim_lanes.c), NULL for
     // another; the steps of the frame added and the one added or

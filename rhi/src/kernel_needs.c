@@ -155,6 +155,10 @@ static void MarkEmitter(bool* needs, const mvfxEmitterView* view)
     MarkSolvers(needs, view);
     MarkNeighbors(needs, view);
     MarkRecords(needs, view);
+    if (view->cover.covers != 0u)
+    {
+        Mark(needs, mvfx_kernelCoverClear, mvfx_kernelCoverMap);
+    }
     if (view->splatGas >= 0)
     {
         Mark(needs, mvfx_kernelSplatKeys, mvfx_kernelSplatFaces);

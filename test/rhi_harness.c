@@ -2909,6 +2909,8 @@ mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
     }
     effectDef.waters = run->waterCount > 0 ? waters : NULL;
     effectDef.waterCount = run->waterCount;
+    effectDef.covers = run->covers;
+    effectDef.coverCount = run->coverCount;
     effectDef.parameters = run->parameters;
     effectDef.parameterCount = run->parameterCount;
     effectDef.qualityLevels = run->quality;

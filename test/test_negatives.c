@@ -262,6 +262,8 @@ static void TestInstanceIndices(void)
         Refused(mvfxInstance_GetGasStepPlan(x, p, 0, n, &gasPlan), "GetGasStepPlan's step", k);
         Refused(mvfxInstance_GetWaterPlan(x, p, n, &waterPlan), "GetWaterPlan", k);
         Refused(mvfxInstance_GetWaterStepPlan(x, p, n, 0, &waterPlan), "GetWaterStepPlan", k);
+        mvfxCoverPlan coverPlan;
+        Refused(mvfxInstance_GetCoverPlan(x, p, n, &coverPlan), "GetCoverPlan", k);
         Refused(mvfxInstance_GetWaterStepPlan(x, p, 0, n, &waterPlan), "GetWaterStepPlan's step",
                 k);
         Refused(mvfxInstance_SetGasHolds(x, p, n, 0, true), "SetGasHolds", k);

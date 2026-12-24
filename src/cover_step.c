@@ -35,14 +35,7 @@
 #define LEAST_STEP   (-80)
 #define LARGEST_STEP 520
 
-// Whether the light has a direction: away from it, and the map's two
-// edges, unit vectors at right angles that turn with it without a jump but
-// where it passes through the horizon (Duff et al., "Building an
-// Orthonormal Basis, Revisited", 2017, about Y). In binary64 throughout: a
-// place put together again from its parts along them is off by their
-// rounding times its distance from the world's origin.
-MVFX_NODISCARD static bool FrameOf(const mvfxInstance* instance, const mvfxCoverDef* def,
-                                   double axes[3][3])
+bool mvfxCoverAxes(const mvfxInstance* instance, const mvfxCoverDef* def, double axes[3][3])
 {
     double to[3];
     double square = 0.0;
@@ -478,7 +471,7 @@ static void StepCover(mvfxInstance* instance, int32_t c)
     const mvfxEffect* effect = instance->effect;
     const mvfxCoverDef* def = &effect->covers[c];
     mvfxCoverState* state = &instance->covers[c];
-    bool lit = FrameOf(instance, def, state->axes);
+    bool lit = mvfxCoverAxes(instance, def, state->axes);
     int64_t count = 0;
     for (int32_t e = 0; e < effect->emitterCount; ++e)
     {

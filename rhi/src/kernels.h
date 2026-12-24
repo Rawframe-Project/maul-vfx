@@ -34,6 +34,10 @@ typedef enum mvfxContainer
     mvfx_containerWaterSample = 17,
     mvfx_containerGasSample = 18,
     mvfx_containerSurfaceMesh = 19,
+    mvfx_containerCover = 20,
+    mvfx_containerCoverMap = 21,
+    mvfx_containerCoverRead = 22,
+    mvfx_containerCoverCells = 23,
     MVFX_CONTAINER_COUNT
 } mvfxContainer;
 
@@ -251,6 +255,17 @@ typedef enum mvfxKernel
     mvfx_kernelKillCollidingBirths = 126,
     mvfx_kernelScatterCollidingBirths = 127,
     mvfx_kernelEventCollidingWrite = 128,
+    // A cover's map: emptied (cover_cells.wgsl), its emitters' discs, its
+    // frame, the discs drawn (cover.wgsl), its slices summed
+    // (cover_cells.wgsl), the particles' depths read (cover_read.wgsl), and
+    // the map written into a host's buffer (cover_map.wgsl).
+    mvfx_kernelCoverClear = 129,
+    mvfx_kernelCoverDiscs = 130,
+    mvfx_kernelCoverFit = 131,
+    mvfx_kernelCoverDraw = 132,
+    mvfx_kernelCoverSum = 133,
+    mvfx_kernelCoverRead = 134,
+    mvfx_kernelCoverMap = 135,
     MVFX_KERNEL_COUNT
 } mvfxKernel;
 

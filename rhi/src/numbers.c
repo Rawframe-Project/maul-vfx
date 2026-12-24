@@ -350,24 +350,26 @@ void mvfxRecordLivesOf(const mvfxEmitterView* view, mvfxLifeView lives[MVFX_RECO
     }
 }
 
-bool mvfxIsRecordLayout(const mvfxLayoutView* layout)
+// Whether a layout's stride is a multiple of 4 bytes and its fields are
+// covers or none past the last.
+MVFX_NODISCARD static bool IsLayoutUpTo(const mvfxLayoutView* layout, mvfxRecordField last)
 {
     bool written = layout->stride % 4 == 0;
-    for (int32_t f = 0; written && f < layout->fieldCount; ++f)
+    for (const mvfxLayoutField* f = layout->fields; f < layout->fields + layout->fieldCount; ++f)
     {
-        written = layout->fields[f].field <= mvfx_recordMesh;
+        written = written && (f->field <= last || f->field == mvfx_recordCover);
     }
     return written;
 }
 
+bool mvfxIsRecordLayout(const mvfxLayoutView* layout)
+{
+    return IsLayoutUpTo(layout, mvfx_recordMesh);
+}
+
 bool mvfxIsRibbonLayout(const mvfxLayoutView* layout)
 {
-    bool written = layout->stride % 4 == 0;
-    for (int32_t f = 0; written && f < layout->fieldCount; ++f)
-    {
-        written = layout->fields[f].field <= mvfx_recordCorner;
-    }
-    return written;
+    return IsLayoutUpTo(layout, mvfx_recordCorner);
 }
 
 // The pinned head's place in the particles' space, from the plan's in the
@@ -470,11 +472,16 @@ void mvfxSheetNumbers(const mvfxEmitterView* view, const mvfxRibbonSink* sink,
 // Words).
 static void RecordWords(const mvfxAttributeArrays* a, uint32_t* words)
 {
+    uint32_t covers = 0; // A byte each, all ones for one it is not in.
+    for (int32_t c = 0; c < MVFX_MAX_COVERS; ++c)
+    {
+        covers |= (mvfxWordOf(a->cover[c]) & 0xFFu) << (8 * c);
+    }
     const uint32_t head[12] = {
         mvfxWordOf(a->position), mvfxWordOf(a->velocity),    mvfxWordOf(a->serial),
         mvfxWordOf(a->birth),    mvfxWordOf(a->inverseLife), mvfxWordOf(a->size),
         mvfxWordOf(a->color),    mvfxWordOf(a->angle),       mvfxWordOf(a->orientation),
-        mvfxWordOf(a->frame),    mvfxWordOf(a->mesh),        0xFFFFFFFFu};
+        mvfxWordOf(a->frame),    mvfxWordOf(a->mesh),        covers};
     memcpy(words, head, sizeof head);
     for (int32_t i = 0; i < MVFX_MAX_CUSTOM_ATTRIBUTES; ++i)
     {

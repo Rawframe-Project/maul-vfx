@@ -32,7 +32,8 @@ static uint32_t s_together[WORDS];
 // The effects: plain sprites; sprites with a kill rule and colliders;
 // ribbons beside sprites that burst and leave nothing alive for a while;
 // and a source whose deaths give births, which shares no pass, beside an
-// emitter that does.
+// emitter that does. All but the second shade themselves, by one map or
+// two: more of the simulations than share their covers' passes.
 static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
 {
     static const mvfxCollider floor = {
@@ -43,7 +44,9 @@ static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
         .minCount = 40, .maxCount = 40, .cycles = 0, .interval = 0.3f, .probability = 1};
     mvfxEmitterDef plain = Sprite();
     plain.capacity = ROOM;
+    plain.cover.covers = 1;
     mvfxEmitterDef meeting = plain;
+    meeting.cover.covers = 0;
     meeting.killRules = &rule;
     meeting.killRuleCount = 1;
     meeting.colliders = &floor;
@@ -51,6 +54,8 @@ static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
     meeting.collision = (mvfxCollision){.enable = true, .restitution = 0.5f};
     mvfxEmitterDef pair[2] = {plain, plain};
     pair[0].ribbon.ids = mvfx_ribbonOne;
+    pair[0].cover.covers = 0;
+    pair[1].cover.covers = 3;
     pair[1].rate = 0.0f;
     pair[1].bursts = &burst;
     pair[1].burstCount = 1;
@@ -64,12 +69,19 @@ static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
         .enable = true, .kind = mvfx_eventDeath, .minCount = 1, .maxCount = 1, .capacity = 64};
     const mvfxEmitterDef* emitters[EFFECTS] = {&plain, &meeting, pair, family};
     static const int32_t counts[EFFECTS] = {1, 1, 2, 3};
+    static const int32_t maps[EFFECTS] = {1, 0, 2, 1};
+    mvfxCoverDef covers[2] = {mvfxDefaultCoverDef(), mvfxDefaultCoverDef()};
+    covers[1].direction[0] = 1.0f;
+    covers[1].size = 32;
+    covers[1].slices = 16;
     bool made = true;
     for (int32_t e = 0; made && e < EFFECTS; ++e)
     {
         mvfxEffectDef def = mvfxDefaultEffectDef();
         def.emitters = emitters[e];
         def.emitterCount = counts[e];
+        def.covers = maps[e] > 0 ? covers : NULL;
+        def.coverCount = maps[e];
         made = mvfxCreateEffect(context, &def, &effects[e], NULL) == mvfx_success;
     }
     return made;

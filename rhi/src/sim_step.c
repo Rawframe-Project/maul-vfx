@@ -501,6 +501,8 @@ static mvfxResult AddSims(mvfxGpuSim* const* sims, int32_t count, int32_t* refus
         at = s;
         result = AddSim(sims[s]);
     }
+    // The covers take the particles as the last steps leave them.
+    result = result == mvfx_success ? mvfxAddSimCovers(sims, count, &at) : result;
     for (int32_t s = 0; result != mvfx_success && s < count; ++s)
     {
         sims[s]->steps = 0;
@@ -975,7 +977,7 @@ static mvfxResult RecordSims(mvfxGpuSim* const* sims, int32_t count)
     {
         result = RecordSim(sims[s]);
     }
-    return result;
+    return result != mvfx_success || mvfxRecordSimCovers(sims, count) ? result : mvfx_errorState;
 }
 
 mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim)

@@ -77,6 +77,9 @@ mvfxResult mvfxGpuSim_GetCommandBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
     {
         pieces += mvfxGpuSim_GetWaterPasses(sim, w);
     }
+    // Every dispatch of the covers takes its own bindings.
+    pieces +=
+        (int64_t)mvfxGpuSim_GetCoverPasses(sim) * (1 + mvfxSimCoverRecords(sim) / PIECE_RECORDS);
     *bytesOut = PIECE_BYTES * pieces;
     return mvfx_success;
 }

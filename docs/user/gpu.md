@@ -8,6 +8,7 @@
 - [What matches the CPU path](#what-matches-the-cpu-path)
 - [What it does not run](#what-it-does-not-run)
 - [Budgets](#budgets)
+- [Shade on the GPU](#shade-on-the-gpu)
 - [Depth and meshes](#depth-and-meshes)
 
 ## How it fits
@@ -178,7 +179,6 @@ For the same reason a box collider's half sizes and a sphere's radius that an em
 - **Host modules and scene queries**, which are the program's code and its scene, on the CPU.
 - **Contacts beside anything that kills within a step** (kill rules, colliders that kill, an attractor's kill radius), and **contacts beside ribbons and beams**, whose order the CPU path's contacts depend on.
 - **Rigid particles beside anything that kills within a step.**
-- **Covers**, the shade of a body's particles on each other ([output](output.md#shade-within-a-body-and-under-it)).
 
 Rigid bodies that meet each other step in one workgroup, a dispatch for each substep or, where many may meet, for each part of one, as the CPU path solves them in order, so they use one compute unit of the device.
 
@@ -190,7 +190,17 @@ A GPU object holds shaders and pipelines of its device's budgets (`mrhiDeviceBud
 
 A simulation keeps its memory on the device from its creation: each emitter's buffers at its capacity, room for the instance's grids (`hostGridBytes`, sized with `mvfxContext_GetGpuHostGridBytes`) and meshes (`hostMeshBytes`, `mvfxMesh_GetGpuBytes`). A mesh or a grid too large for that room is refused when it is set, not every step after.
 
-An emitter's step adds a few passes, more with neighbors, contacts, units and liquids; a liquid of many substeps and iterations can add thousands. `mvfxGpuSim_GetEmitterPasses`, `mvfxGpuSim_GetGasPasses` and `mvfxGpuSim_GetWaterPasses` give the most each adds, and `mvfxGpuSim_GetUploadBytes` the bytes a frame uploads, and `mvfxGpuSim_GetCommandBytes` those its commands take at most, so a program can size Maul RHI's frame limits (`framePasses`, `frameUploadBytes`, `frameCommandBytes`) to its effects. Commands take 4 KiB a pass, those of the record, ribbon, read, sample and mesh calls beside that number (up to 13 passes a call, the header lists them), but the pass of rigid bodies that meet each other up to 68 KiB at 32 substeps, and more past 4,096 bodies: sixteen such emitters pass Maul RHI's default of 1 MiB, and `mvfxGpuSim_Record` then fails each frame.
+An emitter's step adds a few passes, more with neighbors, contacts, units and liquids; a liquid of many substeps and iterations can add thousands. `mvfxGpuSim_GetEmitterPasses`, `mvfxGpuSim_GetGasPasses`, `mvfxGpuSim_GetWaterPasses` and `mvfxGpuSim_GetCoverPasses` give the most each adds, and `mvfxGpuSim_GetUploadBytes` the bytes a frame uploads, and `mvfxGpuSim_GetCommandBytes` those its commands take at most, so a program can size Maul RHI's frame limits (`framePasses`, `frameUploadBytes`, `frameCommandBytes`) to its effects. Commands take 4 KiB a pass, those of the record, ribbon, read, sample and mesh calls beside that number (up to 13 passes a call, the header lists them), but the pass of rigid bodies that meet each other up to 68 KiB at 32 substeps, and more past 4,096 bodies: sixteen such emitters pass Maul RHI's default of 1 MiB, and `mvfxGpuSim_Record` then fails each frame.
+
+## Shade on the GPU
+
+An effect's covers ([output](output.md#shade-within-a-body-and-under-it)) are worked out once a frame, after its last step, with nothing read back. Each particle's depth is in its words, so the record field `cover` works in every output of the GPU part.
+
+`mvfxGpuSim_AddCoverMap` writes a cover's map for the shadow on the ground into the program's own buffers, each at an offset the program names: a word a cell, the two values that `mvfxInstance_ReadCover` gives as two half floats, and in a second buffer one entry of 64 bytes with the map's corner and edges. So the maps of many bodies can lie in one buffer and their entries in another, and a shader reads them all through two bindings. A program hands the call a place near the view (`origin`), from which the corner is told.
+
+What a cover holds is known before it is made: `size` x `size` x `slices` words of GPU memory, 512 KiB by default, and 20 bytes for each particle of the emitters in it, at their capacities.
+
+A light that turns works in a step of no length too, for a world that stands still. A direction of length 0 turns a cover off: its map is emptied, and its particles' depths are 0.
 
 ## Depth and meshes
 
