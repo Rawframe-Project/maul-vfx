@@ -1497,6 +1497,52 @@ extern "C"
     /// Safe from any thread; the device is used by one thread at a time.
     MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpuSim_Record(mvfxGpuSim* sim);
 
+    /// Adds the passes of several simulations to the frame the host builds,
+    /// as mvfxGpuSim_AddPasses adds one's, their emitters sharing passes: up
+    /// to 16 plain emitters (no neighbors, contacts, plexus, units, rigid
+    /// bodies, liquid, events or water surface) take each kernel in one
+    /// pass, where one simulation after another takes a pass an emitter.
+    /// The particles are the same either way. Many small effects cost far
+    /// less so, and count less against the device's framePasses; one call
+    /// shares passes among a single simulation's emitters too, as
+    /// mvfxGpuSim_AddPasses does. The shared passes come before all others
+    /// it adds. Record passes and reads are added for each simulation after
+    /// it, and all are recorded by one mvfxGpu_RecordSims. Its commands take
+    /// at most what mvfxGpuSim_GetCommandBytes gives for each, summed.
+    ///
+    /// @param gpu         The object the simulations were made with.
+    /// @param sims        The simulations, each once; may be NULL for none.
+    /// @param count       How many.
+    /// @param refusedOut  Receives the index of the simulation that was
+    ///                    refused; -1 on success, for arguments that are
+    ///                    invalid and while one is destroyed. May be NULL.
+    /// @return As mvfxGpuSim_AddPasses, for the first simulation refused,
+    ///         the frame then the host's to drop, since the others' passes
+    ///         may have been added. A device that refuses a shared pass
+    ///         names the simulation whose emitter was the sixteenth of it,
+    ///         or the list's last for a pass of fewer. `mvfx_errorInvalid`
+    ///         also for a NULL object, a negative count, and a simulation
+    ///         that is NULL, named twice or another object's.
+    /// @par Thread safety
+    /// Safe from any thread; the device is used by one thread at a time.
+    MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpu_AddSimPasses(mvfxGpu* gpu,
+                                                                mvfxGpuSim* const* sims,
+                                                                int32_t count, int32_t* refusedOut);
+
+    /// Records what mvfxGpu_AddSimPasses added and the passes added for each
+    /// simulation after it, as mvfxGpuSim_Record does for one.
+    ///
+    /// @param gpu    The object the simulations were made with.
+    /// @param sims   The same simulations in the same order.
+    /// @param count  How many.
+    /// @return As mvfxGpuSim_Record; `mvfx_errorInvalid` as
+    ///         mvfxGpu_AddSimPasses; `mvfx_errorState` also for another list
+    ///         than the passes were added for, where they were shared.
+    /// @par Thread safety
+    /// Safe from any thread; the device is used by one thread at a time.
+    MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpu_RecordSims(mvfxGpu* gpu, mvfxGpuSim* const* sims,
+                                                              int32_t count);
+
     /// Counts the bytes the last mvfxGpuSim_Record uploaded: its step
     /// passes' as it states them, and its record passes' (1,952 a pass,
     /// lights passes' too, 4 for one of an emitter with no particles or

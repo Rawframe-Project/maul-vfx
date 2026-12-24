@@ -464,6 +464,84 @@ static void TestUploads(Gpu* gpu, mvfxGpu* kernels)
     s_water = NULL;
 }
 
+// Twenty simulations stepped by one call: their emitters share each
+// kernel's pass, sixteen at most, and the list is held to its order.
+static void TestShared(Gpu* gpu, mvfxGpu* kernels)
+{
+    enum
+    {
+        COUNT = 20
+    };
+    mvfxContextDef contextDef = mvfxDefaultContextDef();
+    mvfxContext* context = NULL;
+    CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
+    mvfxEmitterDef emitter = Sprite();
+    emitter.capacity = 64;
+    mvfxEffectDef effectDef = mvfxDefaultEffectDef();
+    effectDef.emitters = &emitter;
+    effectDef.emitterCount = 1;
+    mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
+    instanceDef.planned = true;
+    CHECK(mvfxCreateEffect(context, &effectDef, &instanceDef.effect, NULL) == mvfx_success,
+          "effect");
+    mvfxGpuSim* sims[COUNT] = {0};
+    bool made = true;
+    for (int32_t s = 0; made && s < COUNT; ++s)
+    {
+        mvfxGpuSimDef def = mvfxDefaultGpuSimDef();
+        def.gpu = kernels;
+        def.context = context;
+        def.effect = instanceDef.effect;
+        mvfxGpuRefusal refusal;
+        made = mvfxCreateInstance(context, &instanceDef, &def.instance) == mvfx_success &&
+               mvfxCreateGpuSim(&def, &sims[s], &refusal) == mvfx_success;
+    }
+    CHECK(made, "simulations");
+    mrhiFrameDef frame = mrhiDefaultFrameDef();
+    mrhiRequestId token = {0};
+    int32_t refused = 0;
+    bool stepped = made;
+    for (int32_t s = 0; stepped && s < 3; ++s)
+    {
+        stepped = mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+                  mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+                  mvfxGpu_AddSimPasses(kernels, sims, COUNT, &refused) == mvfx_success &&
+                  refused == -1 && mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
+                  mvfxGpu_RecordSims(kernels, sims, COUNT) == mvfx_success &&
+                  mrhiDevice_SubmitFrame(gpu->device, &token) == mrhi_success &&
+                  mrhiRequest_WaitFrame(gpu->device, token, 1000000000ull) == mrhi_success;
+    }
+    printf("%u passes for %d simulations\n", s_frames.passes, (int)COUNT);
+    CHECK(stepped && s_frames.passes == 2 * 8, "two groups of eight passes");
+    // One named twice, one of none, and another order than the passes'.
+    mvfxGpuSim* twice[2] = {sims[0], sims[0]};
+    mvfxGpuSim* none[2] = {sims[0], NULL};
+    CHECK(mvfxGpu_AddSimPasses(kernels, twice, 2, &refused) == mvfx_errorInvalid &&
+              mvfxGpu_AddSimPasses(kernels, none, 2, NULL) == mvfx_errorInvalid &&
+              mvfxGpu_AddSimPasses(NULL, sims, 1, NULL) == mvfx_errorInvalid &&
+              mvfxGpu_AddSimPasses(kernels, sims, -1, NULL) == mvfx_errorInvalid &&
+              mvfxGpu_RecordSims(kernels, twice, 2) == mvfx_errorInvalid &&
+              mvfxGpu_AddSimPasses(kernels, NULL, 0, NULL) == mvfx_success,
+          "lists refused");
+    mvfxGpuSim* turned[COUNT];
+    for (int32_t s = 0; s < COUNT; ++s)
+    {
+        turned[s] = sims[COUNT - 1 - s];
+    }
+    CHECK(mvfxContext_StepTicks(context, STEP_TICKS) == mvfx_success &&
+              mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success &&
+              mvfxGpu_AddSimPasses(kernels, sims, COUNT, &refused) == mvfx_success &&
+              mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
+              mvfxGpu_RecordSims(kernels, turned, COUNT) == mvfx_errorState &&
+              mrhiDevice_DropFrame(gpu->device) == mrhi_success,
+          "another order refused");
+    for (int32_t s = 0; s < COUNT; ++s)
+    {
+        mvfxDestroyGpuSim(sims[s]);
+    }
+    mvfxDestroyContext(context);
+}
+
 static void TestRefusals(void)
 {
     int64_t bytes = -1;
@@ -486,6 +564,7 @@ int main(void)
     TestPasses(&gpu, kernels, false);
     TestPasses(&gpu, kernels, true);
     TestLostClear(&gpu, kernels);
+    TestShared(&gpu, kernels);
     mvfxDestroyGpu(kernels);
     Close(&gpu);
     return s_failures == 0 ? 0 : 1;

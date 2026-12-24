@@ -398,6 +398,8 @@ typedef struct Emitter
     // on its way (mvfxBirthsMayDie): the passes only births need.
     bool bears;
     bool birthsMayDie;
+    // Whether the step's passes are shared with other plain emitters.
+    bool joined;
     // The gases its forces follow: each one's region in the grids buffer
     // that its current faces are copied to (UINT32_MAX for a gas it does
     // not follow), and for the step the first float of the faces copied
@@ -473,6 +475,8 @@ struct mvfxGpuSim
     // Whether it is being destroyed: its changing calls from its
     // allocator meanwhile are refused with mvfx_errorBusy.
     bool ending;
+    // Whether a list of simulations being checked has named it.
+    bool listed;
     // The device's first refusal to make an object while the simulation
     // is made (mvfxRhiRefusal); mvfx_success for none.
     mvfxResult refused;
