@@ -403,6 +403,8 @@ fn pairFind(t: u32, live: u32, grid: PairGrid, before: u32) -> u32 {
     if (t == 0u) {
         _ = atomicExchange(&pairCapped, 0u);
     }
+    // A dispatch that only writes the pairs adds to it at once.
+    workgroupBarrier();
     let bodies = pairBodies(live);
     for (var round = 0u; round < 2u; round++) {
         if (round == 1u && pairRuns(PART_PLACES)) {

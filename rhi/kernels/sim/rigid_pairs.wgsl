@@ -355,8 +355,11 @@ fn pairLive(i: u32) -> bool {
 }
 
 // What a dispatch runs of a substep (root.phase): all of it, for an emitter
-// of few bodies; else one part after the other, so that no dispatch's
-// length grows with more than the bodies: the bodies' start and their
+// of few bodies; else one part after the other, which keeps the search and
+// each pass of many bodies to a dispatch of their own. The colours stay one,
+// whose length still grows with the runs of one body, so hundreds of bodies
+// on one of their emitter may hold the device for seconds (#441): the
+// bodies' start and their
 // grid; the bodies from root.first to root.end, their contacts counted;
 // those contacts' places; the same bodies' pairs written; the colours; round
 // root.end of stage root.first; the end. PAIR_PART_* in sim_state.h.
@@ -483,8 +486,8 @@ fn pairSubstep(t: u32, live: u32, span: vec2<u32>) -> vec3<u32> {
 }
 
 // Rigid pairs: the rigid pass for an emitter whose bodies meet each other,
-// in one workgroup, a dispatch for each substep or for each of its parts,
-// so that none holds the device for long. Before the first, each live
+// in one workgroup, a dispatch for each substep or for each of its parts
+// (pairRuns says what that does not bound). Before the first, each live
 // body's fate cleared and its life's inverse kept; each substep taken by
 // every body; after the last, which has ticks whenever the step has, with
 // sleeping the islands of its pairs settled, then each body's velocity

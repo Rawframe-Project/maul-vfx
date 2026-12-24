@@ -9,7 +9,8 @@
 // ending within the run (pairs' priorities of the bodies' ranks); boxes of
 // sizes apart (the pair grid's levels); a pool too small for them, its
 // contacts past the room dropped and counted; a burst overlapping at one
-// place, each body meeting at most the candidates' cap; capsules by their cores and
+// place, each body meeting at most the candidates' cap; more bodies than one
+// dispatch finds the pairs of; capsules by their cores and
 // hulls as polytopes; sleeping by islands and waking by touch; spheres,
 // capsules and boxes meeting each other with the scene at 2^-40 and
 // density 1e-30, in the lighter body's units.
@@ -175,6 +176,37 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         "spheres born at one place, each meeting the first of those within reach");
 }
 
+// More bodies than one dispatch finds the pairs of (MVFX_RIGID_PART_BODIES,
+// 4,096): 5,000 spheres born in a box, about one in two within another's
+// reach, meeting each other in one substep a step.
+static void TestMany(Gpu* gpu, mvfxGpu* kernels)
+{
+    static const mvfxBurst burst = {
+        .time = 0.0f, .minCount = 5000, .maxCount = 5000, .cycles = 1, .probability = 1.0f};
+    mvfxEmitterDef emitter = Thrown(mvfx_rigidSphere, &s_level, 1);
+    emitter.capacity = 5000;
+    emitter.rate = 0.0f;
+    emitter.bursts = &burst;
+    emitter.burstCount = 1;
+    emitter.shape.kind = mvfx_shapeBox;
+    emitter.shape.halfExtents[0] = 5.0f;
+    emitter.shape.halfExtents[1] = 0.6f;
+    emitter.shape.halfExtents[2] = 5.0f;
+    emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
+    emitter.rigid.substeps = 1;
+    emitter.events = 0;
+    Compare(gpu, kernels,
+            &(Run){.steps = 3,
+                   .least = 5000,
+                   .emitters = &emitter,
+                   .emitterCount = 1,
+                   .colliding = true,
+                   .adopting = true,
+                   .tolerance = 1e-3f,
+                   .mostApart = 20},
+            "more spheres than one dispatch finds the pairs of");
+}
+
 static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
 {
     // Bodies meeting each other with the whole scene's lengths (sizes,
@@ -206,6 +238,7 @@ static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
 static void Suite(Gpu* gpu, mvfxGpu* kernels)
 {
     TestMeeting(gpu, kernels);
+    TestMany(gpu, kernels);
     TestUnits(gpu, kernels);
 }
 

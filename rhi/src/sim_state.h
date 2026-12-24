@@ -110,8 +110,11 @@ enum
 #define MVFX_RIGID_COLOUR         5u
 #define MVFX_RIGID_PASS           6u
 #define MVFX_RIGID_END            7u
-#define MVFX_RIGID_WHOLE_CONTACTS 4096u
-#define MVFX_RIGID_PART_BODIES    4096u
+#define MVFX_RIGID_WHOLE_CONTACTS 4096
+#define MVFX_RIGID_PART_BODIES    4096
+// The parts of a substep that are one dispatch each: the start, the places,
+// the colours, the 15 passes and the end.
+#define MVFX_RIGID_PARTS 19
 
 // The passes of an emitter's particle contacts (sim_contacts.c), after
 // its scatter: its numbers' write, its radii, its keys, the sort's four
@@ -551,6 +554,9 @@ static inline uint64_t mvfxSimStagedBirths(const Emitter* emitter)
 // block 0; or a kernel in a pass of its own with these root words.
 MVFX_NODISCARD bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p,
                                         mvfxKernel kernel, uint32_t groups);
+// Whether a substep of an emitter's bodies that meet each other is one
+// dispatch, not cut into its parts.
+MVFX_NODISCARD bool mvfxRigidWhole(const mvfxEmitterView* view, int32_t capacity);
 MVFX_NODISCARD bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
                                           mvfxKernel kernel, uint32_t groups,
                                           const uint32_t root[4]);

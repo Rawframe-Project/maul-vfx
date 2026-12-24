@@ -2230,6 +2230,30 @@ void DropFrames(bool dropping)
     s_dropping = dropping;
 }
 
+// Records the simulation's passes, its commands held to the bytes
+// mvfxGpuSim_GetCommandBytes gives a step, and a piece for each of the
+// records' passes.
+static mvfxResult RecordCounted(mrhiDevice* device, mvfxGpuSim* sim)
+{
+    mrhiFrameUsage before;
+    mrhiFrameUsage after;
+    int64_t most = 0;
+    int32_t steps = 1;
+    if (mvfxInstance_GetPlanSteps(s_context, s_planned, &steps) != mvfx_success || steps < 1)
+    {
+        steps = 1;
+    }
+    bool counted = mrhiDevice_GetFrameUsage(device, &before) == mrhi_success &&
+                   mvfxGpuSim_GetCommandBytes(sim, &most) == mvfx_success;
+    mvfxResult recorded = mvfxGpuSim_Record(sim);
+    int64_t records = s_layout.index1 != 0 ? (int64_t)4096 * MVFX_GPU_RECORD_PASSES : 0;
+    CHECK(counted && mrhiDevice_GetFrameUsage(device, &after) == mrhi_success &&
+              (int64_t)after.frameCommandBytes - (int64_t)before.frameCommandBytes <=
+                  steps * most + records,
+          "a step's commands within the bytes the simulation gives");
+    return recorded;
+}
+
 bool Simulate(Gpu* gpu, mvfxGpuSim* sim)
 {
     mrhiFrameDef frame = mrhiDefaultFrameDef();
@@ -2252,7 +2276,7 @@ bool Simulate(Gpu* gpu, mvfxGpuSim* sim)
         (records && !AddRecordPasses(sim, device, &fill)) ||
         !Did(device, "mrhiDevice_CompileFrame", mrhiDevice_CompileFrame(device)) ||
         (depth && !RecordDepthPasses(gpu)) || (records && !RecordFill(device, fill)) ||
-        !DidPart(device, "mvfxGpuSim_Record", mvfxGpuSim_Record(sim)))
+        !DidPart(device, "mvfxGpuSim_Record", RecordCounted(device, sim)))
     {
         (void)mrhiDevice_DropFrame(device);
         return false;

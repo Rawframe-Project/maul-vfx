@@ -426,6 +426,11 @@ MVFX_NODISCARD static bool DispatchParts(mvfxGpuSim* sim, mrhiPassId pass, uint3
     return recorded && Dispatch(sim, pass, 1, end);
 }
 
+bool mvfxRigidWhole(const mvfxEmitterView* view, int32_t capacity)
+{
+    return (int64_t)capacity * view->rigid.maxBodyContacts <= MVFX_RIGID_WHOLE_CONTACTS;
+}
+
 // Records an emitter's rigid pass: its bodies that meet each other in one
 // workgroup, a dispatch a substep, or a part of one where they may be
 // many: a dispatch that holds a device for long resets its driver.
@@ -438,8 +443,7 @@ MVFX_NODISCARD static bool RecordRigid(mvfxGpuSim* sim, const Emitter* emitter, 
     const mvfxEmitterView* view = &sim->views[emitter - sim->emitters];
     mrhiPassId pass = emitter->passes[PASS_UNITS];
     uint32_t capacity = (uint32_t)emitter->capacity;
-    bool whole =
-        (uint64_t)capacity * (uint64_t)view->rigid.maxBodyContacts <= MVFX_RIGID_WHOLE_CONTACTS;
+    bool whole = mvfxRigidWhole(view, emitter->capacity);
     bool recorded = BeginKernel(sim, emitter, pass, mvfxFormOf(view, mvfx_kernelRigidPairs));
     for (uint32_t s = 0; recorded && s < (uint32_t)view->rigid.substeps; ++s)
     {
