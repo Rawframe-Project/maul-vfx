@@ -718,14 +718,20 @@ extern "C"
     /// together, for a host to size its device's frame by
     /// (mrhiDeviceBudgets' frameCommandBytes, 1 MiB by default, past which
     /// mvfxGpuSim_Record fails). Maul RHI gives a pass its commands in
-    /// pieces of 4 KiB, so each pass takes one; the pass of rigid bodies
-    /// that meet each other takes more, as it holds a dispatch for each
+    /// pieces of 4 KiB. The total is a piece for each pass that
+    /// mvfxGpuSim_GetEmitterPasses, mvfxGpuSim_GetGasPasses and
+    /// mvfxGpuSim_GetWaterPasses count, and more for the pass of rigid
+    /// bodies that meet each other. That one holds a dispatch for each
     /// substep or, for more than 4,096 contacts of room (the capacity times
     /// maxBodyContacts), 21 and two more for each further 4,096 bodies of
-    /// its capacity: 68 KiB at 32 substeps of up to 4,096 bodies. A frame of an
-    /// effect with a liquid gas takes them once for each step it splits
-    /// into (mvfxInstance_GetPlanSteps). A record, ribbon or read pass
-    /// takes 4 KiB more.
+    /// its capacity: 68 KiB at 32 substeps of up to 4,096 bodies. A frame of
+    /// an effect with a liquid gas takes them once for each step it splits
+    /// into (mvfxInstance_GetPlanSteps).
+    ///
+    /// The passes that other calls add in the frame come beside it, 4 KiB
+    /// each: a record or sprite call adds 2, or 11 when it sorts; a ribbon
+    /// or tube call up to 13; plexus lines up to 4; sheets 3; lights 4; a
+    /// gas's or a water surface's read or samples 2; a gas's surface mesh 6.
     ///
     /// @param sim       The simulation.
     /// @param bytesOut  Receives the bytes; 0 on failure.

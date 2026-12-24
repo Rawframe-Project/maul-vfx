@@ -2230,6 +2230,13 @@ void DropFrames(bool dropping)
     s_dropping = dropping;
 }
 
+// The most passes a call for records adds, a ribbon call's.
+#define RECORD_CALL_PASSES 13
+
+// The steps the frame's splits into: RunScene's instance's, and the most
+// there can be for a suite's own scene, whose instance is not known here.
+static int32_t s_planSteps = MVFX_MAX_PLAN_STEPS;
+
 // Records the simulation's passes, its commands held to the bytes
 // mvfxGpuSim_GetCommandBytes gives a step, and a piece for each of the
 // records' passes.
@@ -2238,18 +2245,13 @@ static mvfxResult RecordCounted(mrhiDevice* device, mvfxGpuSim* sim)
     mrhiFrameUsage before;
     mrhiFrameUsage after;
     int64_t most = 0;
-    int32_t steps = 1;
-    if (mvfxInstance_GetPlanSteps(s_context, s_planned, &steps) != mvfx_success || steps < 1)
-    {
-        steps = 1;
-    }
     bool counted = mrhiDevice_GetFrameUsage(device, &before) == mrhi_success &&
                    mvfxGpuSim_GetCommandBytes(sim, &most) == mvfx_success;
     mvfxResult recorded = mvfxGpuSim_Record(sim);
-    int64_t records = s_layout.index1 != 0 ? (int64_t)4096 * MVFX_GPU_RECORD_PASSES : 0;
+    int64_t records = s_layout.index1 != 0 ? (int64_t)4096 * RECORD_CALL_PASSES : 0;
     CHECK(counted && mrhiDevice_GetFrameUsage(device, &after) == mrhi_success &&
               (int64_t)after.frameCommandBytes - (int64_t)before.frameCommandBytes <=
-                  steps * most + records,
+                  s_planSteps * most + records,
           "a step's commands within the bytes the simulation gives");
     return recorded;
 }
@@ -3110,7 +3112,10 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
         CHECK(mvfxContext_StepTicks(s_context, s_stepTicks) == mvfx_success, "stepped");
         TwinChanged();
         s_waitNs = s_warm && s > 0 ? FRAME_WAIT_NS : WARM_WAIT_NS;
+        CHECK(mvfxInstance_GetPlanSteps(s_context, s_planned, &s_planSteps) == mvfx_success,
+              "the frame's steps");
         same = Simulate(gpu, sim) && ReportGases(gpu, sim) && ReportWaters(gpu, sim);
+        s_planSteps = MVFX_MAX_PLAN_STEPS;
         if (!same)
         {
             printf("step %d: the simulation was not recorded and finished\n", s);

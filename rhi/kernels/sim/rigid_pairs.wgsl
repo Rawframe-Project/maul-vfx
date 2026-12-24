@@ -362,7 +362,7 @@ fn pairLive(i: u32) -> bool {
 // bodies' start and their
 // grid; the bodies from root.first to root.end, their contacts counted;
 // those contacts' places; the same bodies' pairs written; the colours; round
-// root.end of stage root.first; the end. PAIR_PART_* in sim_state.h.
+// root.end of stage root.first; the end. MVFX_RIGID_* in sim_state.h.
 const PART_WHOLE: u32 = 0u;
 const PART_START: u32 = 1u;
 const PART_COUNT: u32 = 2u;

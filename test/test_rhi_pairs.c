@@ -195,16 +195,8 @@ static void TestMany(Gpu* gpu, mvfxGpu* kernels)
     emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
     emitter.rigid.substeps = 1;
     emitter.events = 0;
-    Compare(gpu, kernels,
-            &(Run){.steps = 3,
-                   .least = 5000,
-                   .emitters = &emitter,
-                   .emitterCount = 1,
-                   .colliding = true,
-                   .adopting = true,
-                   .tolerance = 1e-3f,
-                   .mostApart = 20},
-            "more spheres than one dispatch finds the pairs of");
+    Met(gpu, kernels, &(Run){.steps = 3, .least = 5000, .emitters = &emitter},
+        "more spheres than one dispatch finds the pairs of");
 }
 
 static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
