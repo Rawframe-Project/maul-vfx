@@ -6,6 +6,40 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.21.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.20.0...v0.21.0) (2026-12-24)
+
+This release mends the direction of a turbulence that scrolls: its
+pattern now moves along `mvfxNoise.scroll`, as the header always said,
+where it moved the other way. If you set a scroll by eye, turn its sign,
+as below.
+
+**Results change** for every effect whose turbulence scrolls, on the CPU
+path and the GPU part, for particles and gases. An effect without such a
+turbulence gives the bits it gave. The GPU part's tolerances, its kernels
+and Maul RHI's version, 0.41.1, stay as they were.
+
+### Before you upgrade
+
+**Look at each turbulence with a scroll.** A pattern set by eye now goes
+the opposite way. To keep the look you had, turn the sign of each
+component of `noise.scroll`, in code and in effect files. If you had
+already turned the wind's velocity round to make eddies go with it, take
+that back.
+
+The effect file's format stays at version 10, so files need not be
+written again unless you change their scroll. For a file you have only in
+its binary form, make its JSON form with
+`python3 tools/effect_json.py to-json effect.mvfx effect.json`, turn the
+three numbers of `scroll` under the force's `noise`, and write it with
+`python3 tools/effect_json.py --write folder`.
+
+### Fixed
+
+- **Eddies that drift with the wind.** Give a turbulence's `noise.scroll`
+  the wind's velocity, and its eddies go with the air, as a plume's do.
+  The scroll of a ribbon's texture is another field and did not change
+  ([#434](https://github.com/Rawframe-Project/maul-vfx/pull/434)).
+
 ## [0.20.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.19.0...v0.20.0) (2026-12-23)
 
 This release shortens the wait at an effect's first start on a GPU, and
