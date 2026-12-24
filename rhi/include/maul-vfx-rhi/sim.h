@@ -1518,10 +1518,11 @@ extern "C"
     ///                    invalid and while one is destroyed. May be NULL.
     /// @return As mvfxGpuSim_AddPasses, for the first simulation refused,
     ///         the frame then the host's to drop, since the others' passes
-    ///         may have been added; a device that refuses a shared pass
-    ///         names the last simulation. `mvfx_errorInvalid` also for a
-    ///         NULL object, a negative count, and a simulation that is NULL,
-    ///         named twice or another object's.
+    ///         may have been added. A device that refuses a shared pass
+    ///         names the simulation whose emitter was the sixteenth of it,
+    ///         or the list's last for a pass of fewer. `mvfx_errorInvalid`
+    ///         also for a NULL object, a negative count, and a simulation
+    ///         that is NULL, named twice or another object's.
     /// @par Thread safety
     /// Safe from any thread; the device is used by one thread at a time.
     MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpu_AddSimPasses(mvfxGpu* gpu,

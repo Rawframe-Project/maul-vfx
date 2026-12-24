@@ -3,7 +3,8 @@
 //
 // Many simulations stepped by one call, their emitters sharing passes
 // (mvfxGpu_AddSimPasses), beside the same instances each stepped in a
-// frame of its own: the same bits in every particle and every record.
+// frame of its own: the same bits in every particle and every record, also
+// after frames dropped for one simulation of the list that was refused.
 // Skips (77) without an adapter, unless MVFX_RHI_REQUIRED is set.
 
 #include "rhi_harness.h"
@@ -20,6 +21,10 @@
 #define EFFECTS 4
 #define ROOM    256
 #define WORDS   (64 * ROOM)
+
+// Where a list has the simulation that is refused: past a full pass of the
+// emitters before it.
+#define REFUSED 16
 
 static uint32_t s_alone[WORDS];
 static uint32_t s_together[WORDS];
@@ -70,8 +75,9 @@ static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
     return made;
 }
 
-// An instance of an effect and its simulation; NULL on failure.
-static mvfxGpuSim* CreateSim(mvfxGpu* kernels, mvfxContext* context, mvfxEffectId effect, int32_t s)
+// An instance of an effect, given out, and its simulation; NULL on failure.
+static mvfxGpuSim* CreateSim(mvfxGpu* kernels, mvfxContext* context, mvfxEffectId effect, int32_t s,
+                             mvfxInstanceId* instanceOut)
 {
     mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
     instanceDef.effect = effect;
@@ -83,10 +89,54 @@ static mvfxGpuSim* CreateSim(mvfxGpu* kernels, mvfxContext* context, mvfxEffectI
     def.effect = effect;
     mvfxGpuSim* sim = NULL;
     mvfxGpuRefusal refusal;
-    return mvfxCreateInstance(context, &instanceDef, &def.instance) == mvfx_success &&
-                   ReadyFor(&def) && mvfxCreateGpuSim(&def, &sim, &refusal) == mvfx_success
-               ? sim
-               : NULL;
+    bool made = mvfxCreateInstance(context, &instanceDef, &def.instance) == mvfx_success &&
+                ReadyFor(&def) && mvfxCreateGpuSim(&def, &sim, &refusal) == mvfx_success;
+    *instanceOut = def.instance;
+    return made ? sim : NULL;
+}
+
+// A simulation of particles that collide with a depth image, which its
+// instance has and no frame gives it the texture of; NULL on failure.
+static mvfxGpuSim* CreateRefused(mvfxGpu* kernels, mvfxContext* context)
+{
+    static const float orthographic[16] = {0.5f, 0,           0, 0, 0, 0.5f,         0, 0, 0,
+                                           0,    -0.1010101f, 0, 0, 0, -0.01010101f, 1};
+    mvfxEmitterDef emitter = Sprite();
+    emitter.capacity = ROOM;
+    emitter.collision = (mvfxCollision){
+        .enable = true, .enableDepthImage = true, .depthThickness = 0.3f, .depthSamples = 16};
+    mvfxEffectDef def = mvfxDefaultEffectDef();
+    def.emitters = &emitter;
+    def.emitterCount = 1;
+    mvfxEffectId effect;
+    mvfxInstanceId instance;
+    mvfxDepthImage image = Terraces(orthographic, -3.6f, -3.3f, NULL, NULL);
+    image.pixels = NULL;
+    image.byteCount = 0;
+    mvfxGpuSim* sim = mvfxCreateEffect(context, &def, &effect, NULL) == mvfx_success
+                          ? CreateSim(kernels, context, effect, SIMS, &instance)
+                          : NULL;
+    CHECK(sim != NULL && mvfxInstance_SetDepthImage(context, instance, &image) == mvfx_success,
+          "a simulation that needs a depth texture");
+    return sim;
+}
+
+// The step of every simulation with the one refused among them, its index
+// named, and the frame dropped.
+static bool Refuse(Gpu* gpu, mvfxGpu* kernels, mvfxGpuSim* const* sims, mvfxGpuSim* refused)
+{
+    mvfxGpuSim* list[SIMS + 1];
+    for (int32_t s = 0; s <= SIMS; ++s)
+    {
+        list[s] = s == REFUSED ? refused : sims[s < REFUSED ? s : s - 1];
+    }
+    mrhiFrameDef frame = mrhiDefaultFrameDef();
+    int32_t named = -2;
+    bool begun = mrhiDevice_BeginFrame(gpu->device, &frame) == mrhi_success;
+    CHECK(begun && mvfxGpu_AddSimPasses(kernels, list, SIMS + 1, &named) == mvfx_errorState &&
+              named == REFUSED,
+          "the simulation without its depth texture named");
+    return begun && mrhiDevice_DropFrame(gpu->device) == mrhi_success;
 }
 
 // One frame of every simulation's step.
@@ -156,11 +206,13 @@ static void TestTogether(Gpu* gpu, mvfxGpu* kernels)
     static const int32_t counts[EFFECTS] = {1, 1, 2, 3};
     mvfxGpuSim* alone[SIMS] = {0};
     mvfxGpuSim* together[SIMS] = {0};
-    bool made = true;
+    mvfxGpuSim* refused = CreateRefused(kernels, context);
+    bool made = refused != NULL;
     for (int32_t s = 0; made && s < SIMS; ++s)
     {
-        alone[s] = CreateSim(kernels, context, effects[s % EFFECTS], s);
-        together[s] = CreateSim(kernels, context, effects[s % EFFECTS], s);
+        mvfxInstanceId instance;
+        alone[s] = CreateSim(kernels, context, effects[s % EFFECTS], s, &instance);
+        together[s] = CreateSim(kernels, context, effects[s % EFFECTS], s, &instance);
         made = alone[s] != NULL && together[s] != NULL;
     }
     CHECK(made, "simulations");
@@ -173,7 +225,8 @@ static void TestTogether(Gpu* gpu, mvfxGpu* kernels)
         {
             alike = Simulate(gpu, alone[s]);
         }
-        alike = alike && StepTogether(gpu, kernels, together);
+        alike = alike && (step % 10 != 5 || Refuse(gpu, kernels, together, refused)) &&
+                StepTogether(gpu, kernels, together);
         for (int32_t s = 0; alike && step % 13 == 0 && s < SIMS; ++s)
         {
             alike = Alike(gpu, alone[s], together[s], counts[s % EFFECTS], &live);
@@ -185,6 +238,7 @@ static void TestTogether(Gpu* gpu, mvfxGpu* kernels)
     }
     printf("%lld particles compared\n", (long long)live);
     CHECK(alike && live > 5000, "the same bits, a frame each or all in one");
+    mvfxDestroyGpuSim(refused);
     for (int32_t s = 0; s < SIMS; ++s)
     {
         mvfxDestroyGpuSim(alone[s]);
