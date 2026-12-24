@@ -6,6 +6,17 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.21.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.20.0...v0.21.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **forces:** a turbulence's pattern moves along `mvfxNoise.scroll` and no longer against it, on the CPU path and the GPU part, for particles and gases alike. Turn the sign of each component of a scroll you had set by eye, in code and in effect files, to keep the look you had. A turbulence with a scroll of 0 gives the same bits as before.
+
+### Fixed
+
+* **forces:** move a turbulence's pattern along its scroll ([#434](https://github.com/Rawframe-Project/maul-vfx/issues/434)) ([6f231af](https://github.com/Rawframe-Project/maul-vfx/commit/6f231afc01c0394450cf8d3e257dba0ff7af13a4)), closes [#433](https://github.com/Rawframe-Project/maul-vfx/issues/433)
+
 ## [0.20.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.19.0...v0.20.0) (2026-12-23)
 
 This release shortens the wait at an effect's first start on a GPU, and
