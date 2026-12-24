@@ -336,7 +336,8 @@ static bool Near(const float* a, const float* b, float tolerance)
 
 static void TestScroll(void)
 {
-    // The field scrolls: at time t it is at p what it was at p + scroll t.
+    // The field goes with its scroll: what it was at p at first, it is at
+    // p + scroll t at time t.
     mvfxNoise scrolled = s_noise;
     scrolled.scroll[0] = 2.0f;
     scrolled.scroll[2] = -0.5f;
@@ -344,8 +345,8 @@ static void TestScroll(void)
     static const double moved[3] = {1.25 + 2.0 * 1.5, -3.5, 0.375 - 0.5 * 1.5};
     float a[3];
     float b[3];
-    Curls(&scrolled, s_zero, 1.5, p, 1, a);
-    Curls(&s_noise, s_zero, 0.0, moved, 1, b);
+    Curls(&scrolled, s_zero, 1.5, moved, 1, a);
+    Curls(&s_noise, s_zero, 0.0, p, 1, b);
     CHECK(Near(a, b, 1e-6f), "scrolled over time");
 }
 
