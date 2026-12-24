@@ -122,7 +122,7 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
 // reading it back.
 static bool Record(Gpu* gpu, mvfxGpu* kernels, mrhiResourceId words, mrhiRequestId* readback)
 {
-    const mrhiAccess write = {.resource = words, .kind = mrhi_accessStorageWrite};
+    const mrhiAccess write = {.resource = words, .kind = mrhi_accessStorageReadWrite};
     mrhiPassDef hashDef = mrhiDefaultPassDef();
     hashDef.accesses = &write;
     hashDef.accessCount = 1;

@@ -579,13 +579,16 @@ MVFX_NODISCARD static bool WriteNumbers(mvfxGpuSim* sim, mrhiPassId pass, mrhiRe
         written = mvfxUpload(sim->device, &sim->uploaded, pass, step, (uint64_t)first * 4u,
                              emitter->words + first, (uint64_t)emitter->spans.count[s] * 4u);
     }
-    // The sources' block, unchanged from step to step, at the first.
+    // The sources' block, unchanged from step to step, at the first, and
+    // with it the words after it that do change, which are then not written
+    // a second time.
     if (written && !emitter->sourcesWritten)
     {
         written = mvfxUpload(sim->device, &sim->uploaded, pass, step, MVFX_SOURCES_FIRST * 4u,
                              emitter->words + MVFX_SOURCES_FIRST,
                              (MVFX_STEP_WORDS - MVFX_SOURCES_FIRST) * 4u);
         emitter->sourcesWritten = written;
+        return written;
     }
     // The units' frames, which the host's frames change from step to step.
     if (written && emitter->frameCapacity > 0)

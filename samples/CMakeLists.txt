@@ -28,7 +28,7 @@ if(MAUL_VFX_RHI)
         add_test(NAME sample_gpu COMMAND sample_gpu)
         # hygiene: a device test skips without an adapter, unless a cell requires one
         set_tests_properties(sample_gpu PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200
-                             FAIL_REGULAR_EXPRESSION "Validation Error|VUID-"
+                             FAIL_REGULAR_EXPRESSION "Validation Error|VUID-|SYNC-HAZARD"
                              LABELS "sample;integration"
                              ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
         # A value of MVFX_RHI_REQUIRED that names no driver fails it before

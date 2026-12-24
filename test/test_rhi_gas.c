@@ -155,12 +155,10 @@ static bool ReadGpu(Gpu* gpu, const Scene* scene, const mvfxGasRead* read, uint6
                mrhiAddPass(gpu->device, &def, &passes[0]) == mrhi_success &&
                mvfxGpuSim_AddGasRead(scene->sim, &readDef) == mvfx_success;
     def.accesses = &taken;
-    recorded =
-        recorded && mrhiAddPass(gpu->device, &def, &passes[1]) == mrhi_success &&
-        mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
-        mrhiPass_Begin(gpu->device, passes[0]) == mrhi_success &&
-        mrhiPass_ClearBuffer(gpu->device, passes[0], target, 0, MRHI_WHOLE_SIZE) == mrhi_success;
-    // The fill: words of fill bytes over the buffer, cleared first.
+    recorded = recorded && mrhiAddPass(gpu->device, &def, &passes[1]) == mrhi_success &&
+               mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
+               mrhiPass_Begin(gpu->device, passes[0]) == mrhi_success;
+    // The fill: words of fill bytes over the buffer.
     static _Alignas(16) uint8_t fills[1 << 16];
     memset(fills, fill, sizeof fills);
     for (uint64_t at = 0; recorded && at < bytes; at += sizeof fills)
