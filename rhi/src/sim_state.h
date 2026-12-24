@@ -116,6 +116,10 @@ enum
 // the colours, the 15 passes and the end.
 #define MVFX_RIGID_PARTS 19
 
+// How far apart the words lie that the step binds for the events of
+// emitters that write none: the most a device asks of an offset.
+#define MVFX_OWN_EVENTS_STRIDE 256u
+
 // The passes of an emitter's particle contacts (sim_contacts.c), after
 // its scatter: its numbers' write, its radii, its keys, the sort's four
 // radix passes, a projection and its commit for each of the most
@@ -448,9 +452,10 @@ struct mvfxGpuSim
     mrhiBufferId ownCount;
     mrhiBufferId ownSort;
     mrhiBufferId ownDigits;
-    // A word of its own the step binds for the events of an emitter that
-    // writes none; a grid's three of its own the grid passes bind for an
-    // emitter that builds none.
+    // Words of its own the step binds for the events of an emitter that
+    // writes none, one an emitter MVFX_OWN_EVENTS_STRIDE bytes apart, so that
+    // the dispatches of two share nothing written and may overlap; a grid's
+    // three of its own the grid passes bind for an emitter that builds none.
     mrhiBufferId ownEvents;
     mrhiBufferId ownGrid[3];
     // Its gases, stepped after every emitter.

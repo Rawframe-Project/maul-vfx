@@ -392,7 +392,8 @@ mvfxResult mvfxCreateGpuSim(const mvfxGpuSimDef* def, mvfxGpuSim** simOut,
          !CreateBuffer(sim, 4u * MVFX_GPU_RIBBON_COUNTS, mrhi_bufferStorage, &sim->ownCount) ||
          !CreateBuffer(sim, 4, mrhi_bufferStorage, &sim->ownSort) ||
          !CreateBuffer(sim, 4, mrhi_bufferStorage, &sim->ownDigits) ||
-         !CreateBuffer(sim, 4, mrhi_bufferStorage, &sim->ownEvents) ||
+         !CreateBuffer(sim, (uint64_t)(sim->emitterCount + 1) * MVFX_OWN_EVENTS_STRIDE,
+                       mrhi_bufferStorage, &sim->ownEvents) ||
          !CreateBuffer(sim, 4, mrhi_bufferStorage, &sim->ownGrid[0]) ||
          !CreateBuffer(sim, 4, mrhi_bufferStorage, &sim->ownGrid[1]) ||
          !CreateBuffer(sim, 4, mrhi_bufferStorage, &sim->ownGrid[2])))
