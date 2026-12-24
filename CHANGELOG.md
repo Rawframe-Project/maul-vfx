@@ -8,15 +8,48 @@ simulation's results.
 
 ## [0.22.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.0...v0.22.1) (2026-12-24)
 
+**Results change on the CPU path in one case:** rigid particles that meet
+each other, where they have more contacts than `maxBodyContacts` a body
+leaves room for. There, bodies are in other places than in 0.22.0 from the
+first step that drops contacts. An effect whose
+`mvfxEmitterStats.rigidContactsDropped` stays 0 is not concerned, and
+everything else gives the same bits as before. No golden hash of the library
+shows this change, since none of its scenes drops contacts between bodies.
+If you compare results between machines, move them all to 0.22.1 together.
 
-### Fixed
+So the CPU and the GPU now move such bodies alike. The release also makes GPU
+effects of several emitters cheaper.
 
-* **collide:** move bodies past the contact pool as the GPU does ([#446](https://github.com/Rawframe-Project/maul-vfx/issues/446)) ([3356c8f](https://github.com/Rawframe-Project/maul-vfx/commit/3356c8f24f4ec29c4e3edb6a40042b7a190661ec))
+The GPU part's results, the API and effect files (version 10) are as they
+were. The GPU part still builds with Maul RHI 0.42.0.
 
+**Not solved yet:** hundreds of small rigid bodies on one large body of the
+same emitter may still reset the graphics driver on a GPU
+([#441](https://github.com/Rawframe-Project/maul-vfx/issues/441)). What to do
+until then is in the notes of
+[0.22.0](https://github.com/Rawframe-Project/maul-vfx/releases/tag/v0.22.0).
 
 ### Changed
 
-* **gpu:** let one simulation's emitters overlap in a shared pass ([#449](https://github.com/Rawframe-Project/maul-vfx/issues/449)) ([136d0f3](https://github.com/Rawframe-Project/maul-vfx/commit/136d0f37e6bcac3a42e1dbf59151d2bc64b029b8))
+- **GPU effects of several emitters step faster.** Emitters of one simulation
+  waited for each other, though nothing they do hangs on it. A frame of 48
+  effects with three plain emitters each, 256 particles an emitter, took
+  2.4 ms in place of 8.0 ms with births each step on an Apple M5 Pro, and
+  1.6 ms in place of 3.5 ms without. Not measured on Direct3D 12 or Vulkan.
+  A simulation takes 256 bytes more of GPU memory for each emitter, and 252
+  more once
+  ([#449](https://github.com/Rawframe-Project/maul-vfx/pull/449),
+  closes [#445](https://github.com/Rawframe-Project/maul-vfx/issues/445)).
+
+### Fixed
+
+- **Rigid bodies whose contacts pass the pool move alike on the CPU and the
+  GPU.** The CPU path forgot that a body had been touched when the pool had no
+  room for its contacts, and moved it as one that touches nothing. Every release
+  with rigid bodies that meet each other had this. In the library's own test
+  of 100 spheres born at one place, 96 parted from the GPU's in 0.22.0 and 2
+  do now
+  ([#446](https://github.com/Rawframe-Project/maul-vfx/pull/446)).
 
 ## [0.22.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.21.0...v0.22.0) (2026-12-24)
 
