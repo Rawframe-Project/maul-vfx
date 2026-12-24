@@ -187,13 +187,17 @@ static inline bool SameLattice(const mvfxPlannedForce* p, const mvfxForce* def, 
     double place[3];
     FrameBack(f, origin, place);
     bool same = p->octaves == def->noise.octaves && p->gain == def->noise.gain;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        same = same && p->scroll[k] == -def->noise.scroll[k];
+    }
     double frequency = (double)def->noise.frequency;
     for (int32_t o = 0; same && o < p->octaves; ++o)
     {
         same = Near(p->frequency[o], frequency);
         for (int32_t k = 0; k < 3; ++k)
         {
-            double x = (place[k] + (double)def->noise.scroll[k] * time) * frequency;
+            double x = (place[k] - (double)def->noise.scroll[k] * time) * frequency;
             double cell = floor(x);
             same = same && p->cell[o][k] == (uint32_t)(int64_t)cell &&
                    fabs((double)p->fraction[o][k] - (x - cell)) < 1e-4;
