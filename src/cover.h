@@ -54,6 +54,8 @@ typedef struct mvfxCoverState
     double corner[2];
     double nearest;
     double length;
+    // The diameter of the body's widest disc.
+    double widest;
 } mvfxCoverState;
 
 // Whether a cover def is valid in an effect of so many parameters.
