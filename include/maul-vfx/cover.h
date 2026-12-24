@@ -13,7 +13,8 @@
 // an emitter with an opacity of 0 only read: within the map what is between
 // them and the light, beside it 0; nearer the light than the body 0 and
 // behind it the whole of it. What a slice hides comes in over the way of two
-// slices, or of the body's widest particle's width where that is more.
+// slices, or of the body's particles' mean width where that is more, each
+// counted by what it hides.
 
 #ifndef MAUL_VFX_COVER_H
 #define MAUL_VFX_COVER_H

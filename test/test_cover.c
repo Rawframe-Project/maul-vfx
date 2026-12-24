@@ -487,6 +487,44 @@ static void TestReaders(void)
         mvfxDestroyContext(s_context);
     }
 
+    // What hides next to nothing changes next to nothing of the way: beside
+    // one particle a wide one that has nearly faded, or one that has nearly
+    // shrunk away. Shares of the whole, since a wider map tells its middle
+    // apart less finely.
+    static const float sizes[3] = {0.0f, 6.0f, 0.002f};
+    static const float alphas[3] = {0.0f, 0.001f, 0.5f};
+    enum
+    {
+        WAY = 97
+    };
+    float shares[WAY];
+    for (int32_t c = 0; c < 3; ++c)
+    {
+        CHECK(Open(emitters, 2, &cover, false), "opened");
+        Add(0, 0.0, 0.0, 0.0, 1.0f, 0.5f);
+        if (c > 0)
+        {
+            Add(0, 0.0, 0.0, 0.0, sizes[c], alphas[c]);
+        }
+        for (int32_t i = 0; i < WAY; ++i)
+        {
+            Add(1, 0.0, 4.0 - 8.0 * i / (WAY - 1), 0.0, 1.0f, 1.0f);
+        }
+        Step();
+        CHECK(ReadParticles(s_context, s_instance, 1, readers, WAY) == WAY, "readers on the way");
+        float most = 0.0f;
+        for (int32_t i = 0; i < WAY; ++i)
+        {
+            float share = readers[i].cover[0] / readers[WAY - 1].cover[0];
+            most = c > 0 ? fmaxf(most, fabsf(share - shares[i])) : 0.0f;
+            shares[i] = c == 0 ? share : shares[i];
+        }
+        printf("beside one %g wide with an alpha of %g: %.5f of the whole apart\n",
+               (double)sizes[c], (double)alphas[c], (double)most);
+        CHECK(most < 0.01f, "what hides next to nothing changes next to nothing");
+        mvfxDestroyContext(s_context);
+    }
+
     // Readers alone are no body.
     CHECK(Open(emitters, 2, &cover, false), "opened");
     Add(1, 0.0, 0.0, 0.0, 1.0f, 1.0f);
