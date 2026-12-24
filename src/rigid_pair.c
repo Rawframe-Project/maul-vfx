@@ -79,6 +79,10 @@ static void AddPair(const mvfxRigidSolve* s, int32_t a, int32_t b, const mvfxBod
 {
     mvfxEmitterState* state = &s->instance->emitters[s->emitter];
     int64_t room = (int64_t)s->rigid->maxBodyContacts * state->count;
+    // Touched whatever the pool then holds of them, as on the GPU, whose
+    // bodies cannot tell which contacts are dropped before all are counted.
+    s->flags[a] |= list->count > 0 ? MVFX_RIGID_TOUCHED : 0;
+    s->flags[b] |= list->count > 0 ? MVFX_RIGID_TOUCHED : 0;
     mvfxBody bodyA = mvfxLoadBody(s, a);
     mvfxBody bodyB = mvfxLoadBody(s, b);
     for (int32_t i = 0; i < list->count; ++i)
@@ -105,8 +109,6 @@ static void AddPair(const mvfxRigidSolve* s, int32_t a, int32_t b, const mvfxBod
         (void)PairDepth(c, &bodyA, &bodyB, false, ra, rb);
         c->speed = PairSpeed(c, &bodyA, &bodyB, ra, rb);
     }
-    s->flags[a] |= list->count > 0 ? MVFX_RIGID_TOUCHED : 0;
-    s->flags[b] |= list->count > 0 ? MVFX_RIGID_TOUCHED : 0;
 }
 
 // The most levels of the pair grid: bodies' reaches from the smallest to

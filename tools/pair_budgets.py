@@ -24,9 +24,10 @@
 # every scene, or nothing is written and more perturbations are asked for.
 # With the five whole k alone that failed for three scenes. A run that
 # still exceeds a bound calls for more runs or a wider margin here, not an
-# edit of the header. The burst born at one place parts 96 of its 100
-# bodies at every k, as it does on the CPU path alone, so its bound checks
-# its counts, not its places.
+# edit of the header. A scene that parts the same many bodies at every k
+# is no chaos but a difference between the paths: 96 of the 100 spheres born
+# at one place did, until the CPU path marked as touched the bodies whose
+# contacts the pool dropped, as the kernel does.
 #
 # Run it again whenever the kernels' or the core's arithmetic changes, on a
 # machine with lavapipe, through the shared machine's heavy-job limiter:
@@ -159,17 +160,26 @@ def read():
     return scenes, runs, perturbations
 
 
+def settle(scenes, runs, perturbations):
+    found = unsettled(scenes, runs, perturbations)
+    if found:
+        sys.exit("a run is past the bound the others give, take more perturbations or a "
+                 "wider margin:\n  " + "\n  ".join(found))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preset", default="linux-rhi-lavapipe")
-    parser.add_argument("--perturb", type=float, nargs="+", 
+    parser.add_argument("--perturb", type=float, nargs="+",
                         default=[0] + [s * k / 4 for k in range(1, 9) for s in (1, -1)])
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--rewrite", action="store_true")
     args = parser.parse_args()
     if args.rewrite:
-        write(*read())
+        scenes, runs, perturbations = read()
+        settle(scenes, runs, perturbations)
+        write(scenes, runs, perturbations)
         return
     runs = {}
     scenes = []
@@ -191,10 +201,7 @@ def main():
     for scene in scenes:
         counts = [runs[k][scene] for k in args.perturb]
         print(f"{scene}: {counts} -> {bound(max(counts))}")
-    found = unsettled(scenes, runs, args.perturb)
-    if found:
-        sys.exit("a run is past the bound the others give, take more perturbations or a "
-                 "wider margin:\n  " + "\n  ".join(found))
+    settle(scenes, runs, args.perturb)
     if args.write:
         write(scenes, runs, args.perturb)
 
