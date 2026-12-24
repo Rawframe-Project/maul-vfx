@@ -4,8 +4,9 @@
 // Covers, by what a host relies on: the light left a body's particles
 // against the sum over every particle nearer the light, at home and for an
 // instance far away, turned, scaled and lit by a parameter; the ground's
-// map of a body of two emitters; a map that stays still; a body past what
-// a cell holds; and the refusals.
+// map of a body of two emitters; a map that stays still; particles that
+// read a body's cover from anywhere and change nothing of it; a body past
+// what a cell holds; and the refusals.
 
 #include "particles.h"
 #include "test_harness.h"
@@ -390,6 +391,93 @@ static void TestSteadyFrame(void)
 
 // A body with every particle in one place, far past the ceiling: finite,
 // at the ceiling, and read out held.
+static void TestReaders(void)
+{
+    // An emitter that hides nothing beside a cloud lit from above: on a
+    // line down through the cloud, from above it to below it, then far
+    // beside it, far above and far below. The cloud's covers and its map
+    // are the same to the bit with and without them.
+    enum
+    {
+        CLOUD = 1900,
+        LINE = 200,
+        FAR = 4
+    };
+    static const double places[FAR][3] = {
+        {60.0, 0.0, 0.0}, {0.3, 1e9, -0.2}, {0.3, -1e9, -0.2}, {0.0, 0.0, -1e9}};
+    static const double up[3] = {0.0, 1.0, 0.0};
+    mvfxEmitterDef emitters[2] = {Hosted(CLOUD), Hosted(LINE + FAR)};
+    emitters[1].cover.opacity = 0.0f;
+    mvfxCoverDef cover = mvfxDefaultCoverDef();
+    CHECK(Open(emitters, 2, &cover, false), "opened");
+    Fill(0, CLOUD);
+    Step();
+    static float alone[CLOUD];
+    CHECK(ReadParticles(s_context, s_instance, 0, s_particles, MOST) == CLOUD, "the cloud");
+    for (int32_t i = 0; i < CLOUD; ++i)
+    {
+        alone[i] = s_particles[i].cover[0];
+    }
+    mvfxCoverInfo before = Info();
+    for (int32_t i = 0; i < LINE; ++i)
+    {
+        Add(1, 0.3, 6.0 - 12.0 * i / (LINE - 1), -0.2, 1.0f, 1.0f);
+    }
+    for (int32_t i = 0; i < FAR; ++i)
+    {
+        Add(1, places[i][0], places[i][1], places[i][2], 1.0f, 1.0f);
+    }
+    Step();
+    mvfxCoverInfo after = Info();
+    CHECK(ReadParticles(s_context, s_instance, 0, s_particles, MOST) == CLOUD, "the cloud again");
+    bool same = memcmp(&before, &after, sizeof before) == 0;
+    for (int32_t i = 0; i < CLOUD; ++i)
+    {
+        same = same && memcmp(&alone[i], &s_particles[i].cover[0], sizeof alone[i]) == 0;
+    }
+    CHECK(same, "the cloud's covers are its own");
+    static TestParticle readers[LINE + FAR];
+    CHECK(ReadParticles(s_context, s_instance, 1, readers, LINE + FAR) == LINE + FAR, "readers");
+    float whole = readers[LINE + 2].cover[0];
+    s_particles[CLOUD] = readers[LINE - 1];
+    double exact = Exact(s_particles, CLOUD, CLOUD, up);
+    printf("behind the cloud %.4f, by the sum %.4f\n", (double)whole, exact);
+    CHECK(fabs((double)whole - exact) < 0.1 * exact, "the whole cloud's behind it");
+    CHECK(readers[LINE].cover[0] == 0.0f && readers[LINE + 1].cover[0] == 0.0f &&
+              readers[LINE + 3].cover[0] == 0.0f,
+          "none beside it nor before it");
+    float jump = 0.0f;
+    for (int32_t i = 1; i < LINE; ++i)
+    {
+        float more = readers[i].cover[0] - readers[i - 1].cover[0];
+        CHECK(more > -1e-6f, "more the deeper, but for the rounding");
+        jump = fmaxf(jump, more);
+    }
+    CHECK(readers[0].cover[0] == 0.0f && readers[LINE - 1].cover[0] == whole && jump < 0.1f * whole,
+          "from none to the whole without a jump");
+    mvfxDestroyContext(s_context);
+
+    // One particle is a body without a depth along the light.
+    CHECK(Open(emitters, 2, &cover, false), "opened");
+    Add(0, 0.0, 0.0, 0.0, 1.0f, 0.5f);
+    Add(1, 0.0, 0.1, 0.0, 1.0f, 1.0f);
+    Add(1, 0.0, -0.1, 0.0, 1.0f, 1.0f);
+    Step();
+    CHECK(ReadParticles(s_context, s_instance, 1, readers, 2) == 2, "two readers");
+    CHECK(readers[0].cover[0] == 0.0f && fabsf(readers[1].cover[0] - logf(2.0f)) < 0.05f,
+          "before one particle and behind it");
+    mvfxDestroyContext(s_context);
+
+    // Readers alone are no body.
+    CHECK(Open(emitters, 2, &cover, false), "opened");
+    Add(1, 0.0, 0.0, 0.0, 1.0f, 1.0f);
+    Step();
+    CHECK(!Info().filled && ReadParticles(s_context, s_instance, 1, readers, 1) == 1 &&
+              readers[0].cover[0] == 0.0f,
+          "no body, no cover");
+    mvfxDestroyContext(s_context);
+}
+
 static void TestCeiling(void)
 {
     enum
@@ -484,6 +572,7 @@ int main(void)
     TestAgainstTheSum();
     TestGround();
     TestSteadyFrame();
+    TestReaders();
     TestCeiling();
     TestRefusals();
     return s_failures;
