@@ -23,8 +23,8 @@ static const mrhiTextureRange TEXTURE_RANGES[2] = {
     {.mipCount = 1, .layerCount = 1, .aspect = mrhi_aspectDepthOnly},
     {.mipCount = 1, .layerCount = 1, .aspect = mrhi_aspectAll}};
 
-// An emitter's events buffer, or the simulation's word for one that
-// writes none.
+// An emitter's events buffer, or the simulation's words for those that
+// write none.
 static mrhiBufferId EventsOf(const mvfxGpuSim* sim, const Emitter* emitter)
 {
     return emitter->events.index1 != 0 ? emitter->events : sim->ownEvents;
@@ -638,6 +638,12 @@ MVFX_NODISCARD static bool SetKernel(mvfxGpuSim* sim, const Emitter* emitter, mr
     {
         bindings[b] = (mrhiBinding){
             .slot = (uint32_t)b, .resource = emitter->resources[b], .size = MRHI_WHOLE_SIZE};
+    }
+    if (emitter->events.index1 == 0)
+    {
+        bindings[BUFFER_EVENTS].offset =
+            (uint64_t)(emitter - sim->emitters) * MVFX_OWN_EVENTS_STRIDE;
+        bindings[BUFFER_EVENTS].size = 4;
     }
     for (int32_t t = 0; t < 2; ++t)
     {
