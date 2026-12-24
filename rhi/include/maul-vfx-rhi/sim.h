@@ -713,6 +713,34 @@ extern "C"
     /// Safe from any thread.
     MVFX_RHI_API int32_t mvfxGpuSim_GetGasPasses(const mvfxGpuSim* sim, int32_t gas);
 
+    /// Counts the bytes of commands a step takes at most
+    /// (mvfxGpuSim_Record), all its emitters, gases and water surfaces
+    /// together, for a host to size its device's frame by
+    /// (mrhiDeviceBudgets' frameCommandBytes, 1 MiB by default, past which
+    /// mvfxGpuSim_Record fails). Maul RHI gives a pass its commands in
+    /// pieces of 4 KiB. The total is a piece for each pass that
+    /// mvfxGpuSim_GetEmitterPasses, mvfxGpuSim_GetGasPasses and
+    /// mvfxGpuSim_GetWaterPasses count, and more for the pass of rigid
+    /// bodies that meet each other. That one holds a dispatch for each
+    /// substep or, for more than 4,096 contacts of room (the capacity times
+    /// maxBodyContacts), 21 and two more for each further 4,096 bodies of
+    /// its capacity: 68 KiB at 32 substeps of up to 4,096 bodies. A frame of
+    /// an effect with a liquid gas takes them once for each step it splits
+    /// into (mvfxInstance_GetPlanSteps).
+    ///
+    /// The passes that other calls add in the frame come beside it, 4 KiB
+    /// each: a record or sprite call adds 2, or 11 when it sorts; a ribbon
+    /// or tube call up to 13; plexus lines up to 4; sheets 3; lights 4; a
+    /// gas's or a water surface's read or samples 2; a gas's surface mesh 6.
+    ///
+    /// @param sim       The simulation.
+    /// @param bytesOut  Receives the bytes; 0 on failure.
+    /// @return `mvfx_success`; `mvfx_errorInvalid` for a NULL argument.
+    /// @par Thread safety
+    /// Safe from any thread.
+    MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpuSim_GetCommandBytes(const mvfxGpuSim* sim,
+                                                                      int64_t* bytesOut);
+
 // A gas's statistics record, 32-bit words, which its step writes: whether
 // it holds anything at the step's end (a scalar past MVFX_GAS_EMPTY, or for
 // a liquid gas a particle of its emitter's, 1 or 0) and that end's tick

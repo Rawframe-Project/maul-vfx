@@ -13,14 +13,16 @@
 # themselves (MVFX_RHI_PERTURB, rhi_harness.c). Each scene's bound is the
 # most any run parted, times FACTOR, plus SLACK.
 #
-# The margin is how far past the ensemble's largest count a new run may
-# go. In the ensemble the header holds, no count of 10 or more is more
-# than 1.5 times its scene's next largest (the capsules on the floor: 33
-# against 22, the counts ranging from 15 to 33 by k; the others 1.47 or
-# less), and no smaller count is more than 3 above its next (the sleeping
-# boxes: 9 against 6). Times 1.5 plus 4 lets a new perturbation step past
-# the largest as far again as the widest step the ensemble shows, by its
-# ratio for a large count and by a few bodies for a small one. A run that
+# The perturbations lie within 2 2^-20, 16 to 32 units in a place's
+# last place. The counts grow with their size (the boxes on the floor part
+# 63 bodies at k = 1 and 90 at k = 8), so a larger k is a harder shake and
+# no further sample: more runs are taken between, a quarter apart.
+#
+# The margin, FACTOR and SLACK, is how far past the ensemble's largest
+# count a new run may go. What it rests on is checked, not told: the count
+# of every run must lie within the bound that the other runs alone give, for
+# every scene, or nothing is written and more perturbations are asked for.
+# With the five whole k alone that failed for three scenes. A run that
 # still exceeds a bound calls for more runs or a wider margin here, not an
 # edit of the header. The burst born at one place parts 96 of its 100
 # bodies at every k, as it does on the CPU path alone, so its bound checks
@@ -36,9 +38,14 @@
 # --rewrite it runs nothing and writes the header again from the counts it
 # holds, after a change to the margin or to this script's text.
 #
-# usage: pair_budgets.py [--preset PRESET] [--perturb K ...] [--write | --rewrite]
+# --jobs runs several perturbations at once, each on its share of the
+# processors unless LP_NUM_THREADS says how many; the counts do not hang on
+# it.
+#
+# usage: pair_budgets.py [--preset PRESET] [--perturb K ...] [--jobs N] [--write | --rewrite]
 
 import argparse
+import concurrent.futures
 import math
 import os
 import re
@@ -56,10 +63,12 @@ APART = re.compile(r"^(?:\d+: )?\s+particles apart: (\d+) \(at most -?\d+\)$")
 FAIL = re.compile(r"^(?:\d+: )?FAIL: (.+?) \(")
 
 
-def run(preset, k):
+def run(preset, k, jobs):
     """Each scene's bodies apart in one run of rhi_pairs, and the failures
     that are not a bound's."""
-    env = dict(os.environ, MVFX_RHI_PERTURB=str(k))
+    env = dict(os.environ, MVFX_RHI_PERTURB=f"{k:g}")
+    if jobs > 1:
+        env.setdefault("LP_NUM_THREADS", str(max(1, (os.cpu_count() or 1) // jobs)))
     result = subprocess.run(
         ["ctest", "--preset", preset, "-R", "^rhi_pairs$", "--timeout", "3600", "-V"],
         cwd=ROOT, env=env, capture_output=True, text=True)
@@ -85,6 +94,16 @@ def bound(largest):
     return math.ceil(largest * FACTOR) + SLACK
 
 
+def unsettled(scenes, runs, perturbations):
+    """The scenes with a run past the bound the other runs give."""
+    found = []
+    for scene in scenes:
+        counts = sorted(runs[k][scene] for k in perturbations)
+        if len(counts) < 2 or counts[-1] > bound(counts[-2]):
+            found.append(f"{scene}: {counts}")
+    return found
+
+
 def write(scenes, runs, perturbations):
     lines = [
         "// SPDX-License-Identifier: MIT",
@@ -95,7 +114,7 @@ def write(scenes, runs, perturbations):
     ] + ["// " + line for line in textwrap.wrap(
         "rhi_pairs' bound on the bodies each scene parts: the most parted over runs "
         "with the CPU path's adopted places moved by k 2^-20 of themselves, k = " +
-        ", ".join(str(k) for k in perturbations) +
+        ", ".join(f"{k:g}" for k in perturbations) +
         f", times {FACTOR} plus {SLACK} (the tool says why). A bound on chaotic "
         "divergence under perturbation, not a correctness count. Each scene's counts "
         "by k, in that order, come before it.", 73)] + [
@@ -128,7 +147,8 @@ def read():
     with open(HEADER, encoding="utf-8") as f:
         text = f.read()
     prose = re.sub(r"\n// ", " ", text)
-    perturbations = [int(k) for k in re.search(r"k = ([-\d, ]+?), times", prose).group(1).split(", ")]
+    perturbations = [float(k)
+                     for k in re.search(r"k = ([-\d., ]+?), times", prose).group(1).split(", ")]
     runs = {k: {} for k in perturbations}
     scenes = []
     for m in re.finditer(r'// ([\d ]+)\n\s*\{"(.+?)",', text):
@@ -142,7 +162,9 @@ def read():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preset", default="linux-rhi-lavapipe")
-    parser.add_argument("--perturb", type=int, nargs="+", default=[0, 1, -1, 2, -2])
+    parser.add_argument("--perturb", type=float, nargs="+", 
+                        default=[0] + [s * k / 4 for k in range(1, 9) for s in (1, -1)])
+    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--rewrite", action="store_true")
     args = parser.parse_args()
@@ -151,23 +173,28 @@ def main():
         return
     runs = {}
     scenes = []
-    for k in args.perturb:
-        counts, others = run(args.preset, k)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        results = list(pool.map(lambda k: run(args.preset, k, args.jobs), args.perturb))
+    for k, (counts, others) in zip(args.perturb, results):
         if others:
-            sys.exit(f"k = {k}: failures other than a bound's: {'; '.join(others)}")
+            sys.exit(f"k = {k:g}: failures other than a bound's: {'; '.join(others)}")
         if not counts:
-            sys.exit(f"k = {k}: no scene's count in rhi_pairs' output")
+            sys.exit(f"k = {k:g}: no scene's count in rhi_pairs' output")
         for scene in counts:
             if scene not in scenes:
                 scenes.append(scene)
         runs[k] = counts
-        print(f"k = {k}: " + ", ".join(f"{counts[s]}" for s in scenes), flush=True)
+        print(f"k = {k:g}: " + ", ".join(f"{counts[s]}" for s in scenes), flush=True)
     missing = [(k, s) for k in args.perturb for s in scenes if s not in runs[k]]
     if missing:
         sys.exit(f"scenes missing from a run: {missing}")
     for scene in scenes:
         counts = [runs[k][scene] for k in args.perturb]
         print(f"{scene}: {counts} -> {bound(max(counts))}")
+    found = unsettled(scenes, runs, args.perturb)
+    if found:
+        sys.exit("a run is past the bound the others give, take more perturbations or a "
+                 "wider margin:\n  " + "\n  ".join(found))
     if args.write:
         write(scenes, runs, args.perturb)
 

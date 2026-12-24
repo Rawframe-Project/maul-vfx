@@ -1789,7 +1789,7 @@ static float Perturbation(void)
     if (!read)
     {
         const char* k = getenv("MVFX_RHI_PERTURB");
-        share = k != NULL ? (float)atoi(k) * 0x1p-20f : 0.0f;
+        share = k != NULL ? (float)atof(k) * 0x1p-20f : 0.0f;
         read = true;
     }
     return share;
@@ -2230,6 +2230,32 @@ void DropFrames(bool dropping)
     s_dropping = dropping;
 }
 
+// The most passes a call for records adds, a ribbon call's.
+#define RECORD_CALL_PASSES 13
+
+// The steps the frame's splits into: RunScene's instance's, and the most
+// there can be for a suite's own scene, whose instance is not known here.
+static int32_t s_planSteps = MVFX_MAX_PLAN_STEPS;
+
+// Records the simulation's passes, its commands held to the bytes
+// mvfxGpuSim_GetCommandBytes gives a step, and a piece for each of the
+// records' passes.
+static mvfxResult RecordCounted(mrhiDevice* device, mvfxGpuSim* sim)
+{
+    mrhiFrameUsage before;
+    mrhiFrameUsage after;
+    int64_t most = 0;
+    bool counted = mrhiDevice_GetFrameUsage(device, &before) == mrhi_success &&
+                   mvfxGpuSim_GetCommandBytes(sim, &most) == mvfx_success;
+    mvfxResult recorded = mvfxGpuSim_Record(sim);
+    int64_t records = s_layout.index1 != 0 ? (int64_t)4096 * RECORD_CALL_PASSES : 0;
+    CHECK(counted && mrhiDevice_GetFrameUsage(device, &after) == mrhi_success &&
+              (int64_t)after.frameCommandBytes - (int64_t)before.frameCommandBytes <=
+                  s_planSteps * most + records,
+          "a step's commands within the bytes the simulation gives");
+    return recorded;
+}
+
 bool Simulate(Gpu* gpu, mvfxGpuSim* sim)
 {
     mrhiFrameDef frame = mrhiDefaultFrameDef();
@@ -2252,7 +2278,7 @@ bool Simulate(Gpu* gpu, mvfxGpuSim* sim)
         (records && !AddRecordPasses(sim, device, &fill)) ||
         !Did(device, "mrhiDevice_CompileFrame", mrhiDevice_CompileFrame(device)) ||
         (depth && !RecordDepthPasses(gpu)) || (records && !RecordFill(device, fill)) ||
-        !DidPart(device, "mvfxGpuSim_Record", mvfxGpuSim_Record(sim)))
+        !DidPart(device, "mvfxGpuSim_Record", RecordCounted(device, sim)))
     {
         (void)mrhiDevice_DropFrame(device);
         return false;
@@ -3086,7 +3112,10 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
         CHECK(mvfxContext_StepTicks(s_context, s_stepTicks) == mvfx_success, "stepped");
         TwinChanged();
         s_waitNs = s_warm && s > 0 ? FRAME_WAIT_NS : WARM_WAIT_NS;
+        CHECK(mvfxInstance_GetPlanSteps(s_context, s_planned, &s_planSteps) == mvfx_success,
+              "the frame's steps");
         same = Simulate(gpu, sim) && ReportGases(gpu, sim) && ReportWaters(gpu, sim);
+        s_planSteps = MVFX_MAX_PLAN_STEPS;
         if (!same)
         {
             printf("step %d: the simulation was not recorded and finished\n", s);

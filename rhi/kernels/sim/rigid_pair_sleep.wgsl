@@ -110,6 +110,10 @@ fn pairSettle(t: u32, live: u32, found: vec3<u32>, seconds: f32) {
                 let other = select(blocks[head], blocks[head + 1u], blocks[head] == i);
                 least = min(least, blocks[infoAt(other) + 10u]);
             }
+            // On to that one's own label, of the island and no greater, so
+            // that a row of bodies settles in far fewer rounds than it is
+            // long.
+            least = blocks[infoAt(least) + 10u];
             blocks[infoAt(i) + 11u] = least;
             if (least != blocks[infoAt(i) + 10u]) {
                 atomicAdd(&pairWoken, 1u);

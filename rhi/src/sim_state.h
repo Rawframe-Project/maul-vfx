@@ -95,6 +95,26 @@ enum
 // The words of a pair contact in the pool (sim/rigid_pairs.wgsl's
 // PAIR_WORDS).
 #define MVFX_RIGID_PAIR_WORDS 18u
+// What a substep's parts hand on (pairStateAt).
+#define MVFX_RIGID_STATE_WORDS 6u
+// What a dispatch of the rigid pairs runs (PART_* in sim/rigid_pairs.wgsl):
+// a substep whole, or its parts, the passes' stages' rounds among them. An
+// emitter whose bodies may hold at most MVFX_RIGID_WHOLE_CONTACTS contacts
+// takes a substep whole; a dispatch of a larger one's finds the pairs of
+// at most MVFX_RIGID_PART_BODIES bodies.
+#define MVFX_RIGID_WHOLE          0u
+#define MVFX_RIGID_START          1u
+#define MVFX_RIGID_COUNT          2u
+#define MVFX_RIGID_PLACES         3u
+#define MVFX_RIGID_WRITE          4u
+#define MVFX_RIGID_COLOUR         5u
+#define MVFX_RIGID_PASS           6u
+#define MVFX_RIGID_END            7u
+#define MVFX_RIGID_WHOLE_CONTACTS 4096
+#define MVFX_RIGID_PART_BODIES    4096
+// The parts of a substep that are one dispatch each: the start, the places,
+// the colours, the 15 passes and the end.
+#define MVFX_RIGID_PARTS 19
 
 // The passes of an emitter's particle contacts (sim_contacts.c), after
 // its scatter: its numbers' write, its radii, its keys, the sort's four
@@ -511,10 +531,32 @@ static inline mrhiComputePipelineId mvfxSimPipeline(const mvfxGpuSim* sim, mvfxK
     return sim->needs[kernel] ? mvfxGpuPipeline(sim->gpu, kernel) : (mrhiComputePipelineId){0};
 }
 
-// Records a kernel's pass p over an emitter's buffers (sim.c), its root
+// The bytes of an emitter's births; of the host records its births buffer
+// holds after them; and the first byte of the plan's births staged after
+// those for an emitter that spawns from events (its births are merged with
+// the event births into the births' room).
+static inline uint64_t mvfxSimBirthBytes(const Emitter* emitter)
+{
+    return 2u * (uint64_t)emitter->capacity * sizeof(mvfxPlannedBirth);
+}
+
+static inline uint64_t mvfxSimHostRecordBytes(const Emitter* emitter)
+{
+    return (uint64_t)emitter->hostRecords * MVFX_HOST_BIRTH_WORDS * 4u;
+}
+
+static inline uint64_t mvfxSimStagedBirths(const Emitter* emitter)
+{
+    return mvfxSimBirthBytes(emitter) + mvfxSimHostRecordBytes(emitter);
+}
+
+// Records a kernel's pass p over an emitter's buffers (sim_step.c), its root
 // block 0; or a kernel in a pass of its own with these root words.
 MVFX_NODISCARD bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p,
                                         mvfxKernel kernel, uint32_t groups);
+// Whether a substep of an emitter's bodies that meet each other is one
+// dispatch, not cut into its parts.
+MVFX_NODISCARD bool mvfxRigidWhole(const mvfxEmitterView* view, int32_t capacity);
 MVFX_NODISCARD bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
                                           mvfxKernel kernel, uint32_t groups,
                                           const uint32_t root[4]);
