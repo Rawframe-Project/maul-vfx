@@ -457,16 +457,73 @@ static void TestReaders(void)
           "from none to the whole without a jump");
     mvfxDestroyContext(s_context);
 
-    // One particle is a body without a depth along the light.
-    CHECK(Open(emitters, 2, &cover, false), "opened");
-    Add(0, 0.0, 0.0, 0.0, 1.0f, 0.5f);
-    Add(1, 0.0, 0.1, 0.0, 1.0f, 1.0f);
-    Add(1, 0.0, -0.1, 0.0, 1.0f, 1.0f);
-    Step();
-    CHECK(ReadParticles(s_context, s_instance, 1, readers, 2) == 2, "two readers");
-    CHECK(readers[0].cover[0] == 0.0f && fabsf(readers[1].cover[0] - logf(2.0f)) < 0.05f,
-          "before one particle and behind it");
-    mvfxDestroyContext(s_context);
+    // Bodies without a depth of their own along the light, one particle and
+    // two nearly level, are as deep as a particle is wide.
+    for (int32_t count = 1; count <= 2; ++count)
+    {
+        enum
+        {
+            PAST = 49
+        };
+        CHECK(Open(emitters, 2, &cover, false), "opened");
+        for (int32_t i = 0; i < count; ++i)
+        {
+            Add(0, 0.0, 1e-5 * i, 0.0, 1.0f, 0.5f);
+        }
+        for (int32_t i = 0; i < PAST; ++i)
+        {
+            Add(1, 0.0, 0.6 - 1.2 * i / (PAST - 1), 0.0, 1.0f, 1.0f);
+        }
+        Step();
+        CHECK(ReadParticles(s_context, s_instance, 1, readers, PAST) == PAST, "readers past it");
+        float all = readers[PAST - 1].cover[0];
+        CHECK(readers[0].cover[0] == 0.0f && fabsf(all - (float)count * logf(2.0f)) < 0.05f,
+              "before a thin body and behind it");
+        for (int32_t i = 1; i < PAST; ++i)
+        {
+            float more = readers[i].cover[0] - readers[i - 1].cover[0];
+            CHECK(more > -1e-6f && more < 0.1f * all, "through a thin body without a jump");
+        }
+        mvfxDestroyContext(s_context);
+    }
+
+    // What hides next to nothing changes next to nothing of the way: beside
+    // one particle a wide one that has nearly faded, or one that has nearly
+    // shrunk away. Shares of the whole, since a wider map tells its middle
+    // apart less finely.
+    static const float sizes[3] = {0.0f, 6.0f, 0.002f};
+    static const float alphas[3] = {0.0f, 0.001f, 0.5f};
+    enum
+    {
+        WAY = 97
+    };
+    float shares[WAY];
+    for (int32_t c = 0; c < 3; ++c)
+    {
+        CHECK(Open(emitters, 2, &cover, false), "opened");
+        Add(0, 0.0, 0.0, 0.0, 1.0f, 0.5f);
+        if (c > 0)
+        {
+            Add(0, 0.0, 0.0, 0.0, sizes[c], alphas[c]);
+        }
+        for (int32_t i = 0; i < WAY; ++i)
+        {
+            Add(1, 0.0, 4.0 - 8.0 * i / (WAY - 1), 0.0, 1.0f, 1.0f);
+        }
+        Step();
+        CHECK(ReadParticles(s_context, s_instance, 1, readers, WAY) == WAY, "readers on the way");
+        float most = 0.0f;
+        for (int32_t i = 0; i < WAY; ++i)
+        {
+            float share = readers[i].cover[0] / readers[WAY - 1].cover[0];
+            most = c > 0 ? fmaxf(most, fabsf(share - shares[i])) : 0.0f;
+            shares[i] = c == 0 ? share : shares[i];
+        }
+        printf("beside one %g wide with an alpha of %g: %.5f of the whole apart\n",
+               (double)sizes[c], (double)alphas[c], (double)most);
+        CHECK(most < 0.01f, "what hides next to nothing changes next to nothing");
+        mvfxDestroyContext(s_context);
+    }
 
     // Readers alone are no body.
     CHECK(Open(emitters, 2, &cover, false), "opened");

@@ -394,59 +394,70 @@ static float CoverAt(const uint32_t* map, int32_t size, const Drawn* drawn)
     return fmaxf(sum, 0.0f) / MVFX_COVER_UNITS;
 }
 
-// The depth between a disc that only reads and the light: as CoverAt's,
-// with the body's slices going on past its ends, none before the first and
-// all of it past the last. So it goes to 0 over the slice before the body
-// and to the whole over the one after it, without a jump.
+// A slice's units at a place between four cells' middles.
+static float LevelAt(const uint32_t* at, int32_t size, float across, float down)
+{
+    float above = (1.0f - across) * (float)at[0] + across * (float)at[1];
+    float below = (1.0f - across) * (float)at[size] + across * (float)at[size + 1];
+    return (1.0f - down) * above + down * below;
+}
+
+// The depth between a disc that only reads and the light, wherever it is:
+// each slice's own units come in over a way about the slice, none at its
+// start and all at its end. The way is two slices', as CoverAt's, or the
+// discs' mean diameter where that is more, since a particle is as deep as
+// it is wide: so nothing jumps as a reader passes a body as thin as a
+// plume's first particle.
 static float ReadAt(const mvfxCoverState* state, const mvfxCoverDef* def, const Grid* grid,
                     const mvfxCoverDisc* disc)
 {
-    double past = disc->at[2] - grid->nearest;
-    // A flat body has no slices to go over.
-    double along = grid->slices > 0.0 ? past * grid->slices
-                   : past > 0.0       ? (double)def->slices
-                   : past < 0.0       ? -1.0
-                                      : 0.0;
-    along = fmin(fmax(along, -1.0), (double)def->slices);
     double x = disc->at[0] * grid->cells - grid->corner[0] - 0.5;
     double y = disc->at[1] * grid->cells - grid->corner[1] - 0.5;
-    double last = (double)(def->size - 1);
-    if (!(x >= 0.0 && y >= 0.0 && x < last && y < last))
+    double edge = (double)(def->size - 1);
+    // A body without a length is all in its first slice.
+    int32_t last = state->length > 0.0 ? grid->lastSlice : 0;
+    double apart = last > 0 ? state->length / (double)last : 0.0;
+    double half = fmax(apart, 0.5 * state->width);
+    if (!(x >= 0.0 && y >= 0.0 && x < edge && y < edge && half > 0.0))
     {
         return 0.0f;
     }
     int32_t column = (int32_t)x;
     int32_t row = (int32_t)y;
-    int32_t slice = (int32_t)floor(along);
     float across = (float)(x - (double)column);
     float down = (float)(y - (double)row);
-    float share = (float)(along - (double)slice);
     int64_t cells = (int64_t)def->size * def->size;
+    const uint32_t* at = state->map + (int64_t)row * def->size + column;
+    double past = disc->at[2] - state->nearest;
+    // The last slice wholly come in holds all before it.
+    int32_t whole =
+        last > 0 ? (int32_t)fmin(fmax(floor((past - half) / apart), 0.0), (double)last) : 0;
     float sum = 0.0f;
-    for (int32_t corner = 0; corner < 4; ++corner)
+    float nearer = 0.0f;
+    for (int32_t s = whole; s <= last; ++s)
     {
-        int32_t right = corner & 1;
-        int32_t below = corner >> 1;
-        const uint32_t* at = state->map + (int64_t)(row + below) * def->size + column + right;
-        float held[3];
-        for (int32_t s = 0; s < 3; ++s)
+        double share = 0.5 + 0.5 * (past - (double)s * apart) / half;
+        if (!(share > 0.0))
         {
-            int32_t n = slice + s - 1;
-            n = n < def->slices ? n : def->slices - 1;
-            held[s] = n >= 0 ? (float)at[cells * n] : 0.0f;
+            break;
         }
-        float weight = (right == 1 ? across : 1.0f - across) * (below == 1 ? down : 1.0f - down);
-        sum += weight * 0.5f * ((1.0f - share) * held[0] + held[1] + share * held[2]);
+        float level = LevelAt(at + cells * s, def->size, across, down);
+        sum += (float)fmin(share, 1.0) * (level - nearer);
+        nearer = level;
     }
     return sum / MVFX_COVER_UNITS;
 }
 
-// Fills cover c's map from the discs in its room.
+// Fills cover c's map from the discs in its room, and takes their mean
+// diameter, in the discs' order. Each counts by what it adds, so one that
+// fades out or shrinks away leaves the mean as it was without it.
 static void FillMap(mvfxCoverState* state, const mvfxCoverDef* def, int64_t count)
 {
     Grid grid = GridOf(state, def);
     memset(state->map, 0,
            (size_t)def->size * (size_t)def->size * (size_t)def->slices * sizeof(uint32_t));
+    double units = 0.0;
+    double widths = 0.0;
     for (int64_t i = 0; i < count; ++i)
     {
         const mvfxCoverDisc* disc = &state->discs[i];
@@ -454,8 +465,11 @@ static void FillMap(mvfxCoverState* state, const mvfxCoverDef* def, int64_t coun
         {
             Drawn drawn = DrawnOf(&grid, disc);
             Draw(state->map, def->size, &drawn);
+            units += (double)drawn.units;
+            widths += (double)drawn.units * (2.0 * (double)disc->radius);
         }
     }
+    state->width = units > 0.0 ? widths / units : 0.0;
     SumSlices(state->map, def);
 }
 
