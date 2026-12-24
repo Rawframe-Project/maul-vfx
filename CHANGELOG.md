@@ -6,6 +6,18 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.22.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.0...v0.22.1) (2026-12-24)
+
+
+### Fixed
+
+* **collide:** move bodies past the contact pool as the GPU does ([#446](https://github.com/Rawframe-Project/maul-vfx/issues/446)) ([3356c8f](https://github.com/Rawframe-Project/maul-vfx/commit/3356c8f24f4ec29c4e3edb6a40042b7a190661ec))
+
+
+### Changed
+
+* **gpu:** let one simulation's emitters overlap in a shared pass ([#449](https://github.com/Rawframe-Project/maul-vfx/issues/449)) ([136d0f3](https://github.com/Rawframe-Project/maul-vfx/commit/136d0f37e6bcac3a42e1dbf59151d2bc64b029b8))
+
 ## [0.22.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.21.0...v0.22.0) (2026-12-24)
 
 **Take this release if your GPU effects have rigid bodies that meet each
