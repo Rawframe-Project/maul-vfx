@@ -154,11 +154,15 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         &(Run){
             .steps = 120, .least = 45, .emitters = &emitter, .leastAsleep = 10, .leastWoken = 20},
         "boxes meeting each other, sleeping by islands and woken by touch");
-    // Three contacts a body: those past the pool's room are dropped and
-    // counted.
-    emitter = Thrown(mvfx_rigidBox, &s_floor, 3);
+    // Two contacts a body, born close enough for more: the pool drops those
+    // past its room, the last by the bodies' order, and counts them. Over
+    // the first 12 steps rounding parts hardly a body, so the bound sees
+    // which are dropped: with the first dropped instead 54 part.
+    emitter = Thrown(mvfx_rigidBox, &s_floor, 2);
     emitter.events = 0;
-    Met(gpu, kernels, &(Run){.emitters = &emitter, .leastRigidCapped = 1},
+    emitter.rate = 300.0f;
+    Met(gpu, kernels,
+        &(Run){.steps = 12, .least = 50, .emitters = &emitter, .leastRigidCapped = 1000},
         "boxes meeting each other, the pool's contacts dropped");
     // A burst of 100 spheres born overlapping at one place: a body meets
     // at most MVFX_MAX_BODY_CANDIDATES of the bodies after it, the first,
