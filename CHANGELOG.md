@@ -8,22 +8,93 @@ simulation's results.
 
 ## [0.22.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.21.0...v0.22.0) (2026-12-24)
 
+**Take this release if your GPU effects have rigid bodies that meet each
+other.** Where many of them overlapped, a hundred born at one place for
+example, one frame could hold the graphics card for seconds, and Windows
+then reset the graphics driver, with every program on that card. Every
+earlier release that runs such bodies on a GPU has this fault.
 
-### ⚠ BREAKING CHANGES
+**One case is not solved yet: hundreds of small bodies on one large body of
+the same emitter.** It may still reset the driver
+([#441](https://github.com/Rawframe-Project/maul-vfx/issues/441)). The next
+minor release is planned to solve it. Measured on an integrated Radeon,
+with boxes at four substeps:
 
-* **gpu:** the GPU part takes Maul RHI 0.42.0. A program that brings its own Maul RHI installs that release and hands the GPU part devices of it.
+| Boxes on one large box | Longest frame |
+|---|---|
+| 25 | 37 ms |
+| 50 | 81 ms |
+| 100 | 209 ms |
+| 700 | not run: 2 s and more in one piece, counted from the code |
+
+Until then, do one of these for such an effect:
+
+- keep the sizes in the emitter alike,
+- give the large piece as a collider, which is not concerned however many
+  bodies lie on it, or
+- run the effect on the CPU.
+
+**Also known:** where rigid bodies have more contacts with each other than
+`maxBodyContacts` a body leaves room for, the CPU and the GPU move them
+differently. The next patch release mends the CPU path there.
+
+This release also makes many small effects at once much cheaper on a GPU,
+and lets an emitter be shaded by smoke without taking part in it, as leaves
+or sparks are.
+
+**Results change in one place:** an emitter in a cover with an `opacity` of
+0, and the emitters beside it, get other covers, since the map now fits the
+body alone. Rigid bodies on the GPU move as they did in 0.21.0. How many of
+them may part from the CPU path in the library's own tests was measured
+anew, since older changes had moved it: eight of those bounds rise, boxes on
+a floor from 64 to 99, and two fall.
+
+### Before you upgrade
+
+**Take Maul RHI 0.42.0.** The GPU part builds with that release exactly,
+where 0.21.0 took 0.41.1. If your program brings Maul RHI itself, install
+0.42.0 and hand the GPU part devices of it. Read the notes of
+[0.42.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.42.0)
+first if you record dispatches of your own: one that binds a buffer both to
+be written and to be only read is now refused.
+
+**Check your device's `frameCommandBytes` if many emitters have rigid
+bodies that meet each other.** Such an emitter now takes up to 68 KiB of
+commands a step at 32 substeps, more past 4,096 bodies, where it took 4 KiB.
+Sixteen of them pass Maul RHI's default of 1 MiB, and `mvfxGpuSim_Record`
+then fails each frame. The new `mvfxGpuSim_GetCommandBytes` gives the number
+for your effects.
+
+Calls you make today go on working, and effect files stay at version 10.
 
 ### Added
 
-* **gpu:** share passes between the emitters of many simulations ([#424](https://github.com/Rawframe-Project/maul-vfx/issues/424)) ([880aa25](https://github.com/Rawframe-Project/maul-vfx/commit/880aa256cdf77550347858c5a78f9d98a607eac9))
-* **output:** leave particles that hide nothing out of a cover's map ([#437](https://github.com/Rawframe-Project/maul-vfx/issues/437)) ([de6fbcf](https://github.com/Rawframe-Project/maul-vfx/commit/de6fbcf177ee9b2afe07a03fde3369b64282cb4e)), closes [#436](https://github.com/Rawframe-Project/maul-vfx/issues/436)
-
+- **Many effects in one call.** `mvfxGpu_AddSimPasses` and
+  `mvfxGpu_RecordSims` take all the simulations you step together, and
+  their plain emitters share passes. On an RTX 5080 a frame of 48 effects
+  of 256 particles that give births took 1.6 ms on Direct3D 12 and 2.5 ms on
+  Vulkan, where it took 5.8 and 7.3 ms. The calls for one simulation stay
+  ([#424](https://github.com/Rawframe-Project/maul-vfx/pull/424)).
+- **Leaves in smoke.** An emitter with a cover `opacity` of 0 is shaded
+  by the others wherever its particles are, and no longer stretches the
+  map to them, so the smoke's own shade stays fine
+  ([#437](https://github.com/Rawframe-Project/maul-vfx/pull/437),
+  [#439](https://github.com/Rawframe-Project/maul-vfx/pull/439)).
+- **The commands of a step.** `mvfxGpuSim_GetCommandBytes` gives the bytes
+  its commands take at most, to size a device's frame by
+  ([#443](https://github.com/Rawframe-Project/maul-vfx/pull/443)).
 
 ### Fixed
 
-* **gpu:** step rigid bodies that meet each other in short dispatches ([#443](https://github.com/Rawframe-Project/maul-vfx/issues/443)) ([1f98836](https://github.com/Rawframe-Project/maul-vfx/commit/1f98836dd5bb23b88559c4a721ca746135cfb81c))
-* **kernels:** colour rigid pairs without holding the device for seconds ([#442](https://github.com/Rawframe-Project/maul-vfx/issues/442)) ([ccdbaff](https://github.com/Rawframe-Project/maul-vfx/commit/ccdbaff45240fff3bad1c0e464530e468e80fd7d))
-* **output:** bring a thin body's cover in over its particles' width ([#439](https://github.com/Rawframe-Project/maul-vfx/issues/439)) ([e5d0c39](https://github.com/Rawframe-Project/maul-vfx/commit/e5d0c39edfff0830c731e0ff2cb6429c73632c8c))
+- **Rigid bodies that overlap hold the graphics card far more briefly.**
+  Pairs are put in order with less work: the scene that reset a driver took
+  0.35 s a frame in place of 3.85 s on a software renderer. Each substep is
+  now a piece of work of its own, and for many bodies its parts are too.
+  On an RTX 5080 the longest frame of the library's own scenes of such
+  bodies, up to 119 at once and 5,000 in one of them, was 63 ms, and 133 ms
+  with 50 spheres born at one place; 100 at one place were not run there
+  ([#442](https://github.com/Rawframe-Project/maul-vfx/pull/442),
+  [#443](https://github.com/Rawframe-Project/maul-vfx/pull/443)).
 
 ## [0.21.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.20.0...v0.21.0) (2026-12-24)
 
