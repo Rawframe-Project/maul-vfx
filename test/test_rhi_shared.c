@@ -93,6 +93,14 @@ static mvfxGpuSim* CreateSim(mvfxGpu* kernels, mvfxContext* context, mvfxEffectI
 static bool StepTogether(Gpu* gpu, mvfxGpu* kernels, mvfxGpuSim* const* sims)
 {
     mrhiFrameDef frame = mrhiDefaultFrameDef();
+    mrhiFrameUsage usage;
+    int64_t most = 0;
+    for (int32_t s = 0; s < SIMS; ++s)
+    {
+        int64_t bytes = 0;
+        CHECK(mvfxGpuSim_GetCommandBytes(sims[s], &bytes) == mvfx_success, "a step's commands");
+        most += bytes;
+    }
     int32_t refused = 0;
     if (mrhiDevice_BeginFrame(gpu->device, &frame) != mrhi_success ||
         mvfxGpu_AddSimPasses(kernels, sims, SIMS, &refused) != mvfx_success || refused != -1 ||
@@ -103,6 +111,9 @@ static bool StepTogether(Gpu* gpu, mvfxGpu* kernels, mvfxGpuSim* const* sims)
         (void)mrhiDevice_DropFrame(gpu->device);
         return false;
     }
+    CHECK(mrhiDevice_GetFrameUsage(gpu->device, &usage) == mrhi_success &&
+              (int64_t)usage.frameCommandBytes <= most,
+          "shared passes' commands within the simulations' bytes");
     return Finish(gpu);
 }
 

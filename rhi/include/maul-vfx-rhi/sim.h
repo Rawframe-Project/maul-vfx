@@ -1507,7 +1507,8 @@ extern "C"
     /// shares passes among a single simulation's emitters too, as
     /// mvfxGpuSim_AddPasses does. The shared passes come before all others
     /// it adds. Record passes and reads are added for each simulation after
-    /// it, and all are recorded by one mvfxGpu_RecordSims.
+    /// it, and all are recorded by one mvfxGpu_RecordSims. Its commands take
+    /// at most what mvfxGpuSim_GetCommandBytes gives for each, summed.
     ///
     /// @param gpu         The object the simulations were made with.
     /// @param sims        The simulations, each once; may be NULL for none.
