@@ -52,6 +52,11 @@
 // seconds.
 #define WARM_WAIT_NS  UINT64_MAX
 #define FRAME_WAIT_NS 20000000000ull
+// The longest a frame after the warm-up may take, in seconds: Windows
+// resets the driver of a card that one dispatch holds for about as long,
+// and every program on it with it. Of a small scene's frames none comes
+// near it, on lavapipe and under the sanitizers either.
+#define LONGEST_FRAME 2.0
 static uint64_t s_waitNs = WARM_WAIT_NS;
 // Whether the warm-up is over.
 static bool s_warm;
@@ -3373,6 +3378,7 @@ int RunSuite(SceneSuite suite, const int* suiteFailures)
     suite(&gpu, kernels);
     printf("longest frame after the warm-up: %.3f s; with the warm-up's wait: %.3f s\n",
            s_longestFrame, s_longestWarmFrame);
+    CHECK(s_longestFrame < LONGEST_FRAME, "no frame holds the device for long");
     (void)mrhiDestroyGraphicsPipeline(gpu.device, s_fill);
     (void)mrhiDestroyShader(gpu.device, s_fillShader);
     mvfxDestroyGpu(kernels);
