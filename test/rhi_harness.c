@@ -1789,7 +1789,7 @@ static float Perturbation(void)
     if (!read)
     {
         const char* k = getenv("MVFX_RHI_PERTURB");
-        share = k != NULL ? (float)atoi(k) * 0x1p-20f : 0.0f;
+        share = k != NULL ? (float)atof(k) * 0x1p-20f : 0.0f;
         read = true;
     }
     return share;

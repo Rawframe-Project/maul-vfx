@@ -5,7 +5,8 @@
 // --write, on lavapipe): not edited by hand; run the command again.
 // rhi_pairs' bound on the bodies each scene parts: the most parted over
 // runs with the CPU path's adopted places moved by k 2^-20 of themselves, k
-// = 0, 1, -1, 2, -2, times 1.5 plus 4 (the tool says why). A bound on
+// = 0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25, 1.5, -1.5,
+// 1.75, -1.75, 2, -2, times 1.5 plus 4 (the tool says why). A bound on
 // chaotic divergence under perturbation, not a correctness count. Each
 // scene's counts by k, in that order, come before it.
 
@@ -21,30 +22,32 @@ typedef struct PairBudget
 } PairBudget;
 
 static const PairBudget s_pairBudgets[] = {
-    // 0 1 0 1 2
-    {"spheres meeting the floor and each other", 7},
-    // 1 6 30 23 40
-    {"boxes meeting the floor and each other", 64},
-    // 0 3 0 3 0
+    // 0 0 0 0 0 1 1 1 0 1 0 2 1 1 7 1 7
+    {"spheres meeting the floor and each other", 15},
+    // 8 9 27 42 13 43 35 63 33 45 37 45 38 50 39 49 43
+    {"boxes meeting the floor and each other", 99},
+    // 0 0 0 0 1 2 2 2 1 2 1 3 1 2 1 2 3
     {"spheres meeting each other, some ending within the run", 9},
-    // 22 72 53 56 54
-    {"boxes of sizes apart meeting each other", 112},
-    // 15 22 18 22 33
-    {"capsules meeting the floor and each other", 54},
-    // 22 19 23 11 25
-    {"hulls meeting the floor and each other", 42},
-    // 1 4 5 6 9
-    {"boxes meeting each other, sleeping by islands and woken by touch", 18},
-    // 4 9 6 22 15
-    {"boxes meeting each other, the pool's contacts dropped", 37},
-    // 96 96 96 96 96
+    // 10 16 19 17 26 14 19 18 29 25 23 21 38 28 36 31 41
+    {"boxes of sizes apart meeting each other", 66},
+    // 25 20 21 25 35 25 44 28 47 32 40 31 43 36 38 34 41
+    {"capsules meeting the floor and each other", 75},
+    // 0 9 0 0 0 9 0 2 12 17 2 12 13 2 3 11 13
+    {"hulls meeting the floor and each other", 30},
+    // 2 4 1 6 3 3 3 5 5 8 6 6 5 6 7 7 10
+    {"boxes meeting each other, sleeping by islands and woken by touch", 19},
+    // 3 2 9 26 28 10 31 6 10 10 38 8 42 15 48 11 25
+    {"boxes meeting each other, the pool's contacts dropped", 76},
+    // 96 96 96 96 96 96 96 96 96 96 96 96 96 96 96 96 96
     {"spheres born at one place, each meeting the first of those within reach", 148},
-    // 0 1 1 1 1
-    {"spheres meeting each other at 2^-40", 6},
-    // 22 29 39 40 44
-    {"capsules meeting each other at 2^-40", 70},
-    // 29 31 33 44 52
-    {"boxes meeting each other at 2^-40", 82},
+    // 1 0 0 1 1 2 4 2 2 3 1 3 2 4 2 3 4
+    {"more spheres than one dispatch finds the pairs of", 10},
+    // 1 2 1 1 2 2 1 3 1 2 1 3 8 2 8 3 8
+    {"spheres meeting each other at 2^-40", 16},
+    // 39 29 43 37 42 37 46 41 49 51 52 52 51 46 53 51 57
+    {"capsules meeting each other at 2^-40", 90},
+    // 10 9 7 14 10 10 16 14 13 52 11 53 18 53 23 53 27
+    {"boxes meeting each other at 2^-40", 84},
 };
 
 #endif
