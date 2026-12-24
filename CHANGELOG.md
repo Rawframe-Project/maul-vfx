@@ -6,6 +6,25 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.22.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.21.0...v0.22.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part takes Maul RHI 0.42.0. A program that brings its own Maul RHI installs that release and hands the GPU part devices of it.
+
+### Added
+
+* **gpu:** share passes between the emitters of many simulations ([#424](https://github.com/Rawframe-Project/maul-vfx/issues/424)) ([880aa25](https://github.com/Rawframe-Project/maul-vfx/commit/880aa256cdf77550347858c5a78f9d98a607eac9))
+* **output:** leave particles that hide nothing out of a cover's map ([#437](https://github.com/Rawframe-Project/maul-vfx/issues/437)) ([de6fbcf](https://github.com/Rawframe-Project/maul-vfx/commit/de6fbcf177ee9b2afe07a03fde3369b64282cb4e)), closes [#436](https://github.com/Rawframe-Project/maul-vfx/issues/436)
+
+
+### Fixed
+
+* **gpu:** step rigid bodies that meet each other in short dispatches ([#443](https://github.com/Rawframe-Project/maul-vfx/issues/443)) ([1f98836](https://github.com/Rawframe-Project/maul-vfx/commit/1f98836dd5bb23b88559c4a721ca746135cfb81c))
+* **kernels:** colour rigid pairs without holding the device for seconds ([#442](https://github.com/Rawframe-Project/maul-vfx/issues/442)) ([ccdbaff](https://github.com/Rawframe-Project/maul-vfx/commit/ccdbaff45240fff3bad1c0e464530e468e80fd7d))
+* **output:** bring a thin body's cover in over its particles' width ([#439](https://github.com/Rawframe-Project/maul-vfx/issues/439)) ([e5d0c39](https://github.com/Rawframe-Project/maul-vfx/commit/e5d0c39edfff0830c731e0ff2cb6429c73632c8c))
+
 ## [0.21.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.20.0...v0.21.0) (2026-12-24)
 
 This release mends the direction of a turbulence that scrolls: its
