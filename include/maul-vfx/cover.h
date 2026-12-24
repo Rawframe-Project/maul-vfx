@@ -8,6 +8,11 @@
 // optical depth between it and the light: mvfx_recordCover, by which the
 // renderer lights it with exp(-cover). The map's whole depth is what the
 // body leaves the ground behind it (output.h, mvfxInstance_ReadCover).
+//
+// The body is the particles of the emitters that hide something. Those of
+// an emitter with an opacity of 0 only read: within the map what is between
+// them and the light, beside it 0; nearer the light than the body 0 and
+// behind it the whole of it, each over one slice's way.
 
 #ifndef MAUL_VFX_COVER_H
 #define MAUL_VFX_COVER_H

@@ -1107,7 +1107,9 @@ extern "C"
         // A particle hides this much (0 to 1; 1 in the default emitter def)
         // times its alpha of the light at its middle, at most 0.99, falling
         // to nothing at the edge of a disc as wide as the mean of its width
-        // and height.
+        // and height. An emitter with 0 hides nothing and is no part of the
+        // body: its particles get the cover where they are, and the map does
+        // not reach out to them (leaves in smoke, sparks).
         float opacity;
     } mvfxCoverCoupling;
 
