@@ -589,32 +589,32 @@ fn gatherContacts(x: vec3<f32>, q: vec4<f32>, x0: vec3<f32>, q0: vec4<f32>, s: S
     var list = Contacts();
     list.margin = CONTACT_MARGIN * reach;
     let clear = DEEPEST_MARGIN * reach;
-    for (var i = 0u; i < params.collisionHead.x; i++) {
-        let c = params.colliders[i];
-        list.collider = 8u * i;
+    // The depth image as one more collider after them, so that the sampling
+    // is compiled once.
+    let colliders = params.collisionHead.x;
+    for (var i = 0u; i < colliders + select(0u, 1u, params.depth.head.x != 0u); i++) {
+        let scene = i == colliders;
+        let c = params.colliders[select(i, 0u, scene)];
+        list.collider = 8u * select(i, i + 1u, scene);
+        let kind = c.modes.x;
         let inside = c.modes.y != 0u;
-        if (c.modes.x == COLLIDER_PLANE) {
+        if (scene || (kind != COLLIDER_PLANE && kind != COLLIDER_SPHERE && kind != COLLIDER_BOX)) {
+            sampleContacts(x, q, s, Probe(c, scene, x0, q0, clear), &list);
+        } else if (kind == COLLIDER_PLANE) {
             planeContacts(x, q, s, c.center.xyz, c.normal.xyz, &list);
-        } else if (c.modes.x == COLLIDER_SPHERE && inside) {
+        } else if (kind == COLLIDER_SPHERE && inside) {
             insideContacts(x, q, s, c, &list);
-        } else if ((c.modes.x == COLLIDER_SPHERE || c.modes.x == COLLIDER_BOX) && !inside &&
-                   s.kind == RIGID_HULL) {
-            hullPolyContacts(x, q, s, c, &list);
-        } else if (c.modes.x == COLLIDER_SPHERE) {
-            outsideContacts(x, q, s, c, &list);
-        } else if (c.modes.x == COLLIDER_BOX && inside) {
+        } else if (inside) {
             insideBoxContacts(x, q, s, c, &list);
-        } else if (c.modes.x == COLLIDER_BOX && s.kind == RIGID_BOX) {
+        } else if (s.kind == RIGID_HULL) {
+            hullPolyContacts(x, q, s, c, &list);
+        } else if (kind == COLLIDER_SPHERE) {
+            outsideContacts(x, q, s, c, &list);
+        } else if (s.kind == RIGID_BOX) {
             boxBoxContacts(x, q, s, c, &list);
-        } else if (c.modes.x == COLLIDER_BOX) {
-            coreBoxContacts(x, q, s, c, &list);
         } else {
-            sampleContacts(x, q, s, Probe(c, false, x0, q0, clear), &list);
+            coreBoxContacts(x, q, s, c, &list);
         }
-    }
-    if (params.depth.head.x != 0u) {
-        list.collider = 8u * params.collisionHead.x + 8u;
-        sampleContacts(x, q, s, Probe(params.colliders[0], true, x0, q0, clear), &list);
     }
     return list;
 }
