@@ -191,15 +191,20 @@ fn coverFit() {
     _ = atomicExchange(&cover[STATE_FILLED], 1u);
 }
 
-// Adds units to a cell and holds it to the ceiling. No sum wraps: past
-// the ceiling each add is taken back to it at once, and what the
-// invocations at work may add between is far below 2^32.
+// Adds units to a cell and holds it to the ceiling, past which each add is
+// taken back to it at once. A card that runs over 56,000 invocations at a
+// time may still have so many of the deepest between their add and this that
+// the sum wraps. The one whose add wraps it, however often, sees less after
+// than before, and lifts the cell to the ceiling again.
 fn addUnits(at: u32, units: u32) {
     if (units == 0u) {
         return;
     }
     let before = atomicAdd(&cover[at], units);
-    if (before + units > CEILING) {
+    let after = before + units;
+    if (after < before) {
+        atomicMax(&cover[at], CEILING);
+    } else if (after > CEILING) {
         atomicMin(&cover[at], CEILING);
     }
 }
@@ -242,7 +247,7 @@ fn coverDraw(@builtin(global_invocation_id) id: vec3<u32>) {
             continue;
         }
         // Along the rows, from one of the part's cells to its next: so many
-        // rows and columns on, told once, as a division costs more than a cell.
+        // rows and columns on, told once and not for each cell.
         let across = last.x - first.x + 1u;
         let columns = parts % across;
         let rows = parts / across;
