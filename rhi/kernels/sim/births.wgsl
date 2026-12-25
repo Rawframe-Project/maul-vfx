@@ -103,9 +103,9 @@ fn bornPlace(j: u32, withVelocity: bool, place: ptr<function, vec3<f32>>,
 }
 
 // Birth j of a rigid emitter, moved by the rest of its step's substeps, its
-// velocity held, as the core's. Only the entries of rigid emitters call it
-// (killRigidBirths and the like): a driver compiles a call in its place,
-// and a rigid substep is by far the most of a birth.
+// velocity held, as the core's. killRigidBirths alone calls it and keeps
+// what the later passes need (storeNewborn): a driver compiles a call in
+// its place, and a rigid substep is by far the most of a birth.
 fn bornRigid(j: u32) -> Birth {
     var out = Birth();
     var p = vec3<f32>(0.0);
@@ -118,6 +118,88 @@ fn bornRigid(j: u32) -> Birth {
     out.place = b.moving.place;
     out.velocity = holdSpeed(b.moving.velocity);
     out.turning = b.moving.turning;
+    return out;
+}
+
+// The words of a rigid emitter's births past the other words of accepted
+// (AcceptedWords in rhi/src/sim.c), so many a birth: its place, velocity,
+// orientation, angular velocity, angle and spin, its contacts and whether
+// one made an event, its life's inverse and its death; for an emitter that
+// writes the events of contacts its first strike's tick, velocity, point
+// and normal after them.
+const NEWBORN_WORDS: u32 = 19u;
+const STRIKE_WORDS: u32 = 10u;
+
+fn newbornAt(j: u32) -> u32 {
+    let c = params.counts.x;
+    let first = select(2u * c, windowWord(RIBBON_LOOKBACK), params.words.ribbon != NONE);
+    return first + select(NEWBORN_WORDS, NEWBORN_WORDS + STRIKE_WORDS, writes(EVENT_COLLISION)) * j;
+}
+
+fn keepVector(at: u32, v: vec3<f32>) {
+    for (var k = 0u; k < 3u; k++) {
+        accepted[at + k] = bitcast<u32>(v[k]);
+    }
+}
+
+fn keptVector(at: u32) -> vec3<f32> {
+    return bitcast<vec3<f32>>(vec3<u32>(accepted[at], accepted[at + 1u], accepted[at + 2u]));
+}
+
+// Keeps birth j of a rigid emitter as bornRigid made it.
+fn storeNewborn(j: u32, made: Birth) {
+    let at = newbornAt(j);
+    keepVector(at, made.place);
+    keepVector(at + 3u, made.velocity);
+    let turned = bitcast<vec4<u32>>(made.turning.orientation);
+    for (var k = 0u; k < 4u; k++) {
+        accepted[at + 6u + k] = turned[k];
+    }
+    keepVector(at + 10u, made.turning.angular);
+    accepted[at + 13u] = bitcast<u32>(made.turning.angle);
+    accepted[at + 14u] = bitcast<u32>(made.turning.spin);
+    // At most one contact a substep.
+    accepted[at + 15u] = (made.fate.contacts << 1u) | select(0u, 1u, made.fate.contacted);
+    accepted[at + 16u] = bitcast<u32>(made.fate.inverseLife);
+    accepted[at + 17u] = made.fate.death.x;
+    accepted[at + 18u] = made.fate.death.y;
+    if (writes(EVENT_COLLISION)) {
+        let strike = at + NEWBORN_WORDS;
+        accepted[strike] = made.fate.tick;
+        keepVector(strike + 1u, made.fate.velocity);
+        keepVector(strike + 4u, made.fate.first.point);
+        keepVector(strike + 7u, made.fate.first.normal);
+    }
+}
+
+// Birth j of a rigid emitter as killRigidBirths kept it, for the passes
+// after it. What only that pass needs is left out: whether it was killed
+// (its mark says so) and its solve's drops.
+fn keptNewborn(j: u32) -> Birth {
+    let at = newbornAt(j);
+    var out = Birth();
+    var p = vec3<f32>(0.0);
+    var v = vec3<f32>(0.0);
+    bornPlace(j, true, &p, &v);
+    out.born = p;
+    out.bornVelocity = v;
+    out.place = keptVector(at);
+    out.velocity = keptVector(at + 3u);
+    out.turning.orientation = bitcast<vec4<f32>>(
+        vec4<u32>(accepted[at + 6u], accepted[at + 7u], accepted[at + 8u], accepted[at + 9u]));
+    out.turning.angular = keptVector(at + 10u);
+    out.turning.angle = bitcast<f32>(accepted[at + 13u]);
+    out.turning.spin = bitcast<f32>(accepted[at + 14u]);
+    out.fate.contacts = accepted[at + 15u] >> 1u;
+    out.fate.contacted = (accepted[at + 15u] & 1u) != 0u;
+    out.fate.inverseLife = bitcast<f32>(accepted[at + 16u]);
+    out.fate.death = vec2<u32>(accepted[at + 17u], accepted[at + 18u]);
+    if (writes(EVENT_COLLISION)) {
+        let strike = at + NEWBORN_WORDS;
+        out.fate.tick = accepted[strike];
+        out.fate.velocity = keptVector(strike + 1u);
+        out.fate.first = Hit(0.0, keptVector(strike + 4u), keptVector(strike + 7u));
+    }
     return out;
 }
 
@@ -690,15 +772,15 @@ fn killCollidingBirths(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// Kill births for a rigid emitter.
+// Kill births for a rigid emitter, whose births this pass alone moves: it
+// always runs (mvfxBirthsMayDie), and keeps each for the passes after it.
 @compute @workgroup_size(64, 1, 1)
 fn killRigidBirths(@builtin(global_invocation_id) id: vec3<u32>) {
-    if (!mayKillBirths()) {
-        return;
-    }
     for (var j = id.x; j < birthCount(); j += params.modes.z * 64u) {
         if (accepted[j] == 1u) {
-            markBirth(j, bornRigid(j));
+            let made = bornRigid(j);
+            storeNewborn(j, made);
+            markBirth(j, made);
         }
     }
 }

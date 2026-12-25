@@ -502,7 +502,7 @@ fn eventRigidWrite(@builtin(local_invocation_index) local: u32,
         if (writesAny(k, &mine)) {
             var made = Birth();
             if (e >= mine.live) {
-                made = bornRigid(e - mine.live);
+                made = keptNewborn(e - mine.live);
             }
             writeElement(e, k, &mine, made);
         }

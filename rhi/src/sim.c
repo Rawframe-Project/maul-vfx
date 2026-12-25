@@ -150,11 +150,14 @@ static uint64_t HostBytes(const Emitter* emitter)
 // one whose births join ribbons the ribbons pass's words after them
 // (rhi/kernels/sim/ribbons.wgsl): where each birth went, its two places
 // (six words a birth), eight arrays over the appended, a word of head and
-// a window of 256.
-static uint64_t AcceptedWords(const Emitter* emitter)
+// a window of 256. For rigid bodies then each birth as its pass moved it
+// (newbornAt in rhi/kernels/sim/births.wgsl).
+static uint64_t AcceptedWords(const Emitter* emitter, const mvfxEmitterView* view)
 {
     uint64_t c = (uint64_t)emitter->capacity;
-    return emitter->ribbons ? 24u * c + 1u + 256u : 2u * c;
+    uint64_t strike = (view->events & mvfx_eventMaskCollision) != 0 ? 10u : 0u;
+    uint64_t newborns = emitter->rigid ? 2u * c * (19u + strike) : 0u;
+    return (emitter->ribbons ? 24u * c + 1u + 256u : 2u * c) + newborns;
 }
 
 // Creates an emitter's buffers for its capacity.
@@ -173,8 +176,9 @@ MVFX_NODISCARD static bool CreateBuffers(mvfxGpuSim* sim, Emitter* emitter)
                         &emitter->step) &&
            CreateBuffer(sim, MVFX_GPU_STATISTICS_WORDS * 4u, written | mrhi_bufferCopySource,
                         &emitter->statistics) &&
-           CreateBuffer(sim, AcceptedWords(emitter) * sizeof(uint32_t), mrhi_bufferStorage,
-                        &emitter->accepted) &&
+           CreateBuffer(
+               sim, AcceptedWords(emitter, &sim->views[emitter - sim->emitters]) * sizeof(uint32_t),
+               mrhi_bufferStorage, &emitter->accepted) &&
            CreateBuffer(sim,
                         (8u * mvfxScanBlocks(emitter->capacity) + emitter->rigidPairWords) *
                             sizeof(uint32_t),
