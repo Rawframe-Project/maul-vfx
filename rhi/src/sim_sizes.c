@@ -64,8 +64,10 @@ mvfxResult mvfxGpuSim_GetCommandBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
         return mvfx_errorInvalid;
     }
     // A piece for each pass counted, and those the rigid pass takes past its
-    // first. A write pass can take a piece or two more at a first step, but
-    // some of the passes counted are never added in one step (the counts are
+    // first. A write pass can take a piece or two more at a first step, and a
+    // crowd's bindings, set again for each part, leave the end of a piece
+    // empty where they do not fit, but some
+    // of the passes counted are never added in one step (the counts are
     // the most of each kind), which leaves more room than that. The suites
     // hold every step they record to it (rhi_harness.c).
     int64_t pieces = 0;
