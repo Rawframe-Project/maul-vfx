@@ -17,8 +17,8 @@
 #include <string.h>
 
 // More than two passes' worth of emitters: the effects have one to three.
-#define SIMS    24
-#define EFFECTS 4
+#define SIMS    25
+#define EFFECTS 5
 #define ROOM    256
 #define WORDS   (64 * ROOM)
 
@@ -29,11 +29,44 @@
 static uint32_t s_alone[WORDS];
 static uint32_t s_together[WORDS];
 
+// Rigid boxes that are born all the time and fall on a floor: two crowds that
+// meet each other in unequal numbers of substeps, bodies that meet the floor
+// alone, and a crowd with room for too many contacts to share its pass.
+static void SetCrowds(mvfxEmitterDef crowds[4], const mvfxCollider* floor)
+{
+    static const int32_t capacities[4] = {64, 48, 64, ROOM};
+    static const int32_t substeps[4] = {4, 2, 3, 2};
+    static const int32_t contacts[4] = {8, 8, 0, 32};
+    for (int32_t k = 0; k < 4; ++k)
+    {
+        crowds[k] = Sprite();
+        crowds[k].capacity = capacities[k];
+        crowds[k].rate = 120.0f;
+        crowds[k].lifetime = mvfxMakeRangeSource(0.2f, 0.6f);
+        crowds[k].shape.kind = mvfx_shapeSphere;
+        crowds[k].shape.radius = 0.4f;
+        crowds[k].size = (mvfxVectorSource){
+            .kind = mvfx_sourceRange, .min = {0.1f, 0.1f, 0.1f}, .max = {0.2f, 0.2f, 0.2f}};
+        crowds[k].orientationMode = mvfx_orientationRandom;
+        crowds[k].colliders = floor;
+        crowds[k].colliderCount = 1;
+        crowds[k].collision = (mvfxCollision){.enable = true};
+        crowds[k].rigid = (mvfxRigidDef){.enable = true,
+                                         .shape = mvfx_rigidBox,
+                                         .density = 500.0f,
+                                         .substeps = substeps[k],
+                                         .staticFriction = 0.5f,
+                                         .dynamicFriction = 0.4f,
+                                         .maxBodyContacts = contacts[k]};
+    }
+}
+
 // The effects: plain sprites; sprites with a kill rule and colliders;
 // ribbons beside sprites that burst and leave nothing alive for a while;
-// and a source whose deaths give births, which shares no pass, beside an
-// emitter that does. All but the second shade themselves, by one map or
-// two: more of the simulations than share their covers' passes.
+// a source whose deaths give births, which shares no pass, beside an
+// emitter that does; and rigid bodies. All but the second and the last shade
+// themselves, by one map or two: more of the simulations than share their
+// covers' passes.
 static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
 {
     static const mvfxCollider floor = {
@@ -67,9 +100,11 @@ static bool CreateEffects(mvfxContext* context, mvfxEffectId effects[EFFECTS])
     family[1].burstCount = 0;
     family[1].eventSpawn = (mvfxEventSpawn){
         .enable = true, .kind = mvfx_eventDeath, .minCount = 1, .maxCount = 1, .capacity = 64};
-    const mvfxEmitterDef* emitters[EFFECTS] = {&plain, &meeting, pair, family};
-    static const int32_t counts[EFFECTS] = {1, 1, 2, 3};
-    static const int32_t maps[EFFECTS] = {1, 0, 2, 1};
+    mvfxEmitterDef crowds[4];
+    SetCrowds(crowds, &floor);
+    const mvfxEmitterDef* emitters[EFFECTS] = {&plain, &meeting, pair, family, crowds};
+    static const int32_t counts[EFFECTS] = {1, 1, 2, 3, 4};
+    static const int32_t maps[EFFECTS] = {1, 0, 2, 1, 0};
     mvfxCoverDef covers[2] = {mvfxDefaultCoverDef(), mvfxDefaultCoverDef()};
     covers[1].direction[0] = 1.0f;
     covers[1].size = 32;
@@ -215,7 +250,7 @@ static void TestTogether(Gpu* gpu, mvfxGpu* kernels)
     CHECK(mvfxCreateContext(&contextDef, &context) == mvfx_success, "context");
     mvfxEffectId effects[EFFECTS];
     CHECK(CreateEffects(context, effects), "effects");
-    static const int32_t counts[EFFECTS] = {1, 1, 2, 3};
+    static const int32_t counts[EFFECTS] = {1, 1, 2, 3, 4};
     mvfxGpuSim* alone[SIMS] = {0};
     mvfxGpuSim* together[SIMS] = {0};
     mvfxGpuSim* refused = CreateRefused(kernels, context);
