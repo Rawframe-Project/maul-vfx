@@ -290,6 +290,9 @@ static void TestConstCallsRunNoHostCode(void)
             "mvfxInstance_GetWaterPlan");
     ANSWERS(mvfxInstance_GetWaterStepPlan(c, p, 0, 0, &waterPlan) == mvfx_success,
             "mvfxInstance_GetWaterStepPlan");
+    mvfxCoverPlan coverPlan;
+    ANSWERS(mvfxInstance_GetCoverPlan(c, p, 0, &coverPlan) == mvfx_success && coverPlan.lit,
+            "mvfxInstance_GetCoverPlan");
     mvfxDestroyContext(s.context);
 }
 

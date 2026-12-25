@@ -129,7 +129,7 @@ A thick plume is dark on the side away from the sun because its own particles st
 
 The map holds the body as the last step left it. A light that turns reads an instance parameter (`directionParameter`). A cell keeps its size and its place on a lattice fixed in the world while the body moves slowly, so the shadow does not swim.
 
-The map tells apart what its cells and slices do: with the default 64 by 64 cells in 32 slices, the light left a particle is within about 0.05 of the sum over every particle before it, root mean square, for bodies of particles wider than a cell. Dust finer than a cell has its neighborhood's light, right on average. An effect without a map does and holds nothing for this. For each map an instance holds `size` x `size` x `slices` words (512 KiB by default), and each step draws every particle's disc into two slices: 1,900 particles, each up to a third of the plume wide, take about 0.3 ms on one core of a desktop CPU for each map. The GPU part does not run it yet.
+The map tells apart what its cells and slices do: with the default 64 by 64 cells in 32 slices, the light left a particle is within about 0.05 of the sum over every particle before it, root mean square, for bodies of particles wider than a cell. Dust finer than a cell has its neighborhood's light, right on average. An effect without a map does and holds nothing for this. For each map an instance holds `size` x `size` x `slices` words (512 KiB by default), and each step draws every particle's disc into two slices: 1,900 particles, each up to a third of the plume wide, take about 0.3 ms on one core of a desktop CPU for each map. The GPU part works the maps out on the device ([gpu](gpu.md#shade-on-the-gpu)).
 
 ## Bounds and draw order
 

@@ -26,6 +26,7 @@ const FIELD_FRAME: u32 = 7u;
 const FIELD_CUSTOM: u32 = 8u;
 const FIELD_SERIAL: u32 = 9u;
 const FIELD_MESH: u32 = 10u;
+const FIELD_COVER: u32 = 22u;
 
 // include: shared/formats.wgsl
 
@@ -38,6 +39,8 @@ const FRAME_AT_RATE: u32 = 2u;
 const LIFE_ALPHA: u32 = 0u;
 const LIFE_SIZE: u32 = 1u;
 const LIFE_CUSTOM: u32 = 4u;
+
+const NO_COVER: u32 = 0xFFu;
 
 // Where a particle's values are among its words (NONE for one the emitter
 // does not store).
@@ -53,7 +56,8 @@ struct Words {
     orientation: u32,
     frame: u32,
     mesh: u32,
-    unused: u32,
+    // Its depth in each cover, a byte each (NO_COVER for one it is not in).
+    covers: u32,
     custom: array<vec4<u32>, 2>,
 }
 
@@ -407,6 +411,14 @@ fn valuesOf(field: vec4<u32>, i: u32, age: f32, words: ptr<function, vec4<u32>>)
                 (*words).x = wordAt(w.mesh, i);
             }
             v.x = f32((*words).x);
+        }
+        case FIELD_COVER: {
+            for (var c = 0u; c < 4u; c++) {
+                let place = (w.covers >> (8u * c)) & 0xFFu;
+                if (place != NO_COVER) {
+                    v[c] = floatAt(place, i);
+                }
+            }
         }
         default: {
             (*words).x = wordAt(w.serial, i);

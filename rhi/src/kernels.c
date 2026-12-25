@@ -8,6 +8,10 @@
 #include "refusal.h"
 
 #include "kernels/contacts_container.h"
+#include "kernels/cover_cells_container.h"
+#include "kernels/cover_container.h"
+#include "kernels/cover_map_container.h"
+#include "kernels/cover_read_container.h"
 #include "kernels/gas_container.h"
 #include "kernels/gas_read_container.h"
 #include "kernels/gas_sample_container.h"
@@ -67,6 +71,10 @@ static const Container s_containers[MVFX_CONTAINER_COUNT] = {
     {s_waterSampleContainer, sizeof s_waterSampleContainer},
     {s_gasSampleContainer, sizeof s_gasSampleContainer},
     {s_surfaceMeshContainer, sizeof s_surfaceMeshContainer},
+    {s_coverContainer, sizeof s_coverContainer},
+    {s_coverMapContainer, sizeof s_coverMapContainer},
+    {s_coverReadContainer, sizeof s_coverReadContainer},
+    {s_coverCellsContainer, sizeof s_coverCellsContainer},
 };
 
 // A kernel's container and entry.
@@ -206,6 +214,13 @@ static const Kernel s_kernels[MVFX_KERNEL_COUNT] = {
     {mvfx_containerSim, "killCollidingBirths"},
     {mvfx_containerSim, "scatterCollidingBirths"},
     {mvfx_containerSim, "eventCollidingWrite"},
+    {mvfx_containerCoverCells, "coverClear"},
+    {mvfx_containerCover, "coverDiscs"},
+    {mvfx_containerCover, "coverFit"},
+    {mvfx_containerCover, "coverDraw"},
+    {mvfx_containerCoverCells, "coverSum"},
+    {mvfx_containerCoverRead, "coverRead"},
+    {mvfx_containerCoverMap, "coverMap"},
 };
 
 // How far a kernel's pipeline is: nobody asked for it, it waits for room

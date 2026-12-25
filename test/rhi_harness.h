@@ -26,7 +26,7 @@
 #define DEPTH_SIDE 64
 
 // The most emitters a run holds.
-#define RUN_EMITTERS 3
+#define RUN_EMITTERS 4
 
 // The byte a records buffer is filled with before each step's records.
 #define RECORD_FILL 0xEEu
@@ -58,6 +58,9 @@ typedef struct Run
     const mvfxWaterDef* waters;
     int32_t waterCount;
     bool pushesAtLimits;
+    // The effect's covers (none for NULL).
+    const mvfxCoverDef* covers;
+    int32_t coverCount;
     bool moving;
     bool clearing;
     // Its steps, STEPS for 0; the most the first emitter must hold at
