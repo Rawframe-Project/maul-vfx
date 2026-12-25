@@ -30,6 +30,9 @@ const POLY_POINT: u32 = 2u;
 const CONVEX_STEPS: u32 = 64u;
 const EPA_POINTS: u32 = 68u;
 const EPA_FACES: u32 = 136u;
+// A bit for each face, and half a word for each edge a horizon may have.
+const EPA_SEEN: u32 = 5u;
+const EPA_EDGE_WORDS: u32 = 204u;
 
 // The most points a face's polygon holds while clipped
 // (MVFX_MAX_MANIFOLD_POINTS).
@@ -395,206 +398,6 @@ fn blow(a: Poly, b: Poly, s: ptr<function, Simplex>) -> bool {
     return (*s).count == 4u;
 }
 
-// EPA's polytope: the difference's points (a's and b's vertices packed
-// in a word) and triangles (the points' indices packed in a word, counter
-// clockwise from outside), each with its outward unit normal and its
-// distance from the origin.
-struct Epa {
-    w: array<vec3<f32>, EPA_POINTS>,
-    vertices: array<u32, EPA_POINTS>,
-    pointCount: u32,
-    faces: array<u32, EPA_FACES>,
-    normals: array<vec3<f32>, EPA_FACES>,
-    distances: array<f32, EPA_FACES>,
-    faceCount: u32,
-}
-
-fn epaPoint(e: ptr<function, Epa>, i: u32) -> Point {
-    let v = (*e).vertices[i];
-    return Point((*e).w[i], v & 0xFFu, v >> 8u);
-}
-
-fn faceCorner(e: ptr<function, Epa>, f: u32, k: u32) -> u32 {
-    return ((*e).faces[f] >> (8u * k)) & 0xFFu;
-}
-
-// Adds triangle i j k; false for no area or no room.
-fn addTriangle(e: ptr<function, Epa>, i: u32, j: u32, k: u32) -> bool {
-    if ((*e).faceCount >= EPA_FACES) {
-        return false;
-    }
-    let n = cross3((*e).w[j] - (*e).w[i], (*e).w[k] - (*e).w[i]);
-    let length = sqrt(dot3(n, n));
-    if (!(length > 0.0)) {
-        return false;
-    }
-    let f = (*e).faceCount;
-    (*e).faceCount += 1u;
-    (*e).faces[f] = i | (j << 8u) | (k << 16u);
-    (*e).normals[f] = n / length;
-    (*e).distances[f] = dot3((*e).normals[f], (*e).w[i]);
-    return true;
-}
-
-// Starts EPA's polytope from a tetrahedron, its faces turned outward.
-fn startEpa(e: ptr<function, Epa>, s: ptr<function, Simplex>) -> bool {
-    (*e).pointCount = 4u;
-    (*e).faceCount = 0u;
-    for (var i = 0u; i < 4u; i++) {
-        (*e).w[i] = (*s).p[i].w;
-        (*e).vertices[i] = (*s).p[i].a | ((*s).p[i].b << 8u);
-    }
-    let n = cross3((*s).p[1].w - (*s).p[0].w, (*s).p[2].w - (*s).p[0].w);
-    let flip = dot3(n, (*s).p[3].w - (*s).p[0].w) > 0.0;
-    let b = select(1u, 2u, flip);
-    let c = select(2u, 1u, flip);
-    return addTriangle(e, 0u, b, c) && addTriangle(e, 0u, 3u, b) && addTriangle(e, b, 3u, c) &&
-           addTriangle(e, c, 3u, 0u);
-}
-
-// The face nearest the origin.
-fn nearestFace(e: ptr<function, Epa>) -> u32 {
-    var best = 0u;
-    for (var f = 1u; f < (*e).faceCount; f++) {
-        best = select(best, f, (*e).distances[f] < (*e).distances[best]);
-    }
-    return best;
-}
-
-// The horizon's edges, two to a word (a corner pair in 16 bits each).
-fn edgeAt(edges: ptr<function, array<u32, 204>>, j: u32) -> u32 {
-    return ((*edges)[j / 2u] >> (16u * (j % 2u))) & 0xFFFFu;
-}
-
-fn setEdge(edges: ptr<function, array<u32, 204>>, j: u32, edge: u32) {
-    let shift = 16u * (j % 2u);
-    (*edges)[j / 2u] = ((*edges)[j / 2u] & ~(0xFFFFu << shift)) | (edge << shift);
-}
-
-// Whether horizon edge start end joins w by a face that keeps the
-// polytope convex, as the core's Joins: one with area, not folded back
-// onto the unseen face beyond the edge.
-fn joins(e: ptr<function, Epa>, beyond: u32, start: u32, end: u32, w: vec3<f32>) -> bool {
-    let n = cross3((*e).w[end] - (*e).w[start], w - (*e).w[start]);
-    if (!(dot3(n, n) > 0.0)) {
-        return false;
-    }
-    let off = dot3((*e).normals[beyond], w) - (*e).distances[beyond];
-    let onPlane = off >= -1e-6 * (abs((*e).distances[beyond]) + sqrt(dot3(w, w)));
-    return !(onPlane && dot3(n, (*e).normals[beyond]) < 0.0);
-}
-
-// The horizon of the faces marked seen into edges: each edge of a seen
-// face whose twin is on no seen face, in the faces' order (a twin removed
-// by the last edge); their count.
-fn horizon(e: ptr<function, Epa>, seen: ptr<function, array<bool, EPA_FACES>>,
-           edges: ptr<function, array<u32, 204>>) -> u32 {
-    var edgeCount = 0u;
-    for (var f = 0u; f < (*e).faceCount; f++) {
-        if (!(*seen)[f]) {
-            continue;
-        }
-        for (var k = 0u; k < 3u; k++) {
-            let start = faceCorner(e, f, k);
-            let end = faceCorner(e, f, (k + 1u) % 3u);
-            // An edge seen from both sides is inside the hole.
-            var twin = false;
-            for (var j = 0u; j < edgeCount && !twin; j++) {
-                if (edgeAt(edges, j) == (end | (start << 8u))) {
-                    twin = true;
-                    // Read, then step: maul-rhi's stale_reads falsely refuses the reverse.
-                    let last = edgeCount - 1u;
-                    setEdge(edges, j, edgeAt(edges, last));
-                    edgeCount = last;
-                }
-            }
-            if (!twin) {
-                setEdge(edges, edgeCount, start | (end << 8u));
-                edgeCount += 1u;
-            }
-        }
-    }
-    return edgeCount;
-}
-
-// The face beyond horizon edge start end: the unseen face holding end
-// start. The polytope is closed, so there is one; faceCount stands for
-// none.
-fn beyond(e: ptr<function, Epa>, seen: ptr<function, array<bool, EPA_FACES>>, start: u32,
-          end: u32) -> u32 {
-    for (var f = 0u; f < (*e).faceCount; f++) {
-        for (var k = 0u; k < 3u && !(*seen)[f]; k++) {
-            if (faceCorner(e, f, k) == end && faceCorner(e, f, (k + 1u) % 3u) == start) {
-                return f;
-            }
-        }
-    }
-    return (*e).faceCount;
-}
-
-// Adds point p whole, as the core's Expand: the faces it sees removed and
-// the horizon joined to it; a horizon edge in line with p, or folding back
-// onto the face beyond it, takes that face too, and the horizon is found
-// again. False, the polytope as it was, when there is no room or no face
-// would be left.
-fn expand(e: ptr<function, Epa>, p: Point) -> bool {
-    if ((*e).pointCount >= EPA_POINTS) {
-        return false;
-    }
-    var seen: array<bool, EPA_FACES>;
-    for (var f = 0u; f < (*e).faceCount; f++) {
-        seen[f] = dot3((*e).normals[f], p.w) - (*e).distances[f] >
-                  1e-6 * (abs((*e).distances[f]) + 1e-30);
-    }
-    var edges = array<u32, 204>();
-    var edgeCount = horizon(e, &seen, &edges);
-    var j = 0u;
-    loop {
-        if (j >= edgeCount) {
-            break;
-        }
-        let edge = edgeAt(&edges, j);
-        let g = beyond(e, &seen, edge & 0xFFu, edge >> 8u);
-        if (g >= (*e).faceCount) {
-            return false;
-        }
-        if (joins(e, g, edge & 0xFFu, edge >> 8u, p.w)) {
-            j += 1u;
-            continue;
-        }
-        seen[g] = true;
-        edgeCount = horizon(e, &seen, &edges);
-        j = 0u;
-    }
-    var kept = 0u;
-    for (var f = 0u; f < (*e).faceCount; f++) {
-        kept += select(1u, 0u, seen[f]);
-    }
-    if (kept + edgeCount == 0u || kept + edgeCount > EPA_FACES) {
-        return false;
-    }
-    let at = (*e).pointCount;
-    (*e).pointCount += 1u;
-    (*e).w[at] = p.w;
-    (*e).vertices[at] = p.a | (p.b << 8u);
-    kept = 0u;
-    for (var f = 0u; f < (*e).faceCount; f++) {
-        if (!seen[f]) {
-            (*e).faces[kept] = (*e).faces[f];
-            (*e).normals[kept] = (*e).normals[f];
-            (*e).distances[kept] = (*e).distances[f];
-            kept += 1u;
-        }
-    }
-    (*e).faceCount = kept;
-    for (var k = 0u; k < edgeCount; k++) {
-        // Each has area and room, as found above.
-        let edge = edgeAt(&edges, k);
-        _ = addTriangle(e, edge & 0xFFu, edge >> 8u, at);
-    }
-    return true;
-}
-
 // How two polytopes meet (the core's mvfxConvexMeet): the unit normal from
 // b toward a, their distance along it (below 0 where they overlap), the
 // nearest or deepest points of each, whether a search stopped at its cap.
@@ -607,7 +410,15 @@ struct Meet {
 }
 
 // EPA: of the difference holding the origin, the face nearest it, grown
-// until its distance holds.
+// until its distance holds. A point is added whole, as the core's Expand:
+// the faces it sees removed and the horizon joined to it; a horizon edge in
+// line with it, or folding back onto the face beyond it, takes that face
+// too, and the horizon is found again.
+//
+// All of it is one function, so that the polytope stays its own: HLSL
+// copies what a pointer hands over into and out of every call, which took
+// Direct3D 12 six times as long, and a variable of the module would be
+// cleared for every body, whether it overlaps anything or not.
 fn penetration(a: Poly, b: Poly, s: ptr<function, Simplex>) -> Meet {
     var out = Meet(vec3<f32>(0.0, 1.0, 0.0), 0.0, vec3<f32>(0.0), vec3<f32>(0.0), false);
     var onA = vec3<f32>(0.0);
@@ -615,41 +426,189 @@ fn penetration(a: Poly, b: Poly, s: ptr<function, Simplex>) -> Meet {
     witnesses(a, b, s, &onA, &onB);
     out.onA = onA;
     out.onB = onB;
-    var e: Epa;
-    if (!blow(a, b, s) || !startEpa(&e, s)) {
+    if (!blow(a, b, s)) {
         return out;
     }
+    // The polytope: the difference's points (a's and b's vertices packed in
+    // a word) and triangles (the points' indices packed in a word, counter
+    // clockwise from outside), each with its outward unit normal and its
+    // distance from the origin.
+    var w: array<vec3<f32>, EPA_POINTS>;
+    var vertices: array<u32, EPA_POINTS>;
+    var faces: array<u32, EPA_FACES>;
+    var normals: array<vec3<f32>, EPA_FACES>;
+    var distances: array<f32, EPA_FACES>;
+    var pointCount = 4u;
+    var faceCount = 0u;
+    // The faces a point sees, a bit each, and the horizon's edges, two to a
+    // word (a corner pair in 16 bits each).
+    var seen: array<u32, EPA_SEEN>;
+    var edges: array<u32, EPA_EDGE_WORDS>;
     // The gain's floor: a millionth of the difference's reach (the core's
     // 1e-12 is absolute; binary32 rounds a gain by about 1e-7 of the
     // reach, so a shallow overlap's would never come under it).
     var reach = 0.0;
     for (var i = 0u; i < 4u; i++) {
-        reach = max(reach, sqrt(dot3(e.w[i], e.w[i])));
+        w[i] = (*s).p[i].w;
+        vertices[i] = (*s).p[i].a | ((*s).p[i].b << 8u);
+        reach = max(reach, sqrt(dot3(w[i], w[i])));
     }
-    var f = nearestFace(&e);
+    // It starts as the tetrahedron, its faces turned outward.
+    let turn = dot3(cross3(w[1] - w[0], w[2] - w[0]), w[3] - w[0]) > 0.0;
+    let second = select(1u, 2u, turn);
+    let third = select(2u, 1u, turn);
+    var tetrahedron = array<u32, 4>((second << 8u) | (third << 16u), (3u << 8u) | (second << 16u),
+                                    second | (3u << 8u) | (third << 16u), third | (3u << 8u));
+    var adding = 4u;
     var steps = 0u;
-    for (; steps < CONVEX_STEPS; steps++) {
-        let p = support(a, b, e.normals[f]);
-        let gain = dot3(e.normals[f], p.w) - e.distances[f];
-        if (gain <= 1e-6 * max(e.distances[f], reach) || !expand(&e, p)) {
+    var f = 0u;
+    loop {
+        // The triangles to add: the tetrahedron's, or the horizon's edges
+        // each with the last point.
+        for (var k = 0u; k < adding; k++) {
+            var corners = tetrahedron[k & 3u];
+            if (steps > 0u) {
+                corners = ((edges[k / 2u] >> (16u * (k % 2u))) & 0xFFFFu) |
+                          ((pointCount - 1u) << 16u);
+            }
+            let base = w[corners & 0xFFu];
+            let n = cross3(w[(corners >> 8u) & 0xFFu] - base, w[corners >> 16u] - base);
+            let length = sqrt(dot3(n, n));
+            if (faceCount < EPA_FACES && length > 0.0) {
+                faces[faceCount] = corners;
+                normals[faceCount] = n / length;
+                distances[faceCount] = dot3(normals[faceCount], base);
+                faceCount += 1u;
+            } else if (steps == 0u) {
+                return out;
+            }
+        }
+        // The face nearest the origin.
+        f = 0u;
+        for (var i = 1u; i < faceCount; i++) {
+            f = select(f, i, distances[i] < distances[f]);
+        }
+        if (steps >= CONVEX_STEPS) {
             break;
         }
-        f = nearestFace(&e);
+        let p = support(a, b, normals[f]);
+        let gain = dot3(normals[f], p.w) - distances[f];
+        if (gain <= 1e-6 * max(distances[f], reach) || pointCount >= EPA_POINTS) {
+            break;
+        }
+        for (var i = 0u; i < EPA_SEEN; i++) {
+            seen[i] = 0u;
+        }
+        for (var i = 0u; i < faceCount; i++) {
+            if (dot3(normals[i], p.w) - distances[i] > 1e-6 * (abs(distances[i]) + 1e-30)) {
+                seen[i / 32u] |= 1u << (i % 32u);
+            }
+        }
+        var edgeCount = 0u;
+        var whole = false;
+        var open = false;
+        while (!whole && !open) {
+            // The horizon: each edge of a seen face whose twin is on no seen
+            // face, in the faces' order (a twin removed by the last edge).
+            edgeCount = 0u;
+            for (var i = 0u; i < faceCount; i++) {
+                if (((seen[i / 32u] >> (i % 32u)) & 1u) == 0u) {
+                    continue;
+                }
+                for (var k = 0u; k < 3u; k++) {
+                    let start = (faces[i] >> (8u * k)) & 0xFFu;
+                    let end = (faces[i] >> (8u * ((k + 1u) % 3u))) & 0xFFu;
+                    var at = edgeCount;
+                    var edge = start | (end << 8u);
+                    for (var j = 0u; j < edgeCount && at == edgeCount; j++) {
+                        if (((edges[j / 2u] >> (16u * (j % 2u))) & 0xFFFFu) ==
+                            (end | (start << 8u))) {
+                            // An edge seen from both sides is inside the hole.
+                            at = j;
+                        }
+                    }
+                    if (at < edgeCount) {
+                        edgeCount -= 1u;
+                        edge = (edges[edgeCount / 2u] >> (16u * (edgeCount % 2u))) & 0xFFFFu;
+                    } else {
+                        edgeCount += 1u;
+                    }
+                    let shift = 16u * (at % 2u);
+                    edges[at / 2u] = (edges[at / 2u] & ~(0xFFFFu << shift)) | (edge << shift);
+                }
+            }
+            // Whether every edge joins the point by a face that keeps the
+            // polytope convex: one with area, not folded back onto the
+            // unseen face beyond the edge.
+            whole = true;
+            for (var j = 0u; j < edgeCount && whole && !open; j++) {
+                let edge = (edges[j / 2u] >> (16u * (j % 2u))) & 0xFFFFu;
+                let start = edge & 0xFFu;
+                let end = edge >> 8u;
+                // The unseen face holding end start. The polytope is closed,
+                // so there is one; faceCount stands for none.
+                var g = faceCount;
+                for (var i = 0u; i < faceCount && g == faceCount; i++) {
+                    let hidden = ((seen[i / 32u] >> (i % 32u)) & 1u) == 0u;
+                    let c = faces[i];
+                    let twin = end | (start << 8u);
+                    if (hidden && ((c & 0xFFFFu) == twin || (c >> 8u) == twin ||
+                                   ((c >> 16u) | ((c & 0xFFu) << 8u)) == twin)) {
+                        g = i;
+                    }
+                }
+                if (g == faceCount) {
+                    open = true;
+                    continue;
+                }
+                let n = cross3(w[end] - w[start], p.w - w[start]);
+                let off = dot3(normals[g], p.w) - distances[g];
+                let onPlane = off >= -1e-6 * (abs(distances[g]) + sqrt(dot3(p.w, p.w)));
+                if (!(dot3(n, n) > 0.0) || (onPlane && dot3(n, normals[g]) < 0.0)) {
+                    seen[g / 32u] |= 1u << (g % 32u);
+                    whole = false;
+                }
+            }
+        }
+        var kept = 0u;
+        for (var i = 0u; i < faceCount; i++) {
+            kept += 1u - ((seen[i / 32u] >> (i % 32u)) & 1u);
+        }
+        // No room, or no face would be left: the polytope as it was.
+        if (open || kept + edgeCount == 0u || kept + edgeCount > EPA_FACES) {
+            break;
+        }
+        w[pointCount] = p.w;
+        vertices[pointCount] = p.a | (p.b << 8u);
+        pointCount += 1u;
+        kept = 0u;
+        for (var i = 0u; i < faceCount; i++) {
+            if (((seen[i / 32u] >> (i % 32u)) & 1u) == 0u) {
+                faces[kept] = faces[i];
+                normals[kept] = normals[i];
+                distances[kept] = distances[i];
+                kept += 1u;
+            }
+        }
+        faceCount = kept;
+        adding = edgeCount;
+        steps += 1u;
     }
     out.capped = steps >= CONVEX_STEPS;
     // The face's point nearest the origin, by its triangle's weights.
     var face: Simplex;
     face.count = 3u;
     for (var i = 0u; i < 3u; i++) {
-        face.p[i] = epaPoint(&e, faceCorner(&e, f, i));
+        let corner = (faces[f] >> (8u * i)) & 0xFFu;
+        face.p[i] = Point(w[corner], vertices[corner] & 0xFFu, vertices[corner] >> 8u);
     }
     var v = vec3<f32>(0.0);
     _ = nearestOf(&face, &v);
     witnesses(a, b, &face, &onA, &onB);
     out.onA = onA;
     out.onB = onB;
-    out.normal = -e.normals[f];
-    out.distance = -e.distances[f];
+    out.normal = -normals[f];
+    out.distance = -distances[f];
     return out;
 }
 
