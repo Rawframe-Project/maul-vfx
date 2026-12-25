@@ -8,19 +8,68 @@ simulation's results.
 
 ## [0.24.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.23.0...v0.24.0) (2026-12-25)
 
+**Crowds of rigid bodies no longer hold the graphics card.** Hundreds of
+small bodies on one large body of the same emitter could keep a GPU busy for
+seconds, until Windows reset the graphics driver for every program. The work
+now grows with their number and not with its square: 200 boxes on one large
+box take an RTX 5080 26 ms a frame at the longest, where they took 228 ms.
 
-### ⚠ BREAKING CHANGES
+**Results change on both paths, in one case:** rigid bodies that meet each
+other, where one of them touches more than 32 others or where very many
+overlap. There, bodies are in other places than in 0.23.0. Everywhere else the
+results are the same bits. Effect files stay at version 10.
 
-* **gpu:** the GPU part builds with Maul RHI 0.45.1, where it took 0.44.0. A program that brings Maul RHI itself installs 0.45.1, compiles against it again and hands the GPU part devices of it; one that builds its adapter request with `mrhiDefaultAdapterRequestDef` changes nothing. Drivers of Maul RHI built outside its tree have to be changed for version 31 of the driver interface, as Maul RHI's notes of 0.45.0 and 0.45.1 say. Shaders you have cooked already need not be cooked again. A pipeline cache that a program kept from an earlier release is refused once and made anew.
+### Before you upgrade
+
+**Take Maul RHI 0.45.1.** The GPU part builds with that release exactly,
+where 0.23.0 took 0.44.0. If your program brings Maul RHI itself, install
+0.45.1, compile against it again and hand the GPU part devices of it. Shaders
+you have cooked already need not be cooked again.
+
+- **A pipeline cache that your program kept is refused once** and made anew,
+  so the first start after the upgrade compiles all kernels again.
+- **You have a driver of Maul RHI built outside its tree.** Change it for
+  version 31 of the driver interface, as the notes of
+  [0.45.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.45.0)
+  and [0.45.1](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.45.1)
+  say.
 
 ### Fixed
 
-* **collide:** solve crowds of bodies in a fixed number of colours ([#459](https://github.com/Rawframe-Project/maul-vfx/issues/459)) ([7b04003](https://github.com/Rawframe-Project/maul-vfx/commit/7b0400302c0643380ac2b86cfa3c157c3fa3e815))
+- **Many rigid bodies on one of their own emitter.** They are solved in at
+  most 32 groups, whatever the scene; the pairs left over are solved together,
+  each with a share of its bodies' masses
+  ([#459](https://github.com/Rawframe-Project/maul-vfx/pull/459)).
+  The longest frame of boxes at four substeps, before and after:
 
+  | Boxes | RTX 5080, Direct3D 12 | Integrated Radeon, Vulkan | Apple M5 Pro |
+  |---|---|---|---|
+  | 50 on one large box | 31, 21 ms | 80, 49 ms | 63, 42 ms |
+  | 100 on one large box | 78, 25 ms | 207, 56 ms | 145, 46 ms |
+  | 200 on one large box | 228, 26 ms | not run, 62 ms | not run, 49 ms |
+  | 400 on one large box | not run, 37 ms | not run, 88 ms | not run, 61 ms |
+  | 100 born at one place | 77, 56 ms | 194, 132 ms | 189, 95 ms |
+  | 400 born at one place | 273, 190 ms | not run | not run |
 
-### Build
+  A heavy body that lies on more than 32 light ones sinks up to 0.4 mm deeper
+  into them than before. Bodies that meet each other take more GPU memory: 88
+  bytes for each of a body's `maxBodyContacts` and 20 for each body, about
+  0.3 MB for 400 boxes with 8 contacts.
 
-* **gpu:** take Maul RHI 0.45.1 ([#460](https://github.com/Rawframe-Project/maul-vfx/issues/460)) ([790a101](https://github.com/Rawframe-Project/maul-vfx/commit/790a101e3348a75f8ed836c8873e3c6dcccb024b))
+**Not solved yet:** hundreds of rigid bodies born at one place are still
+slow, as the last two rows show. A thousand on an integrated GPU, or some
+thousands on a large one, may still come near the reset. Give them room, or
+run such an effect on the CPU
+([#441](https://github.com/Rawframe-Project/maul-vfx/issues/441)).
+
+### Changed
+
+- **Maul RHI 0.45.1.** Kernels load faster, since the check of each takes the
+  processor's own instructions for it, and a program on Direct3D 12 can show
+  its first picture sooner by asking for one graphics card (`maxAdapters`)
+  ([#460](https://github.com/Rawframe-Project/maul-vfx/pull/460)).
+  All tests of the GPU part passed with it on Vulkan and Direct3D 12 in
+  software, and with Metal on an Apple M5 Pro.
 
 ## [0.23.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.1...v0.23.0) (2026-12-25)
 
