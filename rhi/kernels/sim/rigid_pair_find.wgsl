@@ -392,30 +392,36 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
 // bodies' order, then each body's pairs in its candidates' order written
 // (one visit a body each round: lavapipe inlines every call, and the
 // pairs' contacts are the kernel's largest code). A dispatch counts, finds
-// the places and the pool's contacts, or writes (root.phase).
+// the places and the pool's contacts, or writes (root.phase), or does all
+// three for few bodies.
 fn pairFind(t: u32, live: u32, grid: PairGrid) {
     if (grid.count < 2u) {
         return;
     }
     let room = bodyContacts() * grid.count;
-    if (root.phase == FIND_PLACES) {
-        let pool = min(pairUniform(t, pairScan(t, live, 1u, 8u)), room);
-        if (t == 0u) {
-            blocks[pairStateAt() + 3u] = pool;
-        }
-        return;
-    }
     if (t == 0u) {
         _ = atomicExchange(&pairCapped, 0u);
     }
     workgroupBarrier();
-    let writes = root.phase == FIND_WRITE;
-    for (var a = root.first + t; a < min(root.end, live); a += PAIR_GROUP) {
-        if (!isEnded(a)) {
-            pairVisit(a, grid, writes, room);
+    let all = root.phase == FIND_ALL;
+    for (var part = 0u; part < 3u; part++) {
+        if (!all && part != root.phase) {
+            continue;
         }
+        if (part == FIND_PLACES) {
+            let pool = min(pairUniform(t, pairScan(t, live, 1u, 8u)), room);
+            if (t == 0u) {
+                blocks[pairStateAt() + 3u] = pool;
+            }
+        } else {
+            for (var a = root.first + t; a < min(root.end, live); a += PAIR_GROUP) {
+                if (!isEnded(a)) {
+                    pairVisit(a, grid, part == FIND_WRITE, room);
+                }
+            }
+        }
+        pairWait();
     }
-    workgroupBarrier();
     if (t == 0u) {
         counts[STATISTICS_RIGID_CANDIDATES] += atomicLoad(&pairCapped);
     }

@@ -45,6 +45,10 @@ static int64_t RigidRecords(const mvfxGpuSim* sim, const Emitter* e)
     }
     const mvfxEmitterView* view = &sim->views[e - sim->emitters];
     int64_t ranges = ((int64_t)e->capacity + MVFX_RIGID_PART_BODIES - 1) / MVFX_RIGID_PART_BODIES;
+    if (mvfxRigidFew(view, e->capacity))
+    {
+        return view->rigid.substeps * MVFX_RIGID_SWITCHES * (PASS_RECORDS + DISPATCH_RECORDS);
+    }
     return view->rigid.substeps *
            (DISPATCH_RECORDS * (MVFX_RIGID_PARTS + 2 * ranges) + MVFX_RIGID_SWITCHES);
 }

@@ -381,6 +381,9 @@ fn pairLive(i: u32) -> bool {
 const FIND_COUNT: u32 = 0u;
 const FIND_PLACES: u32 = 1u;
 const FIND_WRITE: u32 = 2u;
+const FIND_ALL: u32 = 3u;
+const PASS_ONE: u32 = 0u;
+const PASS_ALL: u32 = 1u;
 
 // What a substep's parts hand on, after the runs' arrays: the grid (base,
 // levels, bodies), then the pool's runs (PairRuns).
@@ -507,8 +510,9 @@ fn rigidPairColour(@builtin(local_invocation_index) t: u32) {
     }
 }
 
-// Round root.end of stage root.first, as the core's: the world's contacts
-// then the pairs' colours forward, the reverse backward, a wait after each.
+// Round root.end of stage root.first, or every round of every stage for few
+// bodies (root.phase), as the core's: the world's contacts then the pairs'
+// colours forward, the reverse backward, a wait after each.
 @compute @workgroup_size(256, 1, 1)
 fn rigidPairPass(@builtin(local_invocation_index) t: u32) {
     let live = counts[0];
@@ -518,23 +522,29 @@ fn rigidPairPass(@builtin(local_invocation_index) t: u32) {
     }
     let found = pairFound(t);
     let time = pairSeconds(span);
+    let all = root.phase == PASS_ALL;
     var stages = array<u32, 4>(0u, 1u, 3u, 2u);
-    let stage = stages[root.first];
-    let round = root.end;
-    // One place for each, so that their code is inlined once.
-    for (var half = 0u; half < 2u; half++) {
-        if (half != round % 2u) {
-            if (stage != 3u) {
-                pairPass(t, live, stage, round, found, time.x, time.y);
+    var rounds = array<u32, 4>(POSITION_PASSES, POSITION_PASSES, 1u, RESTITUTION_PASSES);
+    for (var k = select(root.first, 0u, all); k < select(root.first + 1u, 4u, all); k++) {
+        let stage = stages[k];
+        for (var round = select(root.end, 0u, all);
+             round < select(root.end + 1u, rounds[k], all); round++) {
+            // One place for each, so that their code is inlined once.
+            for (var half = 0u; half < 2u; half++) {
+                if (half != round % 2u) {
+                    if (stage != 3u) {
+                        pairPass(t, live, stage, round, found, time.x, time.y);
+                    }
+                    continue;
+                }
+                for (var i = t; i < live; i += PAIR_GROUP) {
+                    if (pairLive(i)) {
+                        pairWorldPass(i, stage, round, time.x, time.y);
+                    }
+                }
+                pairWait();
             }
-            continue;
         }
-        for (var i = t; i < live; i += PAIR_GROUP) {
-            if (pairLive(i)) {
-                pairWorldPass(i, stage, round, time.x, time.y);
-            }
-        }
-        pairWait();
     }
 }
 

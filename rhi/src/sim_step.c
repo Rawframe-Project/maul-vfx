@@ -216,11 +216,13 @@ typedef struct Joined
 // a plain emitter alone, and reads nothing another emitter's step writes
 // in the frame. One that reads this emitter's particles or events comes
 // after every shared pass.
-MVFX_NODISCARD static bool MayJoin(const Emitter* emitter)
+MVFX_NODISCARD static bool MayJoin(const mvfxGpuSim* sim, const Emitter* emitter)
 {
+    bool many = emitter->rigidPairs &&
+                !mvfxRigidFew(&sim->views[emitter - sim->emitters], emitter->capacity);
     return emitter->spawnSource < 0 && !emitter->scansEvents && !emitter->writesEvents &&
            emitter->gridFlags == 0 && emitter->gridMask == 0 && !emitter->contacts &&
-           !emitter->plexus && !emitter->units && !emitter->rigid && !emitter->liquid;
+           !emitter->plexus && !emitter->units && !many && !emitter->liquid;
 }
 
 // The passes emitters share, in order: the writes, then the kernels'.
@@ -450,7 +452,7 @@ static mvfxResult PrepareSim(mvfxGpuSim* sim, Joined* joined)
     for (int32_t n = 0; result == mvfx_success && n < sim->emitterCount; ++n)
     {
         Emitter* emitter = &sim->emitters[sim->order[n]];
-        emitter->joined = emitter->added && MayJoin(emitter);
+        emitter->joined = emitter->added && MayJoin(sim, emitter);
         if (!emitter->joined)
         {
             continue;
@@ -693,13 +695,20 @@ MVFX_NODISCARD static bool RecordShared(mvfxGpuSim* sim, Emitter* emitter, int32
         [PASS_KILL] = mvfx_kernelKillBirths, [PASS_REDUCE] = mvfx_kernelReduce,
         [PASS_OFFSETS] = mvfx_kernelOffsets, [PASS_SCATTER_BIRTHS] = mvfx_kernelScatterBirths,
         [PASS_SCATTER] = mvfx_kernelScatter, [PASS_RIBBONS] = mvfx_kernelRibbons,
-        [PASS_BEAM] = mvfx_kernelBeam,       [PASS_MEASURE] = mvfx_kernelMeasure};
+        [PASS_BEAM] = mvfx_kernelBeam,       [PASS_MEASURE] = mvfx_kernelMeasure,
+        [PASS_UNITS] = mvfx_kernelRigid};
     static const uint32_t none[4] = {0};
     if (p == PASS_WRITE)
     {
         return WriteStep(sim, emitter, emitter->passes[p]);
     }
-    uint32_t groups = p == PASS_UPDATE || p == PASS_KILL ? mvfxUpdateGroups(emitter->capacity)
+    // Crowds are recorded together after (mvfxRecordSimCrowds).
+    if (p == PASS_UNITS && emitter->rigidPairs)
+    {
+        return true;
+    }
+    uint32_t groups = p == PASS_UPDATE || p == PASS_KILL || p == PASS_UNITS
+                          ? mvfxUpdateGroups(emitter->capacity)
                       : p == PASS_REDUCE || p == PASS_SCATTER_BIRTHS || p == PASS_SCATTER
                           ? mvfxScanBlocks(emitter->capacity)
                           : 1u;
@@ -744,6 +753,9 @@ MVFX_NODISCARD static bool RecordSharedPasses(Joined* joined)
         }
         if (pass.index1 != 0)
         {
+            recorded = recorded &&
+                       (p != PASS_UNITS ||
+                        mvfxRecordSimCrowds(joined->sims, joined->emitters, joined->count, pass));
             recorded = mrhiPass_End(joined->sims[0]->device, pass) == mrhi_success && recorded;
         }
     }
