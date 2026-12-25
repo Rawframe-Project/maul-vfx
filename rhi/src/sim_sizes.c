@@ -45,6 +45,10 @@ static int64_t RigidRecords(const mvfxGpuSim* sim, const Emitter* e)
     }
     const mvfxEmitterView* view = &sim->views[e - sim->emitters];
     int64_t ranges = ((int64_t)e->capacity + MVFX_RIGID_PART_BODIES - 1) / MVFX_RIGID_PART_BODIES;
+    if (mvfxRigidFew(view, e->capacity))
+    {
+        return view->rigid.substeps * MVFX_RIGID_SWITCHES * (PASS_RECORDS + DISPATCH_RECORDS);
+    }
     return view->rigid.substeps *
            (DISPATCH_RECORDS * (MVFX_RIGID_PARTS + 2 * ranges) + MVFX_RIGID_SWITCHES);
 }
@@ -60,8 +64,10 @@ mvfxResult mvfxGpuSim_GetCommandBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
         return mvfx_errorInvalid;
     }
     // A piece for each pass counted, and those the rigid pass takes past its
-    // first. A write pass can take a piece or two more at a first step, but
-    // some of the passes counted are never added in one step (the counts are
+    // first. A write pass can take a piece or two more at a first step, and a
+    // crowd's bindings, set again for each part, leave the end of a piece
+    // empty where they do not fit, but some
+    // of the passes counted are never added in one step (the counts are
     // the most of each kind), which leaves more room than that. The suites
     // hold every step they record to it (rhi_harness.c).
     int64_t pieces = 0;

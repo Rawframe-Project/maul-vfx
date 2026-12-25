@@ -107,7 +107,14 @@ enum
 #define MVFX_RIGID_COUNT       0u
 #define MVFX_RIGID_PLACES      1u
 #define MVFX_RIGID_WRITE       2u
+#define MVFX_RIGID_FIND_ALL    3u
 #define MVFX_RIGID_PART_BODIES 4096
+// Which rounds a dispatch of the passes runs (PASS_*): one, or for an
+// emitter whose bodies have room for at most MVFX_RIGID_FEW_CONTACTS
+// contacts all of them.
+#define MVFX_RIGID_PASS_ONE     0u
+#define MVFX_RIGID_PASS_ALL     1u
+#define MVFX_RIGID_FEW_CONTACTS 4096
 // The parts of a substep that are one dispatch each (the start, the places,
 // the colours, the 15 passes and the end), and how often a substep changes
 // its kernel.
@@ -575,8 +582,16 @@ MVFX_NODISCARD bool mvfxSetSimKernel(mvfxGpuSim* sim, const Emitter* emitter, mr
 MVFX_NODISCARD bool mvfxDispatchSim(mvfxGpuSim* sim, mrhiPassId pass, uint32_t groups,
                                     const uint32_t root[4]);
 
-// Records an emitter's rigid pass, groups for bodies alone (sim_rigid.c).
+// Whether an emitter's bodies that meet each other are few: a substep in
+// five dispatches, which other emitters' may run beside.
+MVFX_NODISCARD bool mvfxRigidFew(const mvfxEmitterView* view, int32_t capacity);
+
+// Records the rigid pass of an emitter, groups for bodies alone; or in a pass
+// that has begun those of several emitters whose bodies are few, the same
+// part of each side by side (sim_rigid.c).
 MVFX_NODISCARD bool mvfxRecordSimRigid(mvfxGpuSim* sim, const Emitter* emitter, uint32_t groups);
+MVFX_NODISCARD bool mvfxRecordSimCrowds(mvfxGpuSim* const* sims, Emitter* const* emitters,
+                                        int32_t count, mrhiPassId pass);
 
 // The emitters' step order, each after the one it spawns from
 // (sim_spawn.c); the pass copying a spawning emitter's source's events

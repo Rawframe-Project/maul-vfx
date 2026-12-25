@@ -41,7 +41,7 @@ MVFX_NODISCARD static bool DispatchPasses(mvfxGpuSim* sim, mrhiPassId pass, uint
     {
         for (uint32_t round = 0; recorded && round < rounds[stage]; ++round)
         {
-            const uint32_t root[4] = {0, substep, stage, round};
+            const uint32_t root[4] = {MVFX_RIGID_PASS_ONE, substep, stage, round};
             recorded = mvfxDispatchSim(sim, pass, 1, root);
         }
     }
@@ -65,6 +65,48 @@ MVFX_NODISCARD static bool RecordPairs(mvfxGpuSim* sim, const Emitter* emitter, 
            SetPart(sim, pass, mvfx_kernelRigidPairEnd) && mvfxDispatchSim(sim, pass, 1, root);
 }
 
+bool mvfxRigidFew(const mvfxEmitterView* view, int32_t capacity)
+{
+    return (int64_t)capacity * view->rigid.maxBodyContacts <= MVFX_RIGID_FEW_CONTACTS;
+}
+
+// Records part k of the substeps of an emitter whose bodies are few, five
+// parts a substep; nothing past its last.
+MVFX_NODISCARD static bool RecordCrowdPart(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
+                                           int32_t k)
+{
+    static const mvfxKernel parts[MVFX_RIGID_SWITCHES] = {
+        mvfx_kernelRigidPairStart, mvfx_kernelRigidPairFind, mvfx_kernelRigidPairColour,
+        mvfx_kernelRigidPairPass, mvfx_kernelRigidPairEnd};
+    int32_t substep = k / MVFX_RIGID_SWITCHES;
+    if (!emitter->rigidPairs || substep >= sim->views[emitter - sim->emitters].rigid.substeps)
+    {
+        return true;
+    }
+    mvfxKernel part = parts[k % MVFX_RIGID_SWITCHES];
+    uint32_t phase = part == mvfx_kernelRigidPairFind   ? MVFX_RIGID_FIND_ALL
+                     : part == mvfx_kernelRigidPairPass ? MVFX_RIGID_PASS_ALL
+                                                        : 0u;
+    const uint32_t root[4] = {phase, (uint32_t)substep, 0u, (uint32_t)emitter->capacity};
+    return mvfxSetSimKernel(sim, emitter, pass, part) && mvfxDispatchSim(sim, pass, 1, root);
+}
+
+bool mvfxRecordSimCrowds(mvfxGpuSim* const* sims, Emitter* const* emitters, int32_t count,
+                         mrhiPassId pass)
+{
+    // The same part of every emitter before the next part of any: they write
+    // nothing in common, so a device runs them at once.
+    bool recorded = true;
+    for (int32_t k = 0; recorded && k < MVFX_RIGID_SWITCHES * MVFX_MAX_SUBSTEPS; ++k)
+    {
+        for (int32_t n = 0; recorded && n < count; ++n)
+        {
+            recorded = RecordCrowdPart(sims[n], emitters[n], pass, k);
+        }
+    }
+    return recorded;
+}
+
 bool mvfxRecordSimRigid(mvfxGpuSim* sim, const Emitter* emitter, uint32_t groups)
 {
     if (!emitter->rigidPairs)
@@ -72,6 +114,13 @@ bool mvfxRecordSimRigid(mvfxGpuSim* sim, const Emitter* emitter, uint32_t groups
         return mvfxRecordSimKernel(sim, emitter, PASS_UNITS, mvfx_kernelRigid, groups);
     }
     mrhiPassId pass = emitter->passes[PASS_UNITS];
+    if (mvfxRigidFew(&sim->views[emitter - sim->emitters], emitter->capacity))
+    {
+        Emitter* one = &sim->emitters[emitter - sim->emitters];
+        bool few = mrhiPass_Begin(sim->device, pass) == mrhi_success &&
+                   mvfxRecordSimCrowds(&sim, &one, 1, pass);
+        return mrhiPass_End(sim->device, pass) == mrhi_success && few;
+    }
     bool recorded = mrhiPass_Begin(sim->device, pass) == mrhi_success &&
                     mvfxSetSimKernel(sim, emitter, pass, mvfx_kernelRigidPairStart);
     uint32_t substeps = (uint32_t)sim->views[emitter - sim->emitters].rigid.substeps;
