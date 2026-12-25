@@ -54,6 +54,20 @@ struct Contacts {
     searches: u32,
 }
 
+// The contacts of the body in hand, one list for all of an invocation's
+// functions: handed over by pointer it would be copied into and out of
+// every call in HLSL.
+var<private> touching: Contacts;
+
+// Empties the list; its places are written before they are read.
+fn clearContacts() {
+    touching.count = 0u;
+    touching.capped = 0u;
+    touching.collider = 0u;
+    touching.margin = 0.0;
+    touching.searches = 0u;
+}
+
 // A body's shape at its size: its kind, its points (a sphere's center,
 // a capsule's core's ends, a box's corners, a hull's vertices), its radius
 // (none for a box or a hull), a capsule's half core along Y, a box's half
@@ -138,24 +152,24 @@ fn multiplyRotations(a: vec4<f32>, b: vec4<f32>) -> vec4<f32> {
 
 // Adds a contact nearer than the margin, as the core's mvfxAddContact:
 // past the most it takes the shallowest's place if deeper, counted.
-fn addContact(list: ptr<function, Contacts>, c: Contact) {
-    if (!(c.depth < (*list).margin)) {
+fn addContact(c: Contact) {
+    if (!(c.depth < touching.margin)) {
         return;
     }
     var added = c;
-    added.collider = (*list).collider;
-    if ((*list).count < MOST_CONTACTS) {
-        (*list).items[(*list).count] = added;
-        (*list).count += 1u;
+    added.collider = touching.collider;
+    if (touching.count < MOST_CONTACTS) {
+        touching.items[touching.count] = added;
+        touching.count += 1u;
         return;
     }
-    (*list).capped += 1u;
+    touching.capped += 1u;
     var shallow = 0u;
-    for (var j = 1u; j < (*list).count; j++) {
-        shallow = select(shallow, j, (*list).items[j].depth > (*list).items[shallow].depth);
+    for (var j = 1u; j < touching.count; j++) {
+        shallow = select(shallow, j, touching.items[j].depth > touching.items[shallow].depth);
     }
-    if (c.depth < (*list).items[shallow].depth) {
-        (*list).items[shallow] = added;
+    if (c.depth < touching.items[shallow].depth) {
+        touching.items[shallow] = added;
     }
 }
 
@@ -178,12 +192,11 @@ fn surfacePoint(x: vec3<f32>, q: vec4<f32>, s: Shape, point: vec3<f32>, way: vec
     return x + rotate(q, point) + s.radius * way;
 }
 
-fn planeContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, center: vec3<f32>, normal: vec3<f32>,
-                 list: ptr<function, Contacts>) {
+fn planeContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, center: vec3<f32>, normal: vec3<f32>) {
     for (var i = 0u; i < s.count; i++) {
         var body = vec3<f32>(0.0);
         let world = surfacePoint(x, q, s, shapePoint(s, i), -normal, &body);
-        addContact(list, contactAt(body, world, normal, dot3(world - center, normal)));
+        addContact(contactAt(body, world, normal, dot3(world - center, normal)));
     }
 }
 
@@ -200,15 +213,14 @@ fn wayFrom(a: vec3<f32>, b: vec3<f32>, way: ptr<function, vec3<f32>>) -> f32 {
 }
 
 // Keeping the shape's points within a sphere.
-fn insideContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
-                  list: ptr<function, Contacts>) {
+fn insideContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     for (var i = 0u; i < s.count; i++) {
         let point = shapePoint(s, i);
         var out = vec3<f32>(0.0);
         let distance = wayFrom(c.center.xyz, x + rotate(q, point), &out);
         var body = vec3<f32>(0.0);
         let world = surfacePoint(x, q, s, point, out, &body);
-        addContact(list, contactAt(body, world, -out, c.center.w - distance - s.radius));
+        addContact(contactAt(body, world, -out, c.center.w - distance - s.radius));
     }
 }
 
@@ -244,23 +256,21 @@ fn coreDistance(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider, t: f32,
     return distance;
 }
 
-fn coreContact(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider, t: f32,
-               list: ptr<function, Contacts>) {
+fn coreContact(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider, t: f32) {
     var world = vec3<f32>(0.0);
     var n = vec3<f32>(0.0);
     let distance = coreDistance(x, q, s, c, t, &world, &n);
     let inward = -s.radius * n;
     let point = coreAt(s, t) + rotate(conjugate(q), inward);
-    addContact(list, contactAt(point, world + inward, n, distance - s.radius));
+    addContact(contactAt(point, world + inward, n, distance - s.radius));
 }
 
 // A sphere or a capsule kept out of a box: its core's ends and its
 // deepest point between (a ternary search), and where the core crosses the
 // box's faces' planes.
-fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
-                   list: ptr<function, Contacts>) {
+fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     if (s.kind == RIGID_SPHERE) {
-        coreContact(x, q, s, c, 0.5, list);
+        coreContact(x, q, s, c, 0.5);
         return;
     }
     var low = 0.0;
@@ -282,10 +292,10 @@ fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
                        coreDistance(x, q, s, c, 1.0, &world, &n));
     let clear = coreDistance(x, q, s, c, deepest, &world, &n) <
                 endDepth - DEEPEST_MARGIN * (s.half.y + s.radius);
-    coreContact(x, q, s, c, 0.0, list);
-    coreContact(x, q, s, c, 1.0, list);
+    coreContact(x, q, s, c, 0.0);
+    coreContact(x, q, s, c, 1.0);
     if (clear && deepest > 1e-3 && deepest < 1.0 - 1e-3) {
-        coreContact(x, q, s, c, deepest, list);
+        coreContact(x, q, s, c, deepest);
     }
     var ends = array<vec3<f32>, 2>();
     for (var e = 0u; e < 2u; e++) {
@@ -301,24 +311,23 @@ fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
             at = (plane - ends[0][k]) / span;
         }
         if (at > 1e-3 && at < 1.0 - 1e-3) {
-            coreContact(x, q, s, c, at, list);
+            coreContact(x, q, s, c, at);
         }
     }
 }
 
 // A shape kept inside a box: each face a plane, each its own patch.
-fn insideBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
-                     list: ptr<function, Contacts>) {
-    let area = (*list).collider;
+fn insideBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
+    let area = touching.collider;
     for (var f = 0u; f < 6u; f++) {
         let k = f / 2u;
         var axis = vec3<f32>(0.0);
         axis[k] = select(-1.0, 1.0, f % 2u == 0u);
         let out = rotate(c.rotation, axis);
-        (*list).collider = area + f;
-        planeContacts(x, q, s, c.center.xyz + c.halfExtents[k] * out, -out, list);
+        touching.collider = area + f;
+        planeContacts(x, q, s, c.center.xyz + c.halfExtents[k] * out, -out);
     }
-    (*list).collider = area;
+    touching.collider = area;
 }
 
 // The box's point nearest a sphere's center (in its frame) and the way out
@@ -342,8 +351,7 @@ fn boxNearest(s: Shape, center: vec3<f32>, point: ptr<function, vec3<f32>>,
 
 // Keeping the shape out of a sphere: by the nearest point of a box, or of
 // a sphere's or a capsule's core.
-fn outsideContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
-                   list: ptr<function, Contacts>) {
+fn outsideContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     let center = rotate(conjugate(q), c.center.xyz - x);
     var point = vec3<f32>(0.0, min(max(center.y, -s.half.y), s.half.y), 0.0);
     var local = vec3<f32>(0.0);
@@ -354,8 +362,7 @@ fn outsideContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
         distance = wayFrom(center, point, &local) - s.radius;
         point -= s.radius * local;
     }
-    addContact(list, contactAt(point, x + rotate(q, point), rotate(q, local),
-                               distance - c.center.w));
+    addContact(contactAt(point, x + rotate(q, point), rotate(q, local), distance - c.center.w));
 }
 
 // A capsule's spans between its core's samples, at most its radius long
@@ -514,7 +521,7 @@ fn centerMet(s: Shape, corners: ptr<function, Corners>, i: u32, depth: f32, clea
 // corners, to the next about its face, each edge once from its lower
 // vertex.
 fn edgeContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe,
-                corners: ptr<function, Corners>, list: ptr<function, Contacts>) {
+                corners: ptr<function, Corners>) {
     let hull = s.kind == RIGID_HULL;
     let slots = select(24u, hullFaceStart(hullFaceCount()), hull);
     var face = 0u;
@@ -551,7 +558,7 @@ fn edgeContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe,
         met = met && (!(*corners).found[i] || deepest.depth < (*corners).depths[i] - probe.clear);
         met = met && (!(*corners).found[j] || deepest.depth < (*corners).depths[j] - probe.clear);
         if (met) {
-            addContact(list, deepest);
+            addContact(deepest);
         }
     }
 }
@@ -559,8 +566,7 @@ fn edgeContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe,
 // A heightfield, a distance grid or the depth image, by the probe at the
 // samples in order, corners first, as the core's SampleContacts: only the
 // corners' depths are kept, for their faces' centers and their edges.
-fn sampleContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe,
-                  list: ptr<function, Contacts>) {
+fn sampleContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe) {
     var corners = Corners();
     var cornerCount = 0u;
     let count = sampleCount(s, &cornerCount);
@@ -572,11 +578,11 @@ fn sampleContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe,
             corners.depths[i] = select(LARGEST, contact.depth, hit);
         }
         if (hit && (i < cornerCount || centerMet(s, &corners, i, contact.depth, probe.clear))) {
-            addContact(list, contact);
+            addContact(contact);
         }
     }
     if (s.kind == RIGID_BOX || s.kind == RIGID_HULL) {
-        edgeContacts(x, q, s, probe, &corners, list);
+        edgeContacts(x, q, s, probe, &corners);
     }
 }
 
@@ -584,10 +590,9 @@ fn sampleContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, probe: Probe,
 // q from its start pose x0, q0, as the core's mvfxGatherBodyContacts, its
 // reach's share the margin (no scene plane: the GPU runs no scene
 // queries).
-fn gatherContacts(x: vec3<f32>, q: vec4<f32>, x0: vec3<f32>, q0: vec4<f32>, s: Shape,
-                  reach: f32) -> Contacts {
-    var list = Contacts();
-    list.margin = CONTACT_MARGIN * reach;
+fn gatherContacts(x: vec3<f32>, q: vec4<f32>, x0: vec3<f32>, q0: vec4<f32>, s: Shape, reach: f32) {
+    clearContacts();
+    touching.margin = CONTACT_MARGIN * reach;
     let clear = DEEPEST_MARGIN * reach;
     // The depth image as one more collider after them, so that the sampling
     // is compiled once.
@@ -595,28 +600,27 @@ fn gatherContacts(x: vec3<f32>, q: vec4<f32>, x0: vec3<f32>, q0: vec4<f32>, s: S
     for (var i = 0u; i < colliders + select(0u, 1u, params.depth.head.x != 0u); i++) {
         let scene = i == colliders;
         let c = params.colliders[select(i, 0u, scene)];
-        list.collider = 8u * select(i, i + 1u, scene);
+        touching.collider = 8u * select(i, i + 1u, scene);
         let kind = c.modes.x;
         let inside = c.modes.y != 0u;
         if (scene || (kind != COLLIDER_PLANE && kind != COLLIDER_SPHERE && kind != COLLIDER_BOX)) {
-            sampleContacts(x, q, s, Probe(c, scene, x0, q0, clear), &list);
+            sampleContacts(x, q, s, Probe(c, scene, x0, q0, clear));
         } else if (kind == COLLIDER_PLANE) {
-            planeContacts(x, q, s, c.center.xyz, c.normal.xyz, &list);
+            planeContacts(x, q, s, c.center.xyz, c.normal.xyz);
         } else if (kind == COLLIDER_SPHERE && inside) {
-            insideContacts(x, q, s, c, &list);
+            insideContacts(x, q, s, c);
         } else if (inside) {
-            insideBoxContacts(x, q, s, c, &list);
+            insideBoxContacts(x, q, s, c);
         } else if (s.kind == RIGID_HULL) {
-            hullPolyContacts(x, q, s, c, &list);
+            hullPolyContacts(x, q, s, c);
         } else if (kind == COLLIDER_SPHERE) {
-            outsideContacts(x, q, s, c, &list);
+            outsideContacts(x, q, s, c);
         } else if (s.kind == RIGID_BOX) {
-            boxBoxContacts(x, q, s, c, &list);
+            boxBoxContacts(x, q, s, c);
         } else {
-            coreBoxContacts(x, q, s, c, &list);
+            coreBoxContacts(x, q, s, c);
         }
     }
-    return list;
 }
 
 // v in the body's length unit.
@@ -813,15 +817,14 @@ fn startDepthOf(b: Solid, c: Contact) -> f32 {
 
 // The patch of the contacts with contact first's collider, as the core's
 // PatchOf; false when none pushed.
-fn patchOf(list: ptr<function, Contacts>, first: u32, h: f32, b: Solid,
-           area: ptr<function, Patch>) -> bool {
-    let collider = (*list).items[first].collider;
+fn patchOf(first: u32, h: f32, b: Solid, area: ptr<function, Patch>) -> bool {
+    let collider = touching.items[first].collider;
     (*area).point = vec3<f32>(0.0);
     (*area).n = vec3<f32>(0.0);
     (*area).load = 0.0;
     (*area).pressed = 0.0;
-    for (var i = first; i < (*list).count; i++) {
-        let c = (*list).items[i];
+    for (var i = first; i < touching.count; i++) {
+        let c = touching.items[i];
         let lambda = select(0.0, c.lambda, c.collider == collider && c.lambda > 0.0);
         (*area).load += lambda;
         (*area).pressed += select(0.0, lambda / h + c.applied, lambda > 0.0);
@@ -838,70 +841,70 @@ fn patchOf(list: ptr<function, Contacts>, first: u32, h: f32, b: Solid,
     // weighted by their multipliers.
     let n = rotate(conjugate(b.q), (*area).n);
     var radius = 0.0;
-    for (var i = first; i < (*list).count; i++) {
-        let c = (*list).items[i];
+    for (var i = first; i < touching.count; i++) {
+        let c = touching.items[i];
         let lambda = select(0.0, c.lambda, c.collider == collider && c.lambda > 0.0);
         radius += lambda * bodyAcross(b, c.body - (*area).point, n);
     }
     (*area).radius = radius / (*area).load;
     (*area).spreadCount = 0u;
-    for (var i = first; i < (*list).count && (*area).spreadCount < MOST_CONTACTS; i++) {
-        if ((*list).items[i].collider == collider) {
-            (*area).spread[(*area).spreadCount] = rotate(b.q, (*list).items[i].body);
+    for (var i = first; i < touching.count && (*area).spreadCount < MOST_CONTACTS; i++) {
+        if (touching.items[i].collider == collider) {
+            (*area).spread[(*area).spreadCount] = rotate(b.q, touching.items[i].body);
             (*area).spreadCount += 1u;
         }
     }
     return true;
 }
 
-fn firstOf(list: ptr<function, Contacts>, i: u32) -> bool {
+fn firstOf(i: u32) -> bool {
     var first = true;
     for (var j = 0u; first && j < i; j++) {
-        first = (*list).items[j].collider != (*list).items[i].collider;
+        first = touching.items[j].collider != touching.items[i].collider;
     }
     return first;
 }
 
 // The static friction of each of the body's patches, in the order first
 // met.
-fn rub(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f32) {
-    for (var i = 0u; i < (*list).count; i++) {
+fn rub(b: ptr<function, Solid>, h: f32) {
+    for (var i = 0u; i < touching.count; i++) {
         var area = Patch();
-        if (firstOf(list, i) && patchOf(list, i, h, *b, &area)) {
+        if (firstOf(i) && patchOf(i, h, *b, &area)) {
             let r = rotate((*b).q, area.point);
             let r0 = rotate((*b).q0, area.point);
-            var rubbed = (*list).items[i].rubbed;
+            var rubbed = touching.items[i].rubbed;
             rubPatch(b, area.point, r, r0, area, &rubbed);
-            (*list).items[i].rubbed = rubbed;
-            var twisted = (*list).items[i].twisted;
+            touching.items[i].rubbed = rubbed;
+            var twisted = touching.items[i].twisted;
             twistPatch(b, area.n, turnLimit(*b, area.load, area.radius), &twisted);
-            (*list).items[i].twisted = twisted;
+            touching.items[i].twisted = twisted;
         }
     }
 }
 
 // The dynamic friction of each of the body's patches.
-fn slow(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f32) {
-    for (var i = 0u; i < (*list).count; i++) {
+fn slow(b: ptr<function, Solid>, h: f32) {
+    for (var i = 0u; i < touching.count; i++) {
         var area = Patch();
-        if (firstOf(list, i) && patchOf(list, i, h, *b, &area)) {
+        if (firstOf(i) && patchOf(i, h, *b, &area)) {
             let r = rotate((*b).q, area.point);
-            var slowed = (*list).items[i].slowed;
+            var slowed = touching.items[i].slowed;
             slowPatch(b, area.point, r, area, &slowed);
-            (*list).items[i].slowed = slowed;
-            var spun = (*list).items[i].spun;
+            touching.items[i].slowed = slowed;
+            var spun = touching.items[i].spun;
             unspinPatch(b, area.n, turnLimit(*b, params.rigidContact.z * area.pressed, area.radius),
                         &spun);
-            (*list).items[i].spun = spun;
+            touching.items[i].spun = spun;
         }
     }
 }
 
 // Pushes the body's start pose out of the depth its contacts had there,
 // its pose by the same steps, as the core's Stabilize.
-fn stabilize(b: ptr<function, Solid>, list: ptr<function, Contacts>, backward: bool) {
-    for (var step = 0u; step < (*list).count; step++) {
-        let c = (*list).items[passIndex((*list).count, step, backward)];
+fn stabilize(b: ptr<function, Solid>, backward: bool) {
+    for (var step = 0u; step < touching.count; step++) {
+        let c = touching.items[passIndex(touching.count, step, backward)];
         let depth = startDepthOf(*b, c);
         if (depth < 0.0) {
             let q0 = (*b).q0;
@@ -912,20 +915,19 @@ fn stabilize(b: ptr<function, Solid>, list: ptr<function, Contacts>, backward: b
 
 // A pass pushing the body out of its contacts, then with friction each
 // patch's static friction, as the core's SolvePositions.
-fn solvePositions(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f32, friction: bool,
-                  backward: bool) {
-    for (var step = 0u; step < (*list).count; step++) {
-        let at = passIndex((*list).count, step, backward);
-        let depth = depthOf(*b, (*list).items[at]);
+fn solvePositions(b: ptr<function, Solid>, h: f32, friction: bool, backward: bool) {
+    for (var step = 0u; step < touching.count; step++) {
+        let at = passIndex(touching.count, step, backward);
+        let depth = depthOf(*b, touching.items[at]);
         if (depth < 0.0) {
-            let n = (*list).items[at].normal;
-            let lambda = -depth / bodyWeight(*b, (*b).q, (*list).items[at].body, n);
-            (*list).items[at].lambda += lambda;
-            bodyPush(b, (*b).q, (*list).items[at].body, lambda * n, false);
+            let n = touching.items[at].normal;
+            let lambda = -depth / bodyWeight(*b, (*b).q, touching.items[at].body, n);
+            touching.items[at].lambda += lambda;
+            bodyPush(b, (*b).q, touching.items[at].body, lambda * n, false);
         }
     }
     if (friction) {
-        rub(b, list, h);
+        rub(b, h);
     }
 }
 
@@ -937,11 +939,10 @@ fn bounceTarget(speed: f32, still: f32) -> f32 {
 
 // A pass of restitution by sequential impulses, then the patches' dynamic
 // friction, as the core's SolveVelocities.
-fn solveVelocities(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f32, still: f32,
-                   backward: bool) {
-    for (var step = 0u; step < (*list).count; step++) {
-        let at = passIndex((*list).count, step, backward);
-        let c = (*list).items[at];
+fn solveVelocities(b: ptr<function, Solid>, h: f32, still: f32, backward: bool) {
+    for (var step = 0u; step < touching.count; step++) {
+        let at = passIndex(touching.count, step, backward);
+        let c = touching.items[at];
         if (!(c.lambda > 0.0)) {
             continue;
         }
@@ -951,17 +952,17 @@ fn solveVelocities(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f3
         let weight = bodyWeight(*b, (*b).q, c.body, c.normal);
         let total = max(c.applied + (goal - normal) / weight, -c.lambda / h);
         let j = total - c.applied;
-        (*list).items[at].applied = total;
+        touching.items[at].applied = total;
         bodyKick(b, c.body, j * c.normal);
     }
-    slow(b, list, h);
+    slow(b, h);
 }
 
 // Each contact's normal speed at the predicted pose, before it is met.
-fn speedsOf(b: Solid, list: ptr<function, Contacts>) {
-    for (var i = 0u; i < (*list).count; i++) {
-        let c = (*list).items[i];
-        (*list).items[i].speed = dot3(pointVelocity(b, rotate(b.q, c.body)), c.normal);
+fn speedsOf(b: Solid) {
+    for (var i = 0u; i < touching.count; i++) {
+        let c = touching.items[i];
+        touching.items[i].speed = dot3(pointVelocity(b, rotate(b.q, c.body)), c.normal);
     }
 }
 
@@ -977,20 +978,20 @@ fn correctBody(b: ptr<function, Solid>, h: f32) {
 // The passes of a stage over the body's contacts with the world, forward
 // and backward by turns, as the core's Passes without pairs; pressing,
 // the passes after the first add the static friction.
-fn stabilizePasses(b: ptr<function, Solid>, list: ptr<function, Contacts>) {
+fn stabilizePasses(b: ptr<function, Solid>) {
     for (var round = 0u; round < POSITION_PASSES; round++) {
-        stabilize(b, list, round % 2u == 1u);
+        stabilize(b, round % 2u == 1u);
     }
 }
 
-fn pressPasses(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f32) {
+fn pressPasses(b: ptr<function, Solid>, h: f32) {
     for (var round = 0u; round < POSITION_PASSES; round++) {
-        solvePositions(b, list, h, round > 0u, round % 2u == 1u);
+        solvePositions(b, h, round > 0u, round % 2u == 1u);
     }
 }
 
-fn bouncePasses(b: ptr<function, Solid>, list: ptr<function, Contacts>, h: f32, still: f32) {
+fn bouncePasses(b: ptr<function, Solid>, h: f32, still: f32) {
     for (var round = 0u; round < RESTITUTION_PASSES; round++) {
-        solveVelocities(b, list, h, still, round % 2u == 1u);
+        solveVelocities(b, h, still, round % 2u == 1u);
     }
 }

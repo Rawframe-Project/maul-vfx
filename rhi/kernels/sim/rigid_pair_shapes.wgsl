@@ -35,8 +35,7 @@ fn nearestShares(a0: vec3<f32>, a1: vec3<f32>, b0: vec3<f32>, b1: vec3<f32>) -> 
 // Two capsules, as the core's CapsulePair: their cores' nearest points,
 // and each core's ends with the other's nearest, each pair of shares once
 // (CoreToCore each).
-fn capsulePair(x: vec3<f32>, q: vec4<f32>, sa: Shape, xb: vec3<f32>, qb: vec4<f32>, sb: Shape,
-               list: ptr<function, Contacts>) {
+fn capsulePair(x: vec3<f32>, q: vec4<f32>, sa: Shape, xb: vec3<f32>, qb: vec4<f32>, sb: Shape) {
     let a0 = x + rotate(q, coreAt(sa, 0.0));
     let a1 = x + rotate(q, coreAt(sa, 1.0));
     let b0 = xb + rotate(qb, coreAt(sb, 0.0));
@@ -60,22 +59,21 @@ fn capsulePair(x: vec3<f32>, q: vec4<f32>, sa: Shape, xb: vec3<f32>, qb: vec4<f3
         let distance = wayFrom(pb, pa, &n);
         let world = pa - sa.radius * n;
         let point = rotate(conjugate(q), world - x);
-        addContact(list, contactAt(point, world, n, distance - sa.radius - sb.radius));
+        addContact(contactAt(point, world, n, distance - sa.radius - sb.radius));
     }
 }
 
 // Two hulls, as the core's PolytopeContacts: their manifold, or their one
 // meeting point.
-fn hullPair(x: vec3<f32>, q: vec4<f32>, sa: Shape, xb: vec3<f32>, qb: vec4<f32>, sb: Shape,
-            list: ptr<function, Contacts>) {
+fn hullPair(x: vec3<f32>, q: vec4<f32>, sa: Shape, xb: vec3<f32>, qb: vec4<f32>, sb: Shape) {
     let hull = hullPoly(x, q, sa);
     let other = hullPoly(xb, qb, sb);
     var meet: Meet;
-    if (!convexSearch(hull, other, (*list).margin, true, &meet)) {
+    if (!convexSearch(hull, other, touching.margin, true, &meet)) {
         return;
     }
-    (*list).searches += select(0u, 1u, meet.capped);
-    if (faceContacts(x, q, hull, other, meet, list) == 0u) {
-        polytopeContact(x, q, meet.onA, meet.normal, meet.distance, list);
+    touching.searches += select(0u, 1u, meet.capped);
+    if (faceContacts(x, q, hull, other, meet) == 0u) {
+        polytopeContact(x, q, meet.onA, meet.normal, meet.distance);
     }
 }

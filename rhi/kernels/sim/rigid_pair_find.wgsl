@@ -221,15 +221,15 @@ fn nextCandidate(a: u32, past: u32, grid: PairGrid) -> u32 {
 // Two bodies' contacts, the lower against the higher, as the core's
 // mvfxGatherPairContacts: two hulls as polytopes, two capsules by their
 // cores, else the higher as a sphere or a box the lower is kept out of.
-fn pairGather(low: u32, high: u32) -> Contacts {
+fn pairGather(low: u32, high: u32) {
     let a = loadBody(low);
     let b = loadBody(high);
     let sizeA = rigidSizeOf(a);
     let sizeB = rigidSizeOf(b);
     let sa = shapeOf(sizeA);
     let sb = shapeOf(sizeB);
-    var list = Contacts();
-    list.margin = CONTACT_MARGIN * min(rigidReach(sizeA), rigidReach(sizeB));
+    clearContacts();
+    touching.margin = CONTACT_MARGIN * min(rigidReach(sizeA), rigidReach(sizeB));
     var c = Collider();
     c.modes = vec4<u32>(select(COLLIDER_SPHERE, COLLIDER_BOX, sb.kind == RIGID_BOX), 0u, 0u, 0u);
     c.center = vec4<f32>(b.moving.place, sb.radius);
@@ -238,15 +238,14 @@ fn pairGather(low: u32, high: u32) -> Contacts {
     let x = a.moving.place;
     let q = a.moving.turning.orientation;
     if (sa.kind == RIGID_HULL) {
-        hullPair(x, q, sa, b.moving.place, c.rotation, sb, &list);
+        hullPair(x, q, sa, b.moving.place, c.rotation, sb);
     } else if (sa.kind == RIGID_CAPSULE) {
-        capsulePair(x, q, sa, b.moving.place, c.rotation, sb, &list);
+        capsulePair(x, q, sa, b.moving.place, c.rotation, sb);
     } else if (sa.kind == RIGID_BOX) {
-        boxBoxContacts(x, q, sa, c, &list);
+        boxBoxContacts(x, q, sa, c);
     } else {
-        outsideContacts(x, q, sa, c, &list);
+        outsideContacts(x, q, sa, c);
     }
-    return list;
 }
 
 // Writes each of the first n bodies' value f(i) summed over those before
@@ -347,25 +346,25 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
         }
         let low = min(a, b);
         let high = max(a, b);
-        var list = pairGather(low, high);
-        count += list.count;
+        pairGather(low, high);
+        count += touching.count;
         if (!writing) {
             continue;
         }
-        fate.capped += list.capped;
-        fate.searches += list.searches;
-        if (list.count > 0u) {
+        fate.capped += touching.capped;
+        fate.searches += touching.searches;
+        if (touching.count > 0u) {
             blocks[infoAt(low) + 9u] = 1u;
             blocks[infoAt(high) + 9u] = 1u;
         }
         let bodyB = loadSolid(high);
         let bodyA = loadSolid(low);
-        for (var j = 0u; j < list.count; j++) {
+        for (var j = 0u; j < touching.count; j++) {
             if (at >= room) {
-                fate.capped += list.count - j;
+                fate.capped += touching.count - j;
                 break;
             }
-            let item = list.items[j];
+            let item = touching.items[j];
             var c = PairContact();
             c.a = low;
             c.b = high;
