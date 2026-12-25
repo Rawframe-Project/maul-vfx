@@ -771,8 +771,14 @@ fn units(@builtin(local_invocation_index) local: u32,
     }
     let live = workgroupUniformLoad(&liveCount) / points;
     let substeps = params.units.z;
+    // The substeps and the parts the dispatch runs, all of them or one's: in
+    // one loop, so that a driver compiles a substep once.
     let phase = root.phase;
+    let whole = phase == UNITS_WHOLE;
     let s = root.substep;
+    let begin = select(s, 0u, whole);
+    let end = select(s + 1u, substeps, whole);
+    let ends = phase != UNITS_MOVE && end == substeps;
     // Rest lengths in the particles' space: a world-space emitter's scale
     // with its instance at the plan's end.
     let scale = select(1.0, params.toOrigin.w, params.start.w == 0u);
@@ -785,28 +791,22 @@ fn units(@builtin(local_invocation_index) local: u32,
         if (workgroupUniformLoad(&unitEnded) != 0u) {
             continue;
         }
-        if (phase == UNITS_WHOLE) {
-            for (var k = 0u; k < substeps; k++) {
-                if (substepSpan(k).y > 0u) {
-                    substepMove(first, local, k, scale);
-                    substepRest(first, local, k, scale);
-                }
+        for (var k = begin; k < end; k++) {
+            if (substepSpan(k).y == 0u) {
+                continue;
             }
-            unitEnd(first, local);
-            continue;
-        }
-        if (substepSpan(s).y > 0u) {
-            if (phase == UNITS_MOVE) {
-                substepMove(first, local, s, scale);
-            } else {
-                substepRest(first, local, s, scale);
+            if (phase != UNITS_REST) {
+                substepMove(first, local, k, scale);
+            }
+            if (phase != UNITS_MOVE) {
+                substepRest(first, local, k, scale);
             }
         }
-        if (phase == UNITS_REST && s + 1u == substeps) {
+        if (ends) {
             unitEnd(first, local);
         }
     }
-    if (phase == UNITS_WHOLE || (phase == UNITS_REST && s + 1u == substeps)) {
+    if (ends) {
         wholeBirths(group.x, local);
     }
 }
