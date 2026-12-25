@@ -451,7 +451,9 @@ extern "C"
     /// (mvfxEmitterPlan.idle) adds none from the second such step on: its
     /// buffers and its record stay as the first left them, empty, and
     /// nothing is uploaded for it. It reads the instance's
-    /// plans, which must stay until mvfxGpuSim_Record. A step whose
+    /// plans, which must stay until mvfxGpuSim_Record. A program with more
+    /// than one simulation gives them all to mvfxGpu_AddSimPasses in one
+    /// call instead: added one by one, each waits for the one before. A step whose
     /// instance's grids pass the room the def keeps adds no pass: the
     /// particles stay as they were, the step's plans unsimulated.
     ///
@@ -721,10 +723,9 @@ extern "C"
     /// pieces of 4 KiB. The total is a piece for each pass that
     /// mvfxGpuSim_GetEmitterPasses, mvfxGpuSim_GetGasPasses,
     /// mvfxGpuSim_GetWaterPasses and mvfxGpuSim_GetCoverPasses count, and
-    /// more for the pass of rigid bodies that meet each other. That one holds
-    /// 21 dispatches for each substep, however few the bodies, and two more
-    /// for each further 4,096 bodies of its capacity: 12 KiB at 4 substeps of
-    /// up to 4,096 bodies, 20 KiB at 8 and 72 KiB at 32. A frame of an effect
+    /// more for the pass of rigid bodies that meet each other: up to 12 KiB
+    /// at 4 substeps, 24 KiB at 8 and 84 KiB at 32, however few the bodies,
+    /// and more past 4,096 of them. A frame of an effect
     /// with a liquid gas takes them once for each step it splits into
     /// (mvfxInstance_GetPlanSteps).
     ///
@@ -1578,13 +1579,16 @@ extern "C"
 
     /// Adds the passes of several simulations to the frame the host builds,
     /// as mvfxGpuSim_AddPasses adds one's, their emitters sharing passes: up
-    /// to 16 plain emitters (no neighbors, contacts, plexus, units, rigid
-    /// bodies, liquid, events or water surface) take each kernel in one
-    /// pass, where one simulation after another takes a pass an emitter.
+    /// to 16 plain emitters (no neighbors, contacts, plexus, units, liquid,
+    /// events or water surface) take each kernel in one pass, where one
+    /// simulation after another takes a pass an emitter. Emitters of rigid
+    /// bodies are among them, except crowds that meet each other with room
+    /// for more than 4,096 contacts (the capacity times maxBodyContacts).
     /// The covers of up to 16 simulations share theirs too.
     /// The particles are the same either way. Many small effects cost far
-    /// less so, and count less against the device's framePasses; one call
-    /// shares passes among a single simulation's emitters too, as
+    /// less so: 20 emitters of 16 rigid boxes that meet each other took an
+    /// RTX 5080 9 ms a frame, and 60 stepped one by one. They count less against the device's
+    /// framePasses; one call shares passes among a single simulation's emitters too, as
     /// mvfxGpuSim_AddPasses does. The shared passes come before all others
     /// it adds. Record passes and reads are added for each simulation after
     /// it, and all are recorded by one mvfxGpu_RecordSims. Its commands take

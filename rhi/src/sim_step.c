@@ -213,9 +213,9 @@ typedef struct Joined
 } Joined;
 
 // Whether an emitter's step may share its passes: it has the kernels' of
-// a plain emitter alone, and reads nothing another emitter's step writes
-// in the frame. One that reads this emitter's particles or events comes
-// after every shared pass.
+// a plain emitter alone, or of rigid bodies that are few or meet no other, and reads nothing
+// another emitter's step writes in the frame. One that reads this emitter's particles or events
+// comes after every shared pass.
 MVFX_NODISCARD static bool MayJoin(const mvfxGpuSim* sim, const Emitter* emitter)
 {
     bool many = emitter->rigidPairs &&
