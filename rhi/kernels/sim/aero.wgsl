@@ -63,23 +63,19 @@ fn airChange(first: u32, q: u32, seconds: f32, h: f32) -> vec3<f32> {
     let c = q % w;
     let r = q / w;
     var d = vec3<f32>(0.0);
-    if (c >= 1u && r >= 1u && isQuadWhole(first + q - w - 1u, w)) {
-        let p = first + q - w - 1u;
-        d += triangleChange(p + w, p + 1u, p + w + 1u, seconds, h);
-    }
-    if (c + 1u < w && r >= 1u && isQuadWhole(first + q - w, w)) {
-        let p = first + q - w;
-        d += triangleChange(p, p + 1u, p + w, seconds, h);
-        d += triangleChange(p + w, p + 1u, p + w + 1u, seconds, h);
-    }
-    if (c >= 1u && r + 1u < rows && isQuadWhole(first + q - 1u, w)) {
-        let p = first + q - 1u;
-        d += triangleChange(p, p + 1u, p + w, seconds, h);
-        d += triangleChange(p + w, p + 1u, p + w + 1u, seconds, h);
-    }
-    if (c + 1u < w && r + 1u < rows && isQuadWhole(first + q, w)) {
-        let p = first + q;
-        d += triangleChange(p, p + 1u, p + w, seconds, h);
+    // In a loop, so that a driver compiles a triangle once.
+    for (var i = 0u; i < 6u; i++) {
+        let up = i < 3u;
+        let left = i == 0u || i == 3u || i == 4u;
+        let second = i % 2u == 0u;
+        if (select(c + 1u >= w, c == 0u, left) || select(r + 1u >= rows, r == 0u, up)) {
+            continue;
+        }
+        let p = first + q - select(0u, w, up) - select(0u, 1u, left);
+        if (isQuadWhole(p, w)) {
+            d += triangleChange(p + select(0u, w, second), p + 1u,
+                                p + w + select(0u, 1u, second), seconds, h);
+        }
     }
     return d;
 }
