@@ -6,6 +6,95 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.23.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.1...v0.23.0) (2026-12-25)
+
+**Smoke that shades itself now runs on a GPU.** Lit smoke, steam and clouds
+use covers, the maps by which a body of particles shades itself and the
+ground. The GPU part refused every effect that has one. It now works them out
+on the card, with nothing read back, and writes the shadow on the ground into
+your own buffers.
+
+No result of the CPU path changes, and an effect without covers gives the
+same on a GPU as before. Effect files stay at version 10.
+
+**Not solved yet:** hundreds of small rigid bodies on one large body of the
+same emitter may still reset the graphics driver on a GPU
+([#441](https://github.com/Rawframe-Project/maul-vfx/issues/441)). What to do
+until then is in the notes of
+[0.22.0](https://github.com/Rawframe-Project/maul-vfx/releases/tag/v0.22.0).
+
+### Before you upgrade
+
+**Take Maul RHI 0.44.0.** The GPU part builds with that release exactly,
+where 0.22.1 took 0.42.0. If your program brings Maul RHI itself, install
+0.44.0, compile against it again and hand the GPU part devices of it. Read
+Maul RHI's notes of 0.43.0 to
+[0.44.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.44.0)
+first if you do one of these:
+
+- **A native pass of yours on Vulkan samples a depth texture.** It finds the
+  texture in `VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL`, where it was
+  `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL`. Name that layout to the library
+  you call and leave the texture in it.
+- **You cook shaders of your own.** The cook now refuses a texture whose
+  sample type is not `float` read through a filtering sampler, and a texture
+  and its sampler in one slot. Shaders you have cooked already need not be
+  cooked again.
+- **You have a driver of Maul RHI built outside its tree.** Build it again.
+
+**Reserve the card's memory while you load** if you use Direct3D 12. Buffers
+and sampled textures now share blocks of up to 64 MiB there, so making one is
+quick, but a program still pauses, for longer than before, when a new block is
+needed. Call `mrhiDevice_ReserveMemory` while you load and it does not.
+
+### Added
+
+- **Covers on the GPU.** Create the simulation as before: an effect with
+  covers is no longer refused, and the record field `mvfx_recordCover` works
+  in every output. The covers of the simulations you step in one call share
+  their work
+  ([#455](https://github.com/Rawframe-Project/maul-vfx/pull/455),
+  closes [#447](https://github.com/Rawframe-Project/maul-vfx/issues/447)).
+  What one cover adds to a frame, for effects of 2,000 particles:
+
+  | Map | RTX 5080, Vulkan | RTX 5080, Direct3D 12 | Integrated Radeon | Apple M5 Pro |
+  |---|---|---|---|---|
+  | 64 x 64 x 32, the default, one effect | 87 us | 85 us | 432 us | 44 us |
+  | the same, 16 effects at once, each | 21 us | 13 us | 318 us | 16 us |
+  | 32 x 32 x 16, 16 effects at once, each | 15 us | 11 us | 90 us | 10 us |
+  | 128 x 128 x 64, one effect | 115 us | 109 us | 1,138 us | 89 us |
+
+  A cover takes 512 KiB of GPU memory at its default size, and 20 bytes for
+  each particle that its emitters have room for.
+  Very many particles as wide as their whole body are the one costly case:
+  20,000 of them at one place took the Radeon 111 ms a frame. The guide says
+  what to do then
+  ([gpu](https://github.com/Rawframe-Project/maul-vfx/blob/main/docs/user/gpu.md#shade-on-the-gpu)).
+- **The shadow on the ground in your own buffers.** `mvfxGpuSim_AddCoverMap`
+  writes a cover's map at an offset you name, and where the map lies as an
+  entry of 64 bytes in a second buffer. A shader can so read the maps of many
+  effects through two bindings
+  ([#455](https://github.com/Rawframe-Project/maul-vfx/pull/455)).
+- `mvfxGpuSim_GetCoverPasses` gives the passes that covers add to a frame, to
+  size your device's `framePasses` by, and `mvfxInstance_GetCoverPlan` gives
+  a renderer of your own what a cover needs
+  ([#455](https://github.com/Rawframe-Project/maul-vfx/pull/455)).
+
+### Changed
+
+- **Maul RHI 0.44.0,** which mends passes on Vulkan that did not wait for one
+  that only reads depth, and lets a program have the memory for its buffers
+  made while it loads
+  ([#450](https://github.com/Rawframe-Project/maul-vfx/pull/450),
+  [#456](https://github.com/Rawframe-Project/maul-vfx/pull/456)).
+
+**Measured since 0.22.1:** the faster step of effects with several emitters
+that came with that release, on an RTX 5080. A frame of 48 effects with three
+plain emitters each and births every step took about 7 ms in place of 11.4 ms
+on Vulkan, and 5.9 ms in place of 10.4 ms on Direct3D 12, with other programs
+on the card
+([#449](https://github.com/Rawframe-Project/maul-vfx/pull/449)).
+
 ## [0.22.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.0...v0.22.1) (2026-12-24)
 
 **Results change on the CPU path in one case:** rigid particles that meet
