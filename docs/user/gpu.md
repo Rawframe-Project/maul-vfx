@@ -200,6 +200,8 @@ An effect's covers ([output](output.md#shade-within-a-body-and-under-it)) are wo
 
 What a cover holds is known before it is made: `size` x `size` x `slices` words of GPU memory, 512 KiB by default, and 20 bytes for each particle of the emitters in it, at their capacities.
 
+**Do not stack particles as wide as their whole body by the hundred thousand.** A cover's time grows with the cells its particles lie over. In the worst case, all at one place and each as wide as the map, 20,000 particles took an integrated Radeon 111 ms a frame and 40,000 took 223 ms, at the default size. Counted from that, some 350,000 would hold it for two seconds, after which Windows resets the graphics driver for every program. Clouds of particles smaller than their body are far from this. Where you need many wide ones, give the cover fewer cells: at 32 a side a disc has a quarter of them.
+
 A light that turns works in a step of no length too, for a world that stands still. A direction of length 0 turns a cover off: its map is emptied, and its particles' depths are 0.
 
 ## Depth and meshes
