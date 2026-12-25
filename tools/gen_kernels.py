@@ -4,7 +4,8 @@
 #
 # Builds the GPU part's kernel containers offline: naga compiles each
 # rhi/kernels/NAME.wgsl (and each test-only one, test/kernels/NAME.wgsl) to
-# SPIR-V, spirv-val checks it for Vulkan 1.3, and
+# SPIR-V, spirv-val checks it for Vulkan 1.3, spirv-opt puts every call
+# in its place in the module Vulkan gets, and
 # Maul RHI's tools cross it to DXIL (spirv-cross and dxc) and Metal
 # (spirv-cross) and write the container with the WGSL beside it, which
 # lands in NAME.container beside it, its bindings described by
@@ -16,7 +17,7 @@
 # WGSL is the kernels' one source (the GPU path's decision on shaders).
 # CI runs none of these tools; the containers are committed, and this
 # script is run again whenever a kernel changes, with naga, spirv-val,
-# spirv-cross and dxc on the path. The build writes each container into
+# spirv-opt, spirv-cross and dxc on the path. The build writes each container into
 # the C array it compiles (cmake/KernelContainer.cmake).
 #
 # Each directory of containers has a stamp, containers.stamp: the Maul RHI
@@ -111,7 +112,18 @@ ARITHMETIC = {127, 129, 131, 133, 136, 140, 141, 142, 143, 144, 145, 146, 147, 1
 # and the annotations, in that order; decorations join the annotations.
 HEADER = {2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 15, 16, 17, 71, 72, 73, 74, 75, 317, 330, 331, 332,
           5632, 5633}
-SPIRV_PASS = "no-contraction"
+SPIRV_PASS = "no-contraction,inline"
+FUNCTION = 54
+ENTRY_POINT = 15
+# NVIDIA's Vulkan driver runs a kernel that calls functions far slower than
+# the same one without a call, whatever hint a function carries: a step of
+# cloth took an RTX 5080 29 ms, and 4.5 with every call in its place (#472).
+# DXC and Metal's compiler do this themselves, so only Vulkan's module has
+# it; no pass here touches arithmetic. A return within a function keeps it
+# from being put in place, so returns are merged first, which in turn wants
+# the branches out that are never taken.
+INLINE = ("--eliminate-dead-branches", "--merge-return", "--inline-entry-points-exhaustive",
+          "--eliminate-dead-functions")
 
 
 def no_contraction(data):
@@ -143,6 +155,31 @@ def no_contraction(data):
     return b"".join(word.to_bytes(4, "little") for word in words)
 
 
+def count_of(data, opcode):
+    """How many instructions of an opcode a SPIR-V module has."""
+    at, count = 20, 0
+    while at < len(data):
+        word = int.from_bytes(data[at:at + 4], "little")
+        count += (word & 0xFFFF) == opcode
+        at += 4 * (word >> 16)
+    return count
+
+
+def inlined(work, name, precise):
+    """The path of a module with every call of a precise one in its place,
+    each float result still NoContraction."""
+    path = os.path.join(work, f"{name}.inline.spv")
+    run("spirv-opt", "--target-env=vulkan1.3", *INLINE, precise, "-o", path)
+    with open(path, "rb") as file:
+        data = no_contraction(file.read())
+    left = count_of(data, FUNCTION) - count_of(data, ENTRY_POINT)
+    if left != 0:
+        sys.exit(f"{name}: spirv-opt left {left} functions that are called")
+    with open(path, "wb") as file:
+        file.write(data)
+    return path
+
+
 def build(work, tools, name):
     source = os.path.join(work, f"{name}.wgsl")
     with open(source, "w", encoding="utf-8", newline="\n") as file:
@@ -156,7 +193,8 @@ def build(work, tools, name):
         words = no_contraction(file.read())
     with open(precise, "wb") as file:
         file.write(words)
-    for compiled in (module, precise):
+    vulkan = inlined(work, name, precise)
+    for compiled in (module, precise, vulkan):
         run("spirv-val", "--target-env", "vulkan1.3", compiled)
     reflection = os.path.join(folder(name), f"{name}.json")
     dxil = os.path.join(work, "dxil")
@@ -168,7 +206,7 @@ def build(work, tools, name):
     run(sys.executable, os.path.join(tools, "mrhi_msl.py"), module, reflection, msl)
     container = os.path.join(work, f"{name}.mrsc")
     run(sys.executable, os.path.join(tools, "mrhi_container.py"), "--dxil", dxil, "--msl", msl,
-        precise, source, reflection, container)
+        vulkan, source, reflection, container)
     with open(container, "rb") as file:
         return file.read()
 
@@ -224,7 +262,7 @@ def directories():
 
 
 def read_stamp(directory):
-    """A stamp's release, its DXC flags (a string), its SPIR-V pass and
+    """A stamp's release, its DXC flags (a string), its SPIR-V passes and
     each container's SHA-256 by kernel name; None when it is missing."""
     path = os.path.join(directory, STAMP)
     if not os.path.exists(path):
@@ -249,7 +287,7 @@ def write_stamp(directory, names, cooked, release, flags):
     lines = [
         "# Written by tools/gen_kernels.py and read by its --check: the Maul RHI",
         "# release whose tools cooked these containers, the flags its DXC",
-        "# compiles passed, the pass run on naga's SPIR-V and each",
+        "# compiles passed, the passes run on the SPIR-V for Vulkan and each",
         "# container's SHA-256.",
         f"maul-rhi {release}",
         f"dxc-flags {' '.join(flags)}",
@@ -381,7 +419,7 @@ def main():
         if sys.argv[2:] and (stamp is None or
                              stamp[:3] != (release, " ".join(flags), SPIRV_PASS)):
             sys.exit(f"{os.path.relpath(os.path.join(directory, STAMP), ROOT)} names another "
-                     "Maul RHI release, other DXC flags or no SPIR-V pass: cook every kernel")
+                     "Maul RHI release, other DXC flags or other SPIR-V passes: cook every kernel")
     for name in names:
         with tempfile.TemporaryDirectory() as work:
             data = build(work, tools, name)

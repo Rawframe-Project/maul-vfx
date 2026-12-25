@@ -1,9 +1,9 @@
 # Written by tools/gen_kernels.py and read by its --check: the Maul RHI
 # release whose tools cooked these containers, the flags its DXC
-# compiles passed, the pass run on naga's SPIR-V and each
+# compiles passed, the passes run on the SPIR-V for Vulkan and each
 # container's SHA-256.
 maul-rhi 0.47.0
 dxc-flags -Gis -Qstrip_reflect -Qstrip_debug
-spirv-pass no-contraction
+spirv-pass no-contraction,inline
 container depth_fill 670084a503d42ea2e8a30f201d6b6245cce57103b0bff2f3a9597cb09b4b1abe
-container exact_check 709fd2d8de9b58d6c3b2729a4a1189118a5d28208f5b92dc165596c4fc63433a
+container exact_check 775d87682cc4e7ef64a1a23c30380fd83806fee3cd93747867fc5f88aa601f27
