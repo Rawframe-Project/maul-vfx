@@ -72,7 +72,7 @@ fn scatterRigidBirths(@builtin(local_invocation_index) local: u32,
     var mine = keptBirths(local, group.x);
     for (var k = 0u; k < ITEMS; k++) {
         if (mine[k].y != NONE) {
-            spawnAt(mine[k].x, mine[k].y, bornRigid(mine[k].x));
+            spawnAt(mine[k].x, mine[k].y, keptNewborn(mine[k].x));
         }
     }
 }
