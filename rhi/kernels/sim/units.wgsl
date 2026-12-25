@@ -171,8 +171,10 @@ fn storeMoving(buffer: u32, i: u32, m: Moving) {
 // substep since a tick of the plan for ticks: its contacts with the
 // colliders (the step's fate, its first contact for its event), the life
 // they take, a kill (by a contact, the life lost, a kill rule or an
-// attractor's kill radius), and its turn over the substep.
-fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32) -> Fate {
+// attractor's kill radius), and its turn over the substep. Without points
+// it meets nothing here: a rigid body meets the colliders at its shape, in
+// its own solve, and its kernels hold no code for a point's.
+fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32, points: bool) -> Fate {
     let start = (*m).place;
     var a = vec3<f32>(0.0);
     var wind = 0.0;
@@ -187,11 +189,10 @@ fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32) -> Fate {
     var p = moveByModules(start, start + v0 * f.y + a * f.z, spanAge(tick, birth, inverseLife),
                           seconds);
     var v = v0 * f.x + a * f.y;
-    // A rigid body meets the colliders at its shape, in its own solve.
     var fate = Fate();
     fate.inverseLife = inverseLife;
     fate.death = (*m).death;
-    if (params.rigid.y == 0u) {
+    if (points && params.rigid.y == 0u) {
         fate = meet(start, &p, &v, birth, inverseLife, (*m).death);
     }
     (*m).place = p;
@@ -222,7 +223,7 @@ fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32) -> Fate {
 fn moveSpan(i: u32, since: u32, ticks: u32) {
     var m = loadMoving(0u, i);
     let inverseLife = m.inverseLife;
-    let fate = moveState(&m, since, ticks);
+    let fate = moveState(&m, since, ticks, true);
     if (fate.contacted) {
         noteUnitContact(i, contactTick(since, ticks, fate.first.t), fate.first, m.velocity,
                         inverseLife);

@@ -345,7 +345,7 @@ fn isAsleep(b: Body) -> bool {
 fn rigidMove(b: ptr<function, Body>, since: u32, ticks: u32, q0: vec4<f32>) {
     // Through a variable of its own: a pointer to a member is not passed.
     var moving = (*b).moving;
-    _ = moveState(&moving, since, ticks);
+    _ = moveState(&moving, since, ticks, false);
     (*b).moving = moving;
     if (!isAsleep(*b)) {
         let scale = lifeAt(LIFE_ROTATION, spanAge(planTick(since), moving.birth, moving.inverseLife));
