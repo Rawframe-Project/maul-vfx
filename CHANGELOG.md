@@ -6,6 +6,31 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.25.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.24.0...v0.25.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part builds with Maul RHI 0.47.0, where it took 0.45.1. A program that brings Maul RHI itself installs 0.47.0, compiles against it again and hands the GPU part devices of it. Drivers of Maul RHI built outside its tree stay at version 31 of the driver interface. If you cook shaders with Maul RHI's tools, or make some that use subgroup operations over clusters, read its notes of 0.46.0 and 0.47.0: both refuse containers that earlier releases took. On Vulkan, 0.46.0 also lists adapters and their capabilities more strictly; its notes say how. A pipeline cache that a program kept from an earlier release is refused once and made anew.
+
+### Added
+
+* **gpu:** count an effect's pipelines for a loading screen ([#471](https://github.com/Rawframe-Project/maul-vfx/issues/471)) ([3968419](https://github.com/Rawframe-Project/maul-vfx/commit/396841963b524c90c19a8b3538e7ef76dfdf7b4f))
+
+
+### Changed
+
+* **gpu:** step small crowds of rigid bodies side by side ([#469](https://github.com/Rawframe-Project/maul-vfx/issues/469)) ([7708c06](https://github.com/Rawframe-Project/maul-vfx/commit/7708c0699fa7e10eb6d2e22e1f0f41312ff71f79))
+* **kernels:** compile a rigid body's searches once ([#466](https://github.com/Rawframe-Project/maul-vfx/issues/466)) ([5ae0265](https://github.com/Rawframe-Project/maul-vfx/commit/5ae0265adfa6641b3317e965d1229de994e39cf7))
+* **kernels:** compile a unit's substep once ([#468](https://github.com/Rawframe-Project/maul-vfx/issues/468)) ([030c3bf](https://github.com/Rawframe-Project/maul-vfx/commit/030c3bf7af85b0704a9e223c3d165f24be0393f4))
+* **kernels:** move a step's rigid births once ([#467](https://github.com/Rawframe-Project/maul-vfx/issues/467)) ([45ea84d](https://github.com/Rawframe-Project/maul-vfx/commit/45ea84d22a83f265a585f90486e2ef5786fecf68))
+* **kernels:** split the rigid pairs' kernel into a substep's parts ([#463](https://github.com/Rawframe-Project/maul-vfx/issues/463)) ([03890ef](https://github.com/Rawframe-Project/maul-vfx/commit/03890efaff60d373aa7c13ad2c1004afd1ffd98d))
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.47.0 ([#473](https://github.com/Rawframe-Project/maul-vfx/issues/473)) ([20d3216](https://github.com/Rawframe-Project/maul-vfx/commit/20d32168c19b50ceb56f40e51886f6128384dd0c))
+
 ## [0.24.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.23.0...v0.24.0) (2026-12-25)
 
 **Crowds of rigid bodies no longer hold the graphics card.** Hundreds of
