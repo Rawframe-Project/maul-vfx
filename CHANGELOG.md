@@ -6,6 +6,22 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.24.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.23.0...v0.24.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part builds with Maul RHI 0.45.1, where it took 0.44.0. A program that brings Maul RHI itself installs 0.45.1, compiles against it again and hands the GPU part devices of it; one that builds its adapter request with `mrhiDefaultAdapterRequestDef` changes nothing. Drivers of Maul RHI built outside its tree have to be changed for version 31 of the driver interface, as Maul RHI's notes of 0.45.0 and 0.45.1 say. Shaders you have cooked already need not be cooked again. A pipeline cache that a program kept from an earlier release is refused once and made anew.
+
+### Fixed
+
+* **collide:** solve crowds of bodies in a fixed number of colours ([#459](https://github.com/Rawframe-Project/maul-vfx/issues/459)) ([7b04003](https://github.com/Rawframe-Project/maul-vfx/commit/7b0400302c0643380ac2b86cfa3c157c3fa3e815))
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.45.1 ([#460](https://github.com/Rawframe-Project/maul-vfx/issues/460)) ([790a101](https://github.com/Rawframe-Project/maul-vfx/commit/790a101e3348a75f8ed836c8873e3c6dcccb024b))
+
 ## [0.23.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.1...v0.23.0) (2026-12-25)
 
 **Smoke that shades itself now runs on a GPU.** Lit smoke, steam and clouds
