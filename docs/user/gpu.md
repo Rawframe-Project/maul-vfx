@@ -180,7 +180,7 @@ For the same reason a box collider's half sizes and a sphere's radius that an em
 - **Contacts beside anything that kills within a step** (kill rules, colliders that kill, an attractor's kill radius), and **contacts beside ribbons and beams**, whose order the CPU path's contacts depend on.
 - **Rigid particles beside anything that kills within a step.**
 
-Rigid bodies that meet each other step in one workgroup, a dispatch for each substep or, where many may meet, for each part of one, as the CPU path solves them in order, so they use one compute unit of the device.
+Rigid bodies that meet each other step in one workgroup, a dispatch for each part of a substep, as the CPU path solves them in order, so they use one compute unit of the device.
 
 **Count on hundreds of such bodies on the GPU, not on thousands.** The time of a frame grows with the bodies and their contacts. Boxes at four substeps took an Apple M5 Pro 14 ms a frame for 100 in a heap, 26 ms for 400 and 76 ms for 1,000. How many lie on one body matters little: 400 on one large box of their emitter took 56 ms. For more, let them sleep (`mvfxRigidDef.sleepSpeed`) or step the effect on the CPU.
 
@@ -192,7 +192,7 @@ A GPU object holds shaders and pipelines of its device's budgets (`mrhiDeviceBud
 
 A simulation keeps its memory on the device from its creation: each emitter's buffers at its capacity, room for the instance's grids (`hostGridBytes`, sized with `mvfxContext_GetGpuHostGridBytes`) and meshes (`hostMeshBytes`, `mvfxMesh_GetGpuBytes`). A mesh or a grid too large for that room is refused when it is set, not every step after.
 
-An emitter's step adds a few passes, more with neighbors, contacts, units and liquids; a liquid of many substeps and iterations can add thousands. `mvfxGpuSim_GetEmitterPasses`, `mvfxGpuSim_GetGasPasses`, `mvfxGpuSim_GetWaterPasses` and `mvfxGpuSim_GetCoverPasses` give the most each adds, and `mvfxGpuSim_GetUploadBytes` the bytes a frame uploads, and `mvfxGpuSim_GetCommandBytes` those its commands take at most, so a program can size Maul RHI's frame limits (`framePasses`, `frameUploadBytes`, `frameCommandBytes`) to its effects. Commands take 4 KiB a pass, those of the record, ribbon, read, sample and mesh calls beside that number (up to 13 passes a call, the header lists them), but the pass of rigid bodies that meet each other up to 68 KiB at 32 substeps, and more past 4,096 bodies: sixteen such emitters pass Maul RHI's default of 1 MiB, and `mvfxGpuSim_Record` then fails each frame.
+An emitter's step adds a few passes, more with neighbors, contacts, units and liquids; a liquid of many substeps and iterations can add thousands. `mvfxGpuSim_GetEmitterPasses`, `mvfxGpuSim_GetGasPasses`, `mvfxGpuSim_GetWaterPasses` and `mvfxGpuSim_GetCoverPasses` give the most each adds, and `mvfxGpuSim_GetUploadBytes` the bytes a frame uploads, and `mvfxGpuSim_GetCommandBytes` those its commands take at most, so a program can size Maul RHI's frame limits (`framePasses`, `frameUploadBytes`, `frameCommandBytes`) to its effects. Commands take 4 KiB a pass, those of the record, ribbon, read, sample and mesh calls beside that number (up to 13 passes a call, the header lists them), but the pass of rigid bodies that meet each other 12 KiB at 4 substeps, 20 KiB at 8 and 72 KiB at 32, however few the bodies, and more past 4,096 of them: fifteen such emitters at 32 substeps pass Maul RHI's default of 1 MiB, and `mvfxGpuSim_Record` then fails each frame.
 
 ## Shade on the GPU
 

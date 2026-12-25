@@ -102,24 +102,17 @@ enum
 #define MVFX_RIGID_STATE_WORDS (8u + 33u)
 #define MVFX_RIGID_TURN_WORDS  5u
 #define MVFX_RIGID_MOVE_WORDS  11u
-// What a dispatch of the rigid pairs runs (PART_* in sim/rigid_pairs.wgsl):
-// a substep whole, or its parts, the passes' stages' rounds among them. An
-// emitter whose bodies may hold at most MVFX_RIGID_WHOLE_CONTACTS contacts
-// takes a substep whole; a dispatch of a larger one's finds the pairs of
-// at most MVFX_RIGID_PART_BODIES bodies.
-#define MVFX_RIGID_WHOLE          0u
-#define MVFX_RIGID_START          1u
-#define MVFX_RIGID_COUNT          2u
-#define MVFX_RIGID_PLACES         3u
-#define MVFX_RIGID_WRITE          4u
-#define MVFX_RIGID_COLOUR         5u
-#define MVFX_RIGID_PASS           6u
-#define MVFX_RIGID_END            7u
-#define MVFX_RIGID_WHOLE_CONTACTS 4096
-#define MVFX_RIGID_PART_BODIES    4096
-// The parts of a substep that are one dispatch each: the start, the places,
-// the colours, the 15 passes and the end.
-#define MVFX_RIGID_PARTS 19
+// What a dispatch of the rigid pairs' search does (FIND_* in
+// sim/rigid_pairs.wgsl), and the bodies it finds the pairs of at most.
+#define MVFX_RIGID_COUNT       0u
+#define MVFX_RIGID_PLACES      1u
+#define MVFX_RIGID_WRITE       2u
+#define MVFX_RIGID_PART_BODIES 4096
+// The parts of a substep that are one dispatch each (the start, the places,
+// the colours, the 15 passes and the end), and how often a substep changes
+// its kernel.
+#define MVFX_RIGID_PARTS    19
+#define MVFX_RIGID_SWITCHES 5
 
 // How far apart the words lie that the step binds for the events of
 // emitters that write none: the most a device asks of an offset.
@@ -571,12 +564,19 @@ static inline uint64_t mvfxSimStagedBirths(const Emitter* emitter)
 // block 0; or a kernel in a pass of its own with these root words.
 MVFX_NODISCARD bool mvfxRecordSimKernel(mvfxGpuSim* sim, const Emitter* emitter, int32_t p,
                                         mvfxKernel kernel, uint32_t groups);
-// Whether a substep of an emitter's bodies that meet each other is one
-// dispatch, not cut into its parts.
-MVFX_NODISCARD bool mvfxRigidWhole(const mvfxEmitterView* view, int32_t capacity);
 MVFX_NODISCARD bool mvfxRecordSimDispatch(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
                                           mvfxKernel kernel, uint32_t groups,
                                           const uint32_t root[4]);
+
+// Sets a kernel over the emitter's buffers in a pass that has begun; records
+// a dispatch of the pass's kernel with these root words (sim_step.c).
+MVFX_NODISCARD bool mvfxSetSimKernel(mvfxGpuSim* sim, const Emitter* emitter, mrhiPassId pass,
+                                     mvfxKernel kernel);
+MVFX_NODISCARD bool mvfxDispatchSim(mvfxGpuSim* sim, mrhiPassId pass, uint32_t groups,
+                                    const uint32_t root[4]);
+
+// Records an emitter's rigid pass, groups for bodies alone (sim_rigid.c).
+MVFX_NODISCARD bool mvfxRecordSimRigid(mvfxGpuSim* sim, const Emitter* emitter, uint32_t groups);
 
 // The emitters' step order, each after the one it spawns from
 // (sim_spawn.c); the pass copying a spawning emitter's source's events

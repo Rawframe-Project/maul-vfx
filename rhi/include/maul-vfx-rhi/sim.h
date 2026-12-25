@@ -720,11 +720,12 @@ extern "C"
     /// mvfxGpuSim_Record fails). Maul RHI gives a pass its commands in
     /// pieces of 4 KiB. The total is a piece for each pass that
     /// mvfxGpuSim_GetEmitterPasses, mvfxGpuSim_GetGasPasses,
-    /// mvfxGpuSim_GetWaterPasses and mvfxGpuSim_GetCoverPasses count, and more for the pass of
-    /// rigid bodies that meet each other. That one holds a dispatch for each substep or, for more
-    /// than 4,096 contacts of room (the capacity times maxBodyContacts), 21 and two more for each
-    /// further 4,096 bodies of its capacity: 68 KiB at 32 substeps of up to 4,096 bodies. A frame
-    /// of an effect with a liquid gas takes them once for each step it splits into
+    /// mvfxGpuSim_GetWaterPasses and mvfxGpuSim_GetCoverPasses count, and
+    /// more for the pass of rigid bodies that meet each other. That one holds
+    /// 21 dispatches for each substep, however few the bodies, and two more
+    /// for each further 4,096 bodies of its capacity: 12 KiB at 4 substeps of
+    /// up to 4,096 bodies, 20 KiB at 8 and 72 KiB at 32. A frame of an effect
+    /// with a liquid gas takes them once for each step it splits into
     /// (mvfxInstance_GetPlanSteps).
     ///
     /// The passes that other calls add in the frame come beside it, 4 KiB

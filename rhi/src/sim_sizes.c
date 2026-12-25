@@ -35,17 +35,18 @@ int32_t mvfxGpuSim_GetEmitterPasses(const mvfxGpuSim* sim, int32_t emitter)
 #define PASS_RECORDS     (BUFFER_COUNT + 4)
 #define DISPATCH_RECORDS 3
 
-// The dispatches of an emitter's rigid pass (sim_step.c's RecordRigid).
-static int64_t RigidDispatches(const mvfxGpuSim* sim, const Emitter* e)
+// The records of an emitter's rigid pass past those a pass begins with
+// (sim_rigid.c).
+static int64_t RigidRecords(const mvfxGpuSim* sim, const Emitter* e)
 {
     if (!e->rigidPairs)
     {
-        return 1;
+        return DISPATCH_RECORDS;
     }
     const mvfxEmitterView* view = &sim->views[e - sim->emitters];
     int64_t ranges = ((int64_t)e->capacity + MVFX_RIGID_PART_BODIES - 1) / MVFX_RIGID_PART_BODIES;
     return view->rigid.substeps *
-           (mvfxRigidWhole(view, e->capacity) ? 1 : MVFX_RIGID_PARTS + 2 * ranges);
+           (DISPATCH_RECORDS * (MVFX_RIGID_PARTS + 2 * ranges) + MVFX_RIGID_SWITCHES);
 }
 
 mvfxResult mvfxGpuSim_GetCommandBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
@@ -66,7 +67,7 @@ mvfxResult mvfxGpuSim_GetCommandBytes(const mvfxGpuSim* sim, int64_t* bytesOut)
     int64_t pieces = 0;
     for (int32_t e = 0; e < sim->emitterCount; ++e)
     {
-        int64_t records = PASS_RECORDS + DISPATCH_RECORDS * RigidDispatches(sim, &sim->emitters[e]);
+        int64_t records = PASS_RECORDS + RigidRecords(sim, &sim->emitters[e]);
         pieces += mvfxGpuSim_GetEmitterPasses(sim, e) + (records - 1) / PIECE_RECORDS;
     }
     for (int32_t g = 0; g < sim->gasCount; ++g)

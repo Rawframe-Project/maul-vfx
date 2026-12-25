@@ -391,37 +391,32 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
 // body's candidates' contacts counted, their places in the pool by the
 // bodies' order, then each body's pairs in its candidates' order written
 // (one visit a body each round: lavapipe inlines every call, and the
-// pairs' contacts are the kernel's largest code). The parts of it the
-// dispatch runs, over its bodies (pairRuns, pairBodies). Returns the
-// pool's contacts, as they were for a part before their places.
-fn pairFind(t: u32, live: u32, grid: PairGrid, before: u32) -> u32 {
+// pairs' contacts are the kernel's largest code). A dispatch counts, finds
+// the places and the pool's contacts, or writes (root.phase).
+fn pairFind(t: u32, live: u32, grid: PairGrid) {
     if (grid.count < 2u) {
-        return 0u;
+        return;
     }
-    var pool = before;
     let room = bodyContacts() * grid.count;
+    if (root.phase == FIND_PLACES) {
+        let pool = min(pairUniform(t, pairScan(t, live, 1u, 8u)), room);
+        if (t == 0u) {
+            blocks[pairStateAt() + 3u] = pool;
+        }
+        return;
+    }
     if (t == 0u) {
         _ = atomicExchange(&pairCapped, 0u);
     }
-    // A dispatch that only writes the pairs adds to it at once.
     workgroupBarrier();
-    let bodies = pairBodies(live);
-    for (var round = 0u; round < 2u; round++) {
-        if (round == 1u && pairRuns(PART_PLACES)) {
-            pool = min(pairUniform(t, pairScan(t, live, 1u, 8u)), room);
+    let writes = root.phase == FIND_WRITE;
+    for (var a = root.first + t; a < min(root.end, live); a += PAIR_GROUP) {
+        if (!isEnded(a)) {
+            pairVisit(a, grid, writes, room);
         }
-        if (!pairRuns(select(PART_COUNT, PART_WRITE, round == 1u))) {
-            continue;
-        }
-        for (var a = bodies.x + t; a < bodies.y; a += PAIR_GROUP) {
-            if (!isEnded(a)) {
-                pairVisit(a, grid, round == 1u, room);
-            }
-        }
-        pairWait();
     }
+    workgroupBarrier();
     if (t == 0u) {
         counts[STATISTICS_RIGID_CANDIDATES] += atomicLoad(&pairCapped);
     }
-    return pool;
 }

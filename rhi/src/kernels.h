@@ -137,135 +137,139 @@ typedef enum mvfxKernel
     mvfx_kernelSelfPart = 50,
     mvfx_kernelSelfCommit = 51,
     // An emitter's rigid particles moved by substeps (sim.wgsl), and
-    // those that meet each other, in one workgroup.
+    // those that meet each other, in one workgroup, a substep's parts.
     mvfx_kernelRigid = 52,
-    mvfx_kernelRigidPairs = 53,
+    mvfx_kernelRigidPairStart = 53,
+    mvfx_kernelRigidPairFind = 54,
+    mvfx_kernelRigidPairColour = 55,
+    mvfx_kernelRigidPairPass = 56,
+    mvfx_kernelRigidPairEnd = 57,
     // A smoke gas's step (gas.wgsl): its levels' areas and coefficients
     // once; each substep's sources, faces, confinement, carries, burn and
     // expansion's mean; the projection's divergence, sweeps,
     // restrictions, prolongations and tail; the correction; the holds at
     // the step's end; the obstacles' solids marked, emptied and moving.
-    mvfx_kernelGasAreas = 54,
-    mvfx_kernelGasCoefficients = 55,
-    mvfx_kernelGasPourCells = 56,
-    mvfx_kernelGasFaces = 57,
-    mvfx_kernelGasCurl = 58,
-    mvfx_kernelGasConfine = 59,
-    mvfx_kernelGasCarry = 60,
-    mvfx_kernelGasCarryCells = 61,
-    mvfx_kernelGasBurn = 62,
-    mvfx_kernelGasMean = 63,
-    mvfx_kernelGasDivergence = 64,
-    mvfx_kernelGasJacobi = 65,
-    mvfx_kernelGasRestrict = 66,
-    mvfx_kernelGasProlong = 67,
-    mvfx_kernelGasTail = 68,
-    mvfx_kernelGasCorrect = 69,
-    mvfx_kernelGasHolds = 70,
-    mvfx_kernelGasMark = 71,
-    mvfx_kernelGasEmpty = 72,
-    mvfx_kernelGasMove = 73,
+    mvfx_kernelGasAreas = 58,
+    mvfx_kernelGasCoefficients = 59,
+    mvfx_kernelGasPourCells = 60,
+    mvfx_kernelGasFaces = 61,
+    mvfx_kernelGasCurl = 62,
+    mvfx_kernelGasConfine = 63,
+    mvfx_kernelGasCarry = 64,
+    mvfx_kernelGasCarryCells = 65,
+    mvfx_kernelGasBurn = 66,
+    mvfx_kernelGasMean = 67,
+    mvfx_kernelGasDivergence = 68,
+    mvfx_kernelGasJacobi = 69,
+    mvfx_kernelGasRestrict = 70,
+    mvfx_kernelGasProlong = 71,
+    mvfx_kernelGasTail = 72,
+    mvfx_kernelGasCorrect = 73,
+    mvfx_kernelGasHolds = 74,
+    mvfx_kernelGasMark = 75,
+    mvfx_kernelGasEmpty = 76,
+    mvfx_kernelGasMove = 77,
     // A smoke gas's field written in a host's format (gas_read.wgsl).
-    mvfx_kernelGasRead = 74,
+    mvfx_kernelGasRead = 78,
     // An emitter splatting into a smoke gas (splat.wgsl): its particles
     // mapped into the box and keyed by cell, each cell's run in the sorted
     // order, then each substep the gather into the cells and the faces.
-    mvfx_kernelSplatKeys = 75,
-    mvfx_kernelSplatRuns = 76,
-    mvfx_kernelSplatCells = 77,
-    mvfx_kernelSplatFaces = 78,
+    mvfx_kernelSplatKeys = 79,
+    mvfx_kernelSplatRuns = 80,
+    mvfx_kernelSplatCells = 81,
+    mvfx_kernelSplatFaces = 82,
     // A particle liquid's sim kernel passes (sim/liquid.wgsl): each
     // substep's move, each iteration's slide along the colliders.
-    mvfx_kernelLiquidMove = 79,
-    mvfx_kernelLiquidSlide = 80,
+    mvfx_kernelLiquidMove = 83,
+    mvfx_kernelLiquidSlide = 84,
     // A particle liquid's own passes (liquid.wgsl): the grid's keys, each
     // iteration's multipliers and corrections, the velocities' gain,
     // viscosity, the curls, confinement and the scratch velocities kept.
-    mvfx_kernelLiquidKeys = 81,
-    mvfx_kernelLiquidMultipliers = 82,
-    mvfx_kernelLiquidCorrections = 83,
-    mvfx_kernelLiquidGain = 84,
-    mvfx_kernelLiquidViscosity = 85,
-    mvfx_kernelLiquidCurls = 86,
-    mvfx_kernelLiquidConfine = 87,
-    mvfx_kernelLiquidKeep = 88,
+    mvfx_kernelLiquidKeys = 85,
+    mvfx_kernelLiquidMultipliers = 86,
+    mvfx_kernelLiquidCorrections = 87,
+    mvfx_kernelLiquidGain = 88,
+    mvfx_kernelLiquidViscosity = 89,
+    mvfx_kernelLiquidCurls = 90,
+    mvfx_kernelLiquidConfine = 91,
+    mvfx_kernelLiquidKeep = 92,
     // A liquid gas's own passes about the projection (liquid_gas.wgsl):
     // its particles keyed by cell and their runs, the cells marked (the
     // finest, then a coarse level a pass), the faces gathered, those of
     // liquid kept, a layer of the extension, the walls, the read back.
-    mvfx_kernelLiquidGasKeys = 89,
-    mvfx_kernelLiquidGasRuns = 90,
-    mvfx_kernelLiquidGasMark = 91,
-    mvfx_kernelLiquidGasCoarse = 92,
-    mvfx_kernelLiquidGasGather = 93,
-    mvfx_kernelLiquidGasKeep = 94,
-    mvfx_kernelLiquidGasExtend = 95,
-    mvfx_kernelLiquidGasWalls = 96,
-    mvfx_kernelLiquidGasRead = 97,
+    mvfx_kernelLiquidGasKeys = 93,
+    mvfx_kernelLiquidGasRuns = 94,
+    mvfx_kernelLiquidGasMark = 95,
+    mvfx_kernelLiquidGasCoarse = 96,
+    mvfx_kernelLiquidGasGather = 97,
+    mvfx_kernelLiquidGasKeep = 98,
+    mvfx_kernelLiquidGasExtend = 99,
+    mvfx_kernelLiquidGasWalls = 100,
+    mvfx_kernelLiquidGasRead = 101,
     // A waves surface's step (water.wgsl): the pushes' sinks and the even
     // lift, a substep whole, the settle into the statistics record.
-    mvfx_kernelWaterSink = 98,
-    mvfx_kernelWaterSubstep = 99,
-    mvfx_kernelWaterSettle = 100,
+    mvfx_kernelWaterSink = 102,
+    mvfx_kernelWaterSubstep = 103,
+    mvfx_kernelWaterSettle = 104,
     // A surface's field written into a host's buffer (water_read.wgsl).
-    mvfx_kernelWaterRead = 101,
+    mvfx_kernelWaterRead = 105,
     // A shallow surface's step (water.wgsl): its ground, fill and sources,
     // its pushes, a substep's faces, givers' scales and depths, its
     // settle.
-    mvfx_kernelShallowStart = 102,
-    mvfx_kernelShallowSpill = 103,
-    mvfx_kernelShallowFaces = 104,
-    mvfx_kernelShallowGiving = 105,
-    mvfx_kernelShallowDepths = 106,
-    mvfx_kernelShallowSettle = 107,
+    mvfx_kernelShallowStart = 106,
+    mvfx_kernelShallowSpill = 107,
+    mvfx_kernelShallowFaces = 108,
+    mvfx_kernelShallowGiving = 109,
+    mvfx_kernelShallowDepths = 110,
+    mvfx_kernelShallowSettle = 111,
     // What a surface of waves' crossings sink, summed for the even lift
     // (water.wgsl).
-    mvfx_kernelWaterCrossSum = 108,
+    mvfx_kernelWaterCrossSum = 112,
     // A surface gas's passes (surface_gas.wgsl): its particles keyed by
     // bucket and their runs, each cell's distance, a smoothing pass.
-    mvfx_kernelSurfaceKeys = 109,
-    mvfx_kernelSurfaceRuns = 110,
-    mvfx_kernelSurfaceField = 111,
-    mvfx_kernelSurfaceSmooth = 112,
+    mvfx_kernelSurfaceKeys = 113,
+    mvfx_kernelSurfaceRuns = 114,
+    mvfx_kernelSurfaceField = 115,
+    mvfx_kernelSurfaceSmooth = 116,
     // A surface sampled at a host's points (water_sample.wgsl).
-    mvfx_kernelWaterSample = 113,
+    mvfx_kernelWaterSample = 117,
     // A gas's field sampled at a host's points (gas_sample.wgsl).
-    mvfx_kernelGasSample = 114,
+    mvfx_kernelGasSample = 118,
     // A surface's mesh (surface_mesh.wgsl): each block's counts, their
     // offsets, the vertices, the first refusal, the indices.
-    mvfx_kernelMeshCount = 115,
-    mvfx_kernelMeshOffsets = 116,
-    mvfx_kernelMeshVertices = 117,
-    mvfx_kernelMeshRefuse = 118,
-    mvfx_kernelMeshIndices = 119,
+    mvfx_kernelMeshCount = 119,
+    mvfx_kernelMeshOffsets = 120,
+    mvfx_kernelMeshVertices = 121,
+    mvfx_kernelMeshRefuse = 122,
+    mvfx_kernelMeshIndices = 123,
     // An emitter's kept births spawned, the pass before its scatter
     // (sim.wgsl).
-    mvfx_kernelScatterBirths = 120,
+    mvfx_kernelScatterBirths = 124,
     // Kill births, scatter's births and event write for a rigid emitter
     // (sim.wgsl): apart, since a birth of theirs compiles a whole rigid
     // substep that no other emitter runs.
-    mvfx_kernelKillRigidBirths = 121,
-    mvfx_kernelScatterRigidBirths = 122,
-    mvfx_kernelEventRigidWrite = 123,
+    mvfx_kernelKillRigidBirths = 125,
+    mvfx_kernelScatterRigidBirths = 126,
+    mvfx_kernelEventRigidWrite = 127,
     // Update for the particles a liquid gas carries (sim.wgsl).
-    mvfx_kernelUpdateCarried = 124,
+    mvfx_kernelUpdateCarried = 128,
     // Update, kill births, scatter's births and event write for an emitter
     // whose particles collide (sim.wgsl).
-    mvfx_kernelUpdateColliding = 125,
-    mvfx_kernelKillCollidingBirths = 126,
-    mvfx_kernelScatterCollidingBirths = 127,
-    mvfx_kernelEventCollidingWrite = 128,
+    mvfx_kernelUpdateColliding = 129,
+    mvfx_kernelKillCollidingBirths = 130,
+    mvfx_kernelScatterCollidingBirths = 131,
+    mvfx_kernelEventCollidingWrite = 132,
     // A cover's map: emptied (cover_cells.wgsl), its emitters' discs, its
     // frame, the discs drawn (cover.wgsl), its slices summed
     // (cover_cells.wgsl), the particles' depths read (cover_read.wgsl), and
     // the map written into a host's buffer (cover_map.wgsl).
-    mvfx_kernelCoverClear = 129,
-    mvfx_kernelCoverDiscs = 130,
-    mvfx_kernelCoverFit = 131,
-    mvfx_kernelCoverDraw = 132,
-    mvfx_kernelCoverSum = 133,
-    mvfx_kernelCoverRead = 134,
-    mvfx_kernelCoverMap = 135,
+    mvfx_kernelCoverClear = 133,
+    mvfx_kernelCoverDiscs = 134,
+    mvfx_kernelCoverFit = 135,
+    mvfx_kernelCoverDraw = 136,
+    mvfx_kernelCoverSum = 137,
+    mvfx_kernelCoverRead = 138,
+    mvfx_kernelCoverMap = 139,
     MVFX_KERNEL_COUNT
 } mvfxKernel;
 
