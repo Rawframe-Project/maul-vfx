@@ -228,7 +228,10 @@ extern "C"
                                                              mvfxResult* failureOut);
 
     /// Counts the pipelines an effect needs and those of them built, for a
-    /// loading screen to show. The count tells how many are left and not how
+    /// loading screen to show. A pipeline counts as built once mvfxGpu_Notify
+    /// has taken the device's answer; one that failed or was never built does
+    /// not count. Call this on the thread that calls mvfxGpu_RequestEffect and
+    /// mvfxGpu_Notify. The count tells how many are left and not how
     /// long they take: without a kept pipeline cache a few take seconds each,
     /// most a fraction of one. Whether the effect may run is for
     /// mvfxGpu_GetEffectReadiness to say, which also tells of a failure.

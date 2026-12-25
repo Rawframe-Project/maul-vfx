@@ -39,7 +39,7 @@ while (mvfxGpu_TakeBuild(kernels, &pipeline))
 
 One thread is enough, and a second or a third shortens the wait where the machine has the memory: a driver may take gigabytes for the largest kernels. A build cannot be stopped, so end them before the device is destroyed.
 
-**What to show meanwhile.** Until an effect is ready its instances can play on the CPU path, without `planned`; the particles are the same within the GPU part's tolerances. Or leave the effect out, or keep it for a moment that can wait, such as a loading screen. New instances then start on the device once the effect is ready. `mvfxGpu_CountEffectPipelines` tells a loading screen how many of an effect's pipelines are built and how many it needs; they do not take equally long.
+**What to show meanwhile.** Until an effect is ready its instances can play on the CPU path, without `planned`; the particles are the same within the GPU part's tolerances. Or leave the effect out, or keep it for a moment that can wait, such as a loading screen. New instances then start on the device once the effect is ready. `mvfxGpu_CountEffectPipelines` tells a loading screen how many of an effect's pipelines are built and how many it needs. They do not take equally long, and one that failed never counts as built, so show the numbers and wait by the readiness.
 
 **A new effect in the middle of a game.** Without `hostBuilds`, `mvfxGpu_RequestEffect` stops the calling thread on a native driver for each pipeline that is missing, and for none already built, so a game asks for its effects ahead: a level's while it loads. `mvfxGpu_GetEffectReadiness` says whether an effect needs that at all. In a browser, and with `hostBuilds`, the request does not wait.
 
