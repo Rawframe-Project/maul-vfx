@@ -227,6 +227,32 @@ extern "C"
                                                              mvfxEffectId effect,
                                                              mvfxResult* failureOut);
 
+    /// Counts the pipelines an effect needs and those of them built, for a
+    /// loading screen to show. A pipeline counts as built once mvfxGpu_Notify
+    /// has taken the device's answer; one that failed or was never built does
+    /// not count. Call this on the thread that calls mvfxGpu_RequestEffect and
+    /// mvfxGpu_Notify. The count tells how many are left and not how
+    /// long they take: without a kept pipeline cache a few take seconds each,
+    /// most a fraction of one. Whether the effect may run is for
+    /// mvfxGpu_GetEffectReadiness to say, which also tells of a failure.
+    ///
+    /// @param gpu        The object.
+    /// @param context    The context of the effect.
+    /// @param effect     The effect.
+    /// @param builtOut   Receives how many are built; 0 on failure.
+    /// @param neededOut  Receives how many it needs, those it shares with
+    ///                   other effects among them; 0 on failure.
+    /// @return `mvfx_success`; `mvfx_errorInvalid` for a NULL argument;
+    ///         `mvfx_errorStale` for an effect that is gone.
+    /// @par Thread safety
+    /// Safe from any thread; the context and the device are used by
+    /// one thread at a time.
+    MVFX_NODISCARD MVFX_RHI_API mvfxResult mvfxGpu_CountEffectPipelines(const mvfxGpu* gpu,
+                                                                        const mvfxContext* context,
+                                                                        mvfxEffectId effect,
+                                                                        int32_t* builtOut,
+                                                                        int32_t* neededOut);
+
     // What a GPU object holds of its device's budgets (mrhiDeviceBudgets)
     // from its creation to its destruction; a pipeline a thread of the
     // host's still builds then keeps its place until that build has ended

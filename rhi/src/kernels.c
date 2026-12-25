@@ -532,6 +532,31 @@ mvfxGpuReadiness mvfxGpu_GetEffectReadiness(const mvfxGpu* gpu, const mvfxContex
     return readiness;
 }
 
+mvfxResult mvfxGpu_CountEffectPipelines(const mvfxGpu* gpu, const mvfxContext* context,
+                                        mvfxEffectId effect, int32_t* builtOut, int32_t* neededOut)
+{
+    if (builtOut != nullptr)
+    {
+        *builtOut = 0;
+    }
+    if (neededOut != nullptr)
+    {
+        *neededOut = 0;
+    }
+    if (gpu == nullptr || context == nullptr || builtOut == nullptr || neededOut == nullptr)
+    {
+        return mvfx_errorInvalid;
+    }
+    bool needs[MVFX_KERNEL_COUNT] = {0};
+    mvfxResult result = mvfxAddKernelNeeds(context, effect, needs);
+    for (int32_t k = 0; result == mvfx_success && k < MVFX_KERNEL_COUNT; ++k)
+    {
+        *neededOut += needs[k] ? 1 : 0;
+        *builtOut += needs[k] && gpu->states[k] == KERNEL_BUILT ? 1 : 0;
+    }
+    return result;
+}
+
 mvfxResult mvfxTakeKernels(const mvfxGpu* gpu, const mvfxContext* context, mvfxEffectId effect,
                            bool needs[MVFX_KERNEL_COUNT])
 {

@@ -481,9 +481,20 @@ static void TestMended(void)
     CHECK(s_held == 0, "every byte returned");
 }
 
+// Whether so many of an effect's pipelines are built of so many it needs.
+static bool Counts(const mvfxGpu* kernels, const mvfxContext* context, mvfxEffectId effect,
+                   int32_t built, int32_t needed)
+{
+    int32_t counts[2] = {-1, -1};
+    return mvfxGpu_CountEffectPipelines(kernels, context, effect, &counts[0], &counts[1]) ==
+               mvfx_success &&
+           counts[0] == built && counts[1] == needed;
+}
+
 // Pipelines the host builds: none compiled by the request, each handed out
 // once, and the effect ready when all are built and answered, whatever the
-// order; one left over when the object goes returns a status.
+// order, counted meanwhile; one left over when the object goes returns a
+// status.
 static void TestHostBuilds(void)
 {
     Gpu gpu;
@@ -505,7 +516,7 @@ static void TestHostBuilds(void)
     mrhiComputePipelineId ids[MVFX_TEST_BUILDS] = {0};
     int32_t count = 0;
     CHECK(mvfxCreateEffect(context, &effectDef, &effect, NULL) == mvfx_success &&
-              !mvfxGpu_TakeBuild(kernels, &ids[0]) &&
+              !mvfxGpu_TakeBuild(kernels, &ids[0]) && Counts(kernels, context, effect, 0, 13) &&
               mvfxGpu_RequestEffect(kernels, context, effect) == mvfx_success,
           "requested, nothing to build before");
     while (count < MVFX_TEST_BUILDS && mvfxGpu_TakeBuild(kernels, &ids[count]))
@@ -522,11 +533,11 @@ static void TestHostBuilds(void)
     {
         built = built && mrhiComputePipeline_Build(gpu.device, ids[b]) == mrhi_success;
     }
-    CHECK(built && Pump(&gpu, kernels, &mine) == 12 &&
+    CHECK(built && Pump(&gpu, kernels, &mine) == 12 && Counts(kernels, context, effect, 12, 13) &&
               mvfxGpu_GetEffectReadiness(kernels, context, effect, NULL) == mvfx_gpuBuilding,
           "twelve built, the effect waiting for one");
     CHECK(mrhiComputePipeline_Build(gpu.device, ids[0]) == mrhi_success &&
-              Pump(&gpu, kernels, &mine) == 1 &&
+              Pump(&gpu, kernels, &mine) == 1 && Counts(kernels, context, effect, 13, 13) &&
               mvfxGpu_GetEffectReadiness(kernels, context, effect, NULL) == mvfx_gpuReady,
           "ready with the last");
     sprites.ribbon.ids = mvfx_ribbonOne;
@@ -537,7 +548,12 @@ static void TestHostBuilds(void)
     mvfxDestroyGpu(kernels);
     CHECK(mrhiComputePipeline_Build(gpu.device, ids[0]) == mrhi_errorStale,
           "a build after the object is gone only refused");
-    CHECK(!mvfxGpu_TakeBuild(NULL, &ids[0]) && ids[0].index1 == 0, "NULL refused");
+    int32_t left = 1;
+    CHECK(!mvfxGpu_TakeBuild(NULL, &ids[0]) && ids[0].index1 == 0 &&
+              mvfxGpu_CountEffectPipelines(NULL, context, effect, &left, &count) ==
+                  mvfx_errorInvalid &&
+              left == 0 && count == 0,
+          "NULL refused");
     mvfxDestroyContext(context);
     Close(&gpu);
     CHECK(s_held == 0, "every byte returned");
