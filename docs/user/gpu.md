@@ -180,7 +180,7 @@ For the same reason a box collider's half sizes and a sphere's radius that an em
 - **Contacts beside anything that kills within a step** (kill rules, colliders that kill, an attractor's kill radius), and **contacts beside ribbons and beams**, whose order the CPU path's contacts depend on.
 - **Rigid particles beside anything that kills within a step.**
 
-Rigid bodies that meet each other step in one workgroup, a dispatch for each substep or, where many may meet, for each part of one, as the CPU path solves them in order, so they use one compute unit of the device.
+Rigid bodies that meet each other step in one workgroup, a dispatch for each part of a substep, as the CPU path solves them in order, so they use one compute unit of the device.
 
 **Count on hundreds of such bodies on the GPU, not on thousands.** The time of a frame grows with the bodies and their contacts. Boxes at four substeps took an Apple M5 Pro 14 ms a frame for 100 in a heap, 26 ms for 400 and 76 ms for 1,000. How many lie on one body matters little: 400 on one large box of their emitter took 56 ms. For more, let them sleep (`mvfxRigidDef.sleepSpeed`) or step the effect on the CPU.
 

@@ -1,10 +1,10 @@
 // The sim kernel's rigid particles that meet each other (spliced into
 // sim.wgsl), as the core's mvfxStepRigid with pairs: one workgroup an
-// emitter and a dispatch for each substep, its invocations striding over
+// emitter and dispatches for each substep, its invocations striding over
 // the bodies, each substep taken by every body before the next, so that
-// bodies can meet each other within it. A body's fate over the step (its first strike, its drops and
-// stopped searches) is kept in the blocks' buffer past the words the
-// blocks hold, as are the pairs' arrays.
+// bodies can meet each other within it. A body's fate over the step (its
+// first strike, its drops and stopped searches) is kept in the blocks'
+// buffer past the words the blocks hold, as are the pairs' arrays.
 
 // include: shared/cell_floor.wgsl
 
@@ -371,33 +371,16 @@ fn pairLive(i: u32) -> bool {
     return !isEnded(i);
 }
 
-// What a dispatch runs of a substep (root.phase): all of it, for an emitter
-// of few bodies; else one part after the other. The search, the colours and
-// each pass are so dispatches of their own, none longer for many bodies that
-// meet one than for as many contacts elsewhere: the bodies' start and their
-// grid; the bodies from root.first to root.end,
-// their contacts counted; those contacts' places; the same bodies' pairs
-// written; the colours; round root.end of stage root.first; the end.
-// MVFX_RIGID_* in sim_state.h.
-const PART_WHOLE: u32 = 0u;
-const PART_START: u32 = 1u;
-const PART_COUNT: u32 = 2u;
-const PART_PLACES: u32 = 3u;
-const PART_WRITE: u32 = 4u;
-const PART_COLOUR: u32 = 5u;
-const PART_PASS: u32 = 6u;
-const PART_END: u32 = 7u;
-
-fn pairRuns(part: u32) -> bool {
-    return root.phase == PART_WHOLE || root.phase == part;
-}
-
-// The bodies a dispatch finds the pairs of, from the first to the last's
-// next.
-fn pairBodies(live: u32) -> vec2<u32> {
-    return select(vec2<u32>(root.first, min(root.end, live)), vec2<u32>(0u, live),
-                  root.phase == PART_WHOLE);
-}
+// A substep runs part by part, each a kernel of its own, so that a driver
+// compiles none for long, and none longer for many bodies that meet one than
+// for as many contacts elsewhere (sim_rigid.c): the bodies'
+// start and their grid; the search, a dispatch for its counts, one for their
+// places and one that writes the pairs (root.phase), the first and the last
+// over the bodies from root.first to root.end; the colours; a pass for each
+// round root.end of stage root.first; the end. MVFX_RIGID_* in sim_state.h.
+const FIND_COUNT: u32 = 0u;
+const FIND_PLACES: u32 = 1u;
+const FIND_WRITE: u32 = 2u;
 
 // What a substep's parts hand on, after the runs' arrays: the grid (base,
 // levels, bodies), then the pool's runs (PairRuns).
@@ -407,120 +390,53 @@ fn pairStateAt() -> u32 {
     return colourRunsAt() + 2u * powerAbove(bodyContacts() * params.counts.x);
 }
 
-// One substep of every body, as the core's Substep with pairs: each
-// body's start; when it collides, the pairs found and coloured, touched
-// bodies' predictions, the stages' rounds (the world's contacts then the
-// pairs' colours forward, the reverse backward, a wait after each), and
-// each body's end; the parts of it the dispatch runs.
-fn pairSubstep(t: u32, live: u32, span: vec2<u32>) -> PairRuns {
-    let h = secondsOf(vec2<u32>(span.y, 0u));
-    let still = 2.0 * params.gravity.w * h;
-    var grid = PairGrid();
-    var found = PairRuns();
+fn pairGrid(t: u32, live: u32) -> PairGrid {
     let state = pairStateAt();
-    if (root.phase > PART_START) {
-        grid.base = bitcast<f32>(pairUniform(t, blocks[state]));
-        grid.present = pairUniform(t, blocks[state + 1u]);
-        grid.count = pairUniform(t, blocks[state + 2u]);
-        grid.live = live;
-        found.pool = pairUniform(t, blocks[state + 3u]);
-        found.runs = pairUniform(t, blocks[state + 4u]);
-        found.colours = pairUniform(t, blocks[state + 5u]);
-        found.coloured = pairUniform(t, blocks[state + 6u]);
-        found.most = pairUniform(t, blocks[state + 7u]);
-    }
-    if (pairRuns(PART_START)) {
-        // The start, then (sleeping on) waking by touch and the woken
-        // prepared anew, in one loop so the gathering is inlined once.
-        let starts = select(1u, 2u, params.rigid.z != NONE && params.collisionHead.z != 0u);
-        for (var round = 0u; round < starts; round++) {
-            if (round == 1u) {
-                if (!pairWake(t, live)) {
-                    break;
-                }
-            }
-            for (var i = t; i < live; i += PAIR_GROUP) {
-                if (pairLive(i)) {
-                    pairStart(i, span.x, span.y, round == 1u);
-                }
-            }
-            pairWait();
-        }
-        if (params.collisionHead.z != 0u) {
-            grid = pairLevels(t, live);
-        }
-    }
-    found.pool = pairFind(t, live, grid, found.pool);
-    if (pairRuns(PART_COLOUR)) {
-        if (found.pool > 0u) {
-            found = pairColour(t, live, found.pool);
-        }
-        for (var i = t; i < live; i += PAIR_GROUP) {
-            if (pairLive(i)) {
-                pairPredict(i, h);
-            }
-        }
-        pairWait();
-    }
-    var rounds = array<u32, 4>(POSITION_PASSES, POSITION_PASSES, 1u, RESTITUTION_PASSES);
-    var stages = array<u32, 4>(0u, 1u, 3u, 2u);
-    for (var k = 0u; k < 4u; k++) {
-        for (var round = 0u; round < rounds[k]; round++) {
-            if (root.phase != PART_WHOLE &&
-                (root.phase != PART_PASS || root.first != k || root.end != round)) {
-                continue;
-            }
-            // One place for each, so that their code is inlined once.
-            for (var half = 0u; half < 2u; half++) {
-                if (half != round % 2u) {
-                    if (stages[k] != 3u) {
-                        pairPass(t, live, stages[k], round, found, h, still);
-                    }
-                    continue;
-                }
-                for (var i = t; i < live; i += PAIR_GROUP) {
-                    if (pairLive(i)) {
-                        pairWorldPass(i, stages[k], round, h, still);
-                    }
-                }
-                pairWait();
-            }
-        }
-    }
-    if (pairRuns(PART_END)) {
-        pairStrikes(t, found, still);
-        for (var i = t; i < live; i += PAIR_GROUP) {
-            if (pairLive(i)) {
-                pairEnd(i, span.x + span.y, still, found);
-            }
-        }
-        pairWait();
-    }
-    if (t == 0u && root.phase != PART_WHOLE) {
-        blocks[state] = bitcast<u32>(grid.base);
-        blocks[state + 1u] = grid.present;
-        blocks[state + 2u] = grid.count;
+    var grid = PairGrid();
+    grid.base = bitcast<f32>(pairUniform(t, blocks[state]));
+    grid.present = pairUniform(t, blocks[state + 1u]);
+    grid.count = pairUniform(t, blocks[state + 2u]);
+    grid.live = live;
+    return grid;
+}
+
+fn pairFound(t: u32) -> PairRuns {
+    let state = pairStateAt();
+    var found = PairRuns();
+    found.pool = pairUniform(t, blocks[state + 3u]);
+    found.runs = pairUniform(t, blocks[state + 4u]);
+    found.colours = pairUniform(t, blocks[state + 5u]);
+    found.coloured = pairUniform(t, blocks[state + 6u]);
+    found.most = pairUniform(t, blocks[state + 7u]);
+    return found;
+}
+
+fn storeFound(t: u32, found: PairRuns) {
+    if (t == 0u) {
+        let state = pairStateAt();
         blocks[state + 3u] = found.pool;
         blocks[state + 4u] = found.runs;
         blocks[state + 5u] = found.colours;
         blocks[state + 6u] = found.coloured;
         blocks[state + 7u] = found.most;
     }
-    return found;
 }
 
-// Rigid pairs: the rigid pass for an emitter whose bodies meet each other,
-// in one workgroup, a dispatch for each substep or for each of its parts
-// (pairRuns). Before the first, each live
-// body's fate cleared and its life's inverse kept; each substep taken by
-// every body; after the last, which has ticks whenever the step has, with
-// sleeping the islands of its pairs settled, then each body's velocity
-// held, its first strike's event and its drops, as the rigid pass.
+// The substep's seconds, and the speed below which nothing bounces.
+fn pairSeconds(span: vec2<u32>) -> vec2<f32> {
+    let h = secondsOf(vec2<u32>(span.y, 0u));
+    return vec2<f32>(h, 2.0 * params.gravity.w * h);
+}
+
+// The rigid pass for an emitter whose bodies meet each other, one workgroup
+// a dispatch. Before the first substep each live body's fate cleared and its
+// life's inverse kept; then a substep's start of every body, waking by
+// touch, and the grid of their predicted places.
 @compute @workgroup_size(256, 1, 1)
-fn rigidPairs(@builtin(local_invocation_index) t: u32) {
+fn rigidPairStart(@builtin(local_invocation_index) t: u32) {
     let c = params.counts.x;
     let live = counts[0];
-    if (root.substep == 0u && pairRuns(PART_START)) {
+    if (root.substep == 0u) {
         for (var i = t; i < live; i += PAIR_GROUP) {
             moved[params.words.alive * c + i] = 0u;
             storeFate(i, Fate());
@@ -529,12 +445,121 @@ fn rigidPairs(@builtin(local_invocation_index) t: u32) {
         }
         pairWait();
     }
+    let span = rigidSpan(root.substep);
+    if (span.y == 0u) {
+        return;
+    }
+    // The start, then (sleeping on) waking by touch and the woken
+    // prepared anew, in one loop so the gathering is inlined once.
+    let starts = select(1u, 2u, params.rigid.z != NONE && params.collisionHead.z != 0u);
+    for (var round = 0u; round < starts; round++) {
+        if (round == 1u) {
+            if (!pairWake(t, live)) {
+                break;
+            }
+        }
+        for (var i = t; i < live; i += PAIR_GROUP) {
+            if (pairLive(i)) {
+                pairStart(i, span.x, span.y, round == 1u);
+            }
+        }
+        pairWait();
+    }
+    var grid = PairGrid();
+    if (params.collisionHead.z != 0u) {
+        grid = pairLevels(t, live);
+    }
+    storeFound(t, PairRuns());
+    if (t == 0u) {
+        let state = pairStateAt();
+        blocks[state] = bitcast<u32>(grid.base);
+        blocks[state + 1u] = grid.present;
+        blocks[state + 2u] = grid.count;
+    }
+}
+
+// The pairs that meet, found into the pool (pairFind).
+@compute @workgroup_size(256, 1, 1)
+fn rigidPairFind(@builtin(local_invocation_index) t: u32) {
+    if (rigidSpan(root.substep).y == 0u) {
+        return;
+    }
+    let live = counts[0];
+    pairFind(t, live, pairGrid(t, live));
+}
+
+// The pairs coloured, and touched bodies' places foretold.
+@compute @workgroup_size(256, 1, 1)
+fn rigidPairColour(@builtin(local_invocation_index) t: u32) {
+    let live = counts[0];
+    let span = rigidSpan(root.substep);
+    if (span.y == 0u) {
+        return;
+    }
+    let pool = pairFound(t).pool;
+    if (pool > 0u) {
+        storeFound(t, pairColour(t, live, pool));
+    }
+    for (var i = t; i < live; i += PAIR_GROUP) {
+        if (pairLive(i)) {
+            pairPredict(i, pairSeconds(span).x);
+        }
+    }
+}
+
+// Round root.end of stage root.first, as the core's: the world's contacts
+// then the pairs' colours forward, the reverse backward, a wait after each.
+@compute @workgroup_size(256, 1, 1)
+fn rigidPairPass(@builtin(local_invocation_index) t: u32) {
+    let live = counts[0];
+    let span = rigidSpan(root.substep);
+    if (span.y == 0u) {
+        return;
+    }
+    let found = pairFound(t);
+    let time = pairSeconds(span);
+    var stages = array<u32, 4>(0u, 1u, 3u, 2u);
+    let stage = stages[root.first];
+    let round = root.end;
+    // One place for each, so that their code is inlined once.
+    for (var half = 0u; half < 2u; half++) {
+        if (half != round % 2u) {
+            if (stage != 3u) {
+                pairPass(t, live, stage, round, found, time.x, time.y);
+            }
+            continue;
+        }
+        for (var i = t; i < live; i += PAIR_GROUP) {
+            if (pairLive(i)) {
+                pairWorldPass(i, stage, round, time.x, time.y);
+            }
+        }
+        pairWait();
+    }
+}
+
+// Each body's end of a substep. After the last one, which has ticks
+// whenever the step has, with sleeping the islands of its pairs settled,
+// then each body's velocity held, its first strike's event and its drops,
+// as the rigid pass.
+@compute @workgroup_size(256, 1, 1)
+fn rigidPairEnd(@builtin(local_invocation_index) t: u32) {
+    let c = params.counts.x;
+    let live = counts[0];
     var last = PairRuns();
     let span = rigidSpan(root.substep);
     if (span.y > 0u) {
-        last = pairSubstep(t, live, span);
+        last = pairFound(t);
+        let still = pairSeconds(span).y;
+        pairStrikes(t, last, still);
+        for (var i = t; i < live; i += PAIR_GROUP) {
+            if (pairLive(i)) {
+                pairEnd(i, span.x + span.y, still, last);
+            }
+        }
+        pairWait();
     }
-    if (root.substep + 1u < params.rigid.y || !pairRuns(PART_END)) {
+    if (root.substep + 1u < params.rigid.y) {
         return;
     }
     if (params.rigid.z != NONE) {

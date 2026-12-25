@@ -71,7 +71,9 @@ static void MarkSolvers(bool* needs, const mvfxEmitterView* view)
     if (view->rigid.enable)
     {
         // One pass for all where bodies meet each other, else one a body.
-        needs[mvfxMeetsBodies(view) ? mvfx_kernelRigidPairs : mvfx_kernelRigid] = true;
+        bool meets = mvfxMeetsBodies(view);
+        Mark(needs, meets ? mvfx_kernelRigidPairStart : mvfx_kernelRigid,
+             meets ? mvfx_kernelRigidPairEnd : mvfx_kernelRigid);
     }
     if (view->unitPoints > 1)
     {
