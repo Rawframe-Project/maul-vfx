@@ -62,7 +62,8 @@ static uint64_t PowerAbove(uint64_t n)
 // The words an emitter's rigid pairs take in the blocks' buffer after the
 // blocks' (sim/rigid_pairs.wgsl): its bodies' words and the grid's sorted
 // entries, the pool's room, the runs' four arrays and their two sorted
-// lists, what a substep's parts hand on; none for an emitter whose bodies do not meet each other.
+// lists, what a substep's parts hand on, the bodies' turns and the runs'
+// moves; none for an emitter whose bodies do not meet each other.
 static uint64_t RigidPairWords(const mvfxEmitterView* view, int32_t capacity)
 {
     if (!view->rigid.enable || capacity <= 0 || !mvfxMeetsBodies(view))
@@ -72,7 +73,8 @@ static uint64_t RigidPairWords(const mvfxEmitterView* view, int32_t capacity)
     uint64_t c = (uint64_t)capacity;
     uint64_t room = (uint64_t)view->rigid.maxBodyContacts * c;
     return MVFX_RIGID_BODY_WORDS * c + 2u * PowerAbove(c) + MVFX_RIGID_PAIR_WORDS * room +
-           4u * room + 2u * PowerAbove(2u * room) + 2u * PowerAbove(room) + MVFX_RIGID_STATE_WORDS;
+           4u * room + 2u * PowerAbove(2u * room) + 2u * PowerAbove(room) + MVFX_RIGID_STATE_WORDS +
+           MVFX_RIGID_TURN_WORDS * c + 2u * MVFX_RIGID_MOVE_WORDS * room;
 }
 
 // Whether the part runs an emitter; what it does not, in refusal.

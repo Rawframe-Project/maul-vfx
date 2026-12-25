@@ -10,7 +10,8 @@
 // sizes apart (the pair grid's levels); a pool too small for them, its
 // contacts past the room dropped and counted; a burst overlapping at one
 // place, each body meeting at most the candidates' cap; more bodies than one
-// dispatch finds the pairs of; capsules by their cores and
+// dispatch finds the pairs of; more on one body than there are colours;
+// capsules by their cores and
 // hulls as polytopes; sleeping by islands and waking by touch; spheres,
 // capsules and boxes meeting each other with the scene at 2^-40 and
 // density 1e-30, in the lighter body's units.
@@ -20,6 +21,7 @@
 #include "rhi_pair_budgets.h"
 #include "test_harness.h"
 
+#include <math.h>
 #include <string.h>
 
 // Sprites as rigid bodies of a shape thrown down on a floor, sizes
@@ -179,6 +181,57 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         "spheres born at one place, each meeting the first of those within reach");
 }
 
+// More bodies on one than their pairs find colours for (rigid_colour.h):
+// 120 spheres of radius 0.1 just off one of radius 1, spread over half of
+// it by the golden angle, strike it at once; 88 pairs at least are solved
+// without a colour, with shares of the large one's mass.
+static void TestCrowd(Gpu* gpu, mvfxGpu* kernels)
+{
+    enum
+    {
+        CROWD = 121
+    };
+    static double places[3 * CROWD];
+    static float velocities[3 * CROWD];
+    static float sizes[3 * CROWD];
+    for (int32_t i = 0; i < CROWD - 1; ++i)
+    {
+        double y = 1.0 - ((double)i + 0.5) / (CROWD - 1);
+        double r = sqrt(1.0 - y * y);
+        double turn = 2.399963229728653 * (double)i;
+        const double away[3] = {r * cos(turn), y, r * sin(turn)};
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            places[3 * i + k] = 1.101 * away[k];
+            velocities[3 * i + k] = (float)(-2.0 * away[k]);
+            sizes[3 * i + k] = 0.2f;
+        }
+    }
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        sizes[3 * (CROWD - 1) + k] = 2.0f;
+    }
+    const mvfxSpawnRequest request = {
+        .count = CROWD, .positions = places, .velocities = velocities, .sizes = sizes};
+    // The large one stands a millimetre in the floor and gravity holds it
+    // there: just touching, it would be in contact on one path alone.
+    static const mvfxCollider floor = {
+        .kind = mvfx_colliderPlane, .center = {0, -0.999f, 0}, .normal = {0, 1, 0}};
+    mvfxEmitterDef emitter = Thrown(mvfx_rigidSphere, &floor, 8);
+    emitter.rate = 0.0f;
+    emitter.capacity = CROWD;
+    emitter.hostSpawnCapacity = CROWD;
+    emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
+    emitter.events = 0;
+    Met(gpu, kernels,
+        &(Run){.steps = 10,
+               .least = CROWD,
+               .emitters = &emitter,
+               .spawn = &request,
+               .spawnsOnce = true},
+        "spheres striking one that more touch than there are colours");
+}
+
 // More bodies than one dispatch finds the pairs of (MVFX_RIGID_PART_BODIES,
 // 4,096): 5,000 spheres born in a box, about one in two within another's
 // reach, meeting each other in one substep a step.
@@ -234,6 +287,7 @@ static void Suite(Gpu* gpu, mvfxGpu* kernels)
 {
     TestMeeting(gpu, kernels);
     TestMany(gpu, kernels);
+    TestCrowd(gpu, kernels);
     TestUnits(gpu, kernels);
 }
 

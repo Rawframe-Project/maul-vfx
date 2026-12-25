@@ -38,10 +38,12 @@ static const PairBudget s_pairBudgets[] = {
     {"boxes meeting each other, sleeping by islands and woken by touch", 19},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1
     {"boxes meeting each other, the pool's contacts dropped", 6},
-    // 2 6 3 2 8 6 2 10 3 5 4 5 5 3 5 7 7
-    {"spheres born at one place, each meeting the first of those within reach", 19},
+    // 0 1 0 1 1 1 1 3 1 2 2 2 5 7 4 3 3
+    {"spheres born at one place, each meeting the first of those within reach", 15},
     // 1 0 0 1 1 2 4 2 2 3 1 3 2 4 2 3 4
     {"more spheres than one dispatch finds the pairs of", 10},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"spheres striking one that more touch than there are colours", 4},
     // 1 2 1 1 2 2 1 3 1 2 1 3 8 2 8 3 8
     {"spheres meeting each other at 2^-40", 16},
     // 39 29 43 37 42 37 46 41 49 51 52 52 51 46 53 51 57

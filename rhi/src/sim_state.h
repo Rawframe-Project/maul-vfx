@@ -96,8 +96,12 @@ enum
 // The words of a pair contact in the pool (sim/rigid_pairs.wgsl's
 // PAIR_WORDS).
 #define MVFX_RIGID_PAIR_WORDS 18u
-// What a substep's parts hand on (pairStateAt).
-#define MVFX_RIGID_STATE_WORDS 6u
+// What a substep's parts hand on and the colours' first places
+// (pairStateAt); a body's turns (turnAt) and what a run moves its two bodies
+// by (moveAt).
+#define MVFX_RIGID_STATE_WORDS (8u + 33u)
+#define MVFX_RIGID_TURN_WORDS  5u
+#define MVFX_RIGID_MOVE_WORDS  11u
 // What a dispatch of the rigid pairs runs (PART_* in sim/rigid_pairs.wgsl):
 // a substep whole, or its parts, the passes' stages' rounds among them. An
 // emitter whose bodies may hold at most MVFX_RIGID_WHOLE_CONTACTS contacts

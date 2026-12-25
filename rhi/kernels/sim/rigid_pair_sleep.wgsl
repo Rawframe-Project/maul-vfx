@@ -79,7 +79,7 @@ fn pairWake(t: u32, live: u32) -> bool {
 // core's union-find root); an island with a body awake and not still the
 // sleep time awake whole, its sleepers woken; the rest asleep, their
 // velocities none.
-fn pairSettle(t: u32, live: u32, found: vec3<u32>, seconds: f32) {
+fn pairSettle(t: u32, live: u32, found: PairRuns, seconds: f32) {
     for (var i = t; i < live; i += PAIR_GROUP) {
         if (isEnded(i)) {
             continue;
@@ -104,8 +104,8 @@ fn pairSettle(t: u32, live: u32, found: vec3<u32>, seconds: f32) {
                 continue;
             }
             var least = blocks[infoAt(i) + 10u];
-            let range = bodyRunRange(i, found.x);
-            for (var e = range.x; e < range.y && found.x > 0u; e++) {
+            let range = bodyRunRange(i, found.runs);
+            for (var e = range.x; e < range.y && found.runs > 0u; e++) {
                 let head = poolAt(blocks[runStartAt(blocks[bodyRunsAt() + 2u * e + 1u])]);
                 let other = select(blocks[head], blocks[head + 1u], blocks[head] == i);
                 least = min(least, blocks[infoAt(other) + 10u]);

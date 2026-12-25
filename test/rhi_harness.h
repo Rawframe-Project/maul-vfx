@@ -116,9 +116,10 @@ typedef struct Run
     // simulation's rendered from the same pixels.
     const mvfxDepthImage* depth;
     // Particles the host queues for the first emitter of both instances
-    // before each step, placed about the instance's origin (none for
-    // NULL).
+    // before each step, or before the first alone, placed about the
+    // instance's origin (none for NULL).
     const mvfxSpawnRequest* spawn;
+    bool spawnsOnce;
     // For a first emitter of units held to the host's frames, how many
     // frames the host moves and turns before each step (FramesFor).
     int32_t attachFrames;

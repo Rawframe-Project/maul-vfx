@@ -2352,8 +2352,9 @@ mvfxEmitterDef Sprite(void)
 // emitter; places the request leaves out stay out.
 static void SpawnFor(const Run* run, int32_t s)
 {
-    double positions[3 * 64];
+    double positions[3 * 128];
     mvfxSpawnRequest request = *run->spawn;
+    CHECK(request.count <= 128, "room for the request's places");
     bool world = run->emitters[0].space == mvfx_spaceWorld;
     for (int32_t i = 0; request.positions != NULL && i < request.count; ++i)
     {
@@ -3094,7 +3095,7 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
         {
             ChangeMesh(run, sim);
         }
-        if (run->spawn != NULL)
+        if (run->spawn != NULL && (s == 0 || !run->spawnsOnce))
         {
             SpawnFor(run, s);
         }

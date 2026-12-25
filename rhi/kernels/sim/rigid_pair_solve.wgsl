@@ -298,21 +298,40 @@ fn holdPair(a: ptr<function, Solid>, b: ptr<function, Solid>, first: u32, end: u
 
 // Bodies i and j as a pair's solve takes them, as the core's PairBodies:
 // in the lighter's mass unit, each in its own length unit.
-fn pairSolids(i: u32, j: u32, a: ptr<function, Solid>, b: ptr<function, Solid>) {
+fn pairSolids(i: u32, j: u32, left: bool, a: ptr<function, Solid>, b: ptr<function, Solid>) {
     *a = loadSolid(i);
     *b = loadSolid(j);
     let unit = min((*a).massUnit, (*b).massUnit);
     toUnits(a, unit, (*a).lengthUnit);
     toUnits(b, unit, (*b).lengthUnit);
+    if (left) {
+        shareMass(i, a);
+        shareMass(j, b);
+    }
+}
+
+// Run r's bodies i and j after its solve: stored, or what they moved by
+// for a run without a colour (sim/rigid_pair_left.wgsl).
+fn storePairMoved(r: u32, i: u32, j: u32, a: Solid, b: Solid, left: bool, velocities: bool) {
+    if (left) {
+        storeMove(blocks[runPriorityAt(r)], i, a, velocities);
+        storeMove(blocks[runNextAt(r)], j, b, velocities);
+        return;
+    }
+    storeMoved(i, a);
+    storeMoved(j, b);
 }
 
 // A pass over the run first to end, as the core's SolvePair: stabilizing
-// (start) or pushing apart, then with friction the run's static friction.
-fn solvePair(first: u32, end: u32, start: bool, friction: bool, backward: bool, h: f32) {
+// (start) or pushing apart, one without a colour (left) with its shares of
+// the masses and out of the depth its start pose does not have, then with
+// friction the run's static friction.
+fn solvePair(r: u32, first: u32, end: u32, start: bool, friction: bool, backward: bool, left: bool,
+             h: f32) {
     let head = loadPair(poolAt(first));
     var a: Solid;
     var b: Solid;
-    pairSolids(head.a, head.b, &a, &b);
+    pairSolids(head.a, head.b, left, &a, &b);
     var onA = vec3<f32>(0.0);
     var onB = vec3<f32>(0.0);
     let count = f32(end - first);
@@ -326,7 +345,12 @@ fn solvePair(first: u32, end: u32, start: bool, friction: bool, backward: bool, 
         var c = loadPair(at);
         var ra = vec3<f32>(0.0);
         var rb = vec3<f32>(0.0);
-        let depth = pairDepth(c, a, b, start, &ra, &rb);
+        var depth = pairDepth(c, a, b, start, &ra, &rb);
+        if (left && !start) {
+            var ra0 = vec3<f32>(0.0);
+            var rb0 = vec3<f32>(0.0);
+            depth -= min(pairDepth(c, a, b, true, &ra0, &rb0), 0.0);
+        }
         if (!(depth < 0.0)) {
             continue;
         }
@@ -353,17 +377,16 @@ fn solvePair(first: u32, end: u32, start: bool, friction: bool, backward: bool, 
         twistPair(&a, &b, area.n, pairTurnLimit(a, b, area.load, area.radius), &twisted);
         blocks[at + 16u] = bitcast<u32>(twisted);
     }
-    storeMoved(head.a, a);
-    storeMoved(head.b, b);
+    storePairMoved(r, head.a, head.b, a, b, left, false);
 }
 
 // A pass of restitution over the run first to end, then its patch's
 // dynamic friction, as the core's BouncePair.
-fn bouncePair(first: u32, end: u32, backward: bool, h: f32, still: f32) {
+fn bouncePair(r: u32, first: u32, end: u32, backward: bool, left: bool, h: f32, still: f32) {
     let head = loadPair(poolAt(first));
     var a: Solid;
     var b: Solid;
-    pairSolids(head.a, head.b, &a, &b);
+    pairSolids(head.a, head.b, left, &a, &b);
     for (var step = 0u; step < end - first; step++) {
         let at = poolAt(first + passIndex(end - first, step, backward));
         let c = loadPair(at);
@@ -394,6 +417,5 @@ fn bouncePair(first: u32, end: u32, backward: bool, h: f32, still: f32) {
                    pairTurnLimit(a, b, params.rigidContact.z * area.pressed, area.radius), &spun);
         blocks[at + 17u] = bitcast<u32>(spun);
     }
-    storeMoved(head.a, a);
-    storeMoved(head.b, b);
+    storePairMoved(r, head.a, head.b, a, b, left, true);
 }
