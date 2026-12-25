@@ -6,6 +6,29 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.23.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.1...v0.23.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part builds with Maul RHI 0.44.0, where it took 0.43.2. A program that brings Maul RHI itself installs 0.44.0, compiles against it again and hands the GPU part devices of it; nothing it calls changes. On Direct3D 12 a program that makes a single small buffer now holds a block of up to 64 MiB for it, and still pauses when a new block is needed, unless it calls `mrhiDevice_ReserveMemory` while it loads. Drivers of Maul RHI built outside its tree have to be built again, for version 29 of the driver interface. Shaders you have cooked already need not be cooked again.
+* **gpu:** the GPU part builds with Maul RHI 0.43.2, where it took 0.42.0. A program that brings Maul RHI itself installs 0.43.2, compiles against it again and hands the GPU part devices of it. Read Maul RHI's notes of 0.43.0 to 0.43.2 first if you do one of these. A native pass on Vulkan that samples a depth texture finds it in `VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL`, where it was `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL`: name that layout to the library you call and leave the texture in it. The shader cook refuses a texture whose sample type is not `float` read through a filtering sampler, and a texture and its sampler in one slot. Shaders you have cooked already need not be cooked again. Drivers of Maul RHI built outside its tree have to be built again.
+
+### Added
+
+* **gpu:** work out effects' covers on the GPU ([#455](https://github.com/Rawframe-Project/maul-vfx/issues/455)) ([4f6157d](https://github.com/Rawframe-Project/maul-vfx/commit/4f6157d23dbf965ecbc9010177a8cca7b44cac6b))
+
+
+### Fixed
+
+* **kernels:** hold a cover's cell under very many opaque particles ([#458](https://github.com/Rawframe-Project/maul-vfx/issues/458)) ([ffdaa62](https://github.com/Rawframe-Project/maul-vfx/commit/ffdaa627546f66826e23edc7e9798e6a45ea94ac))
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.43.2 ([#450](https://github.com/Rawframe-Project/maul-vfx/issues/450)) ([f9b0206](https://github.com/Rawframe-Project/maul-vfx/commit/f9b02069803d1cc8808a8d73d5b8cd6fee0af582))
+* **gpu:** take Maul RHI 0.44.0 ([#456](https://github.com/Rawframe-Project/maul-vfx/issues/456)) ([a17c714](https://github.com/Rawframe-Project/maul-vfx/commit/a17c71406c0f846744daabc9287b8090e75b0cb1))
+
 ## [0.22.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.22.0...v0.22.1) (2026-12-24)
 
 **Results change on the CPU path in one case:** rigid particles that meet
