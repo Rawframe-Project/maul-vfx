@@ -8,28 +8,106 @@ simulation's results.
 
 ## [0.25.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.24.0...v0.25.0) (2026-12-25)
 
+**Many small crowds of rigid bodies run side by side on the graphics card,**
+if your program steps its simulations in one call. Twenty emitters of 16 boxes
+take an RTX 5080 8.8 ms a frame with Direct3D 12, where they took 61 ms, and
+13 ms with Vulkan, where they took 119. Nearly all of that time was one
+emitter waiting for the other. **Stepped one by one they still take 61 ms with
+Direct3D 12,** as in 0.24.0, and 85 with Vulkan.
 
-### ⚠ BREAKING CHANGES
+Rigid bodies that are born all the time and cloth in wind take about half the
+time, and most of their kernels compile several times faster.
 
-* **gpu:** the GPU part builds with Maul RHI 0.47.0, where it took 0.45.1. A program that brings Maul RHI itself installs 0.47.0, compiles against it again and hands the GPU part devices of it. Drivers of Maul RHI built outside its tree stay at version 31 of the driver interface. If you cook shaders with Maul RHI's tools, or make some that use subgroup operations over clusters, read its notes of 0.46.0 and 0.47.0: both refuse containers that earlier releases took. On Vulkan, 0.46.0 also lists adapters and their capabilities more strictly; its notes say how. A pipeline cache that a program kept from an earlier release is refused once and made anew.
+Results are the same bits as in 0.24.0 on the CPU path, and effect files stay
+at version 10.
+
+### Before you upgrade
+
+**Take Maul RHI 0.47.0.** The GPU part builds with that release exactly,
+where 0.24.0 took 0.45.1. If your program brings Maul RHI itself, install
+0.47.0, compile against it again and hand the GPU part devices of it.
+
+- **A pipeline cache that your program kept is refused once** and made anew,
+  so the first start after the upgrade compiles all kernels again.
+- **You cook shaders with Maul RHI's tools, or use subgroup operations over
+  clusters.** Read its notes of
+  [0.46.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.46.0)
+  and [0.47.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.47.0):
+  both refuse containers that earlier releases took.
+- **On Vulkan** 0.46.0 also lists adapters and their capabilities more
+  strictly. Its notes know of no driver that this concerns.
+
+**Step all simulations of a frame in one call:** `mvfxGpu_AddSimPasses` and
+`mvfxGpu_RecordSims`, with one list, in place of `mvfxGpuSim_AddPasses` and
+`mvfxGpuSim_Record` for each. Nothing breaks if you do not, but small crowds
+then gain nothing.
+
+**Work out your command memory again** (`frameCommandBytes` of the device)
+with `mvfxGpuSim_GetCommandBytes`. An emitter of rigid bodies that meet each
+other now takes up to 12 KiB for its rigid pass at 4 substeps, 24 at 8 and 84
+at 32. With their other passes, eleven such emitters at 4 substeps pass Maul
+RHI's default of 1 MiB, seven at 32.
 
 ### Added
 
-* **gpu:** count an effect's pipelines for a loading screen ([#471](https://github.com/Rawframe-Project/maul-vfx/issues/471)) ([3968419](https://github.com/Rawframe-Project/maul-vfx/commit/396841963b524c90c19a8b3538e7ef76dfdf7b4f))
+- **How far an effect's kernels are,** for a loading screen:
+  `mvfxGpu_CountEffectPipelines` gives how many pipelines an effect needs and
+  how many are built
+  ([#471](https://github.com/Rawframe-Project/maul-vfx/pull/471)).
 
+### Faster
+
+- **Small crowds of rigid bodies** share their passes, up to 16 emitters a
+  pass ([#469](https://github.com/Rawframe-Project/maul-vfx/pull/469)). A
+  crowd shares if its `capacity` times `maxBodyContacts` is at most 4,096.
+  Four substeps, RTX 5080, ms a frame, all stepped in one call:
+
+  | Emitters | Boxes each | Driver | 0.24.0 | 0.25.0 |
+  |---|---|---|---|---|
+  | 20 | 16 | Direct3D 12 | 61.0 | 8.8 |
+  | 20 | 16 | Vulkan | 118.7 | 12.8 |
+  | 1 | 512 | Direct3D 12 | 29.0 | 29.2 |
+
+- **Rigid births** are worked out once a step and not up to three times
+  ([#467](https://github.com/Rawframe-Project/maul-vfx/pull/467)). 12,000
+  boxes born a second: 1.9 to 0.9 ms with Direct3D 12, 2.7 to 1.4 with Vulkan.
+  This takes 152 bytes more GPU memory for each particle of a rigid emitter's
+  capacity, 232 where the emitter writes the events of contacts.
+- **Cloth:** 256 sheets of 16 by 16 points in wind, 4.9 to 2.8 ms with
+  Direct3D 12, 75 to 30 with Vulkan
+  ([#468](https://github.com/Rawframe-Project/maul-vfx/pull/468)).
+- **The first start on a card.** The slowest kernels compile faster
+  ([#463](https://github.com/Rawframe-Project/maul-vfx/pull/463),
+  [#466](https://github.com/Rawframe-Project/maul-vfx/pull/466)). An RTX 5080 without a pipeline cache, in seconds:
+
+  | Kernel of | Driver | 0.24.0 | 0.25.0 |
+  |---|---|---|---|
+  | rigid bodies that meet each other | Vulkan | 43.3 | 30.1 or less |
+  | ropes and cloth | Vulkan | 25.6 | 5.7 |
+  | | Direct3D 12 | 20.7 | 3.6 |
+  | rigid births, the killed | Direct3D 12 | 19.5 | 13.3 |
+  | rigid births, the kept | Direct3D 12 | 21.9 | 1.1 |
+  | rigid births, their events | Direct3D 12 | 18.7 | 1.6 |
+
+  The first row was measured with #463 alone; #466 shortens it further. The
+  three of births are two runs with unequal load on the PC, the later one
+  with more.
 
 ### Changed
 
-* **gpu:** step small crowds of rigid bodies side by side ([#469](https://github.com/Rawframe-Project/maul-vfx/issues/469)) ([7708c06](https://github.com/Rawframe-Project/maul-vfx/commit/7708c0699fa7e10eb6d2e22e1f0f41312ff71f79))
-* **kernels:** compile a rigid body's searches once ([#466](https://github.com/Rawframe-Project/maul-vfx/issues/466)) ([5ae0265](https://github.com/Rawframe-Project/maul-vfx/commit/5ae0265adfa6641b3317e965d1229de994e39cf7))
-* **kernels:** compile a unit's substep once ([#468](https://github.com/Rawframe-Project/maul-vfx/issues/468)) ([030c3bf](https://github.com/Rawframe-Project/maul-vfx/commit/030c3bf7af85b0704a9e223c3d165f24be0393f4))
-* **kernels:** move a step's rigid births once ([#467](https://github.com/Rawframe-Project/maul-vfx/issues/467)) ([45ea84d](https://github.com/Rawframe-Project/maul-vfx/commit/45ea84d22a83f265a585f90486e2ef5786fecf68))
-* **kernels:** split the rigid pairs' kernel into a substep's parts ([#463](https://github.com/Rawframe-Project/maul-vfx/issues/463)) ([03890ef](https://github.com/Rawframe-Project/maul-vfx/commit/03890efaff60d373aa7c13ad2c1004afd1ffd98d))
+- **Maul RHI 0.47.0** ([#473](https://github.com/Rawframe-Project/maul-vfx/pull/473)).
+  With Direct3D 12, indirect draws in a row go to the card in one call. That
+  helps a program that draws many effects with nothing set between them.
 
+### Known
 
-### Build
-
-* **gpu:** take Maul RHI 0.47.0 ([#473](https://github.com/Rawframe-Project/maul-vfx/issues/473)) ([20d3216](https://github.com/Rawframe-Project/maul-vfx/commit/20d32168c19b50ceb56f40e51886f6128384dd0c))
+- **Cloth is far slower with Vulkan than with Direct3D 12** on an RTX 5080:
+  30 against 2.8 ms for the sheets above. It was so in 0.24.0 too
+  ([#472](https://github.com/Rawframe-Project/maul-vfx/issues/472)).
+- **Rigid hulls on a box take 8 % longer with Vulkan** than in 0.24.0: 6.7
+  against 6.2 ms for 32,768 of them on an RTX 5080. With Direct3D 12 they
+  take 6 % less, and on a sphere nothing is lost with either
+  ([#474](https://github.com/Rawframe-Project/maul-vfx/issues/474)).
 
 ## [0.24.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.23.0...v0.24.0) (2026-12-25)
 
