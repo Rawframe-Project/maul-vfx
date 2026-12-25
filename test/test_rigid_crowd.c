@@ -169,9 +169,9 @@ static void TestBornTogether(void)
 {
     // Two hundred boxes of 0.2 born within 0.02 of one place, free of
     // gravity: pushed apart, they may take only the speed the solve of a
-    // depth gives (with colours without a bound, 0.066 a body at most when
-    // measured). With what the shares' passes left of the depth turned into
-    // speed, they flew off with several times the energy.
+    // depth gives (0.36 of energy a unit of mass at most, 0.33 with colours
+    // without a bound). With what the shares' passes left of the depth
+    // turned into speed they took 3.8.
     static double places[3 * SMALL];
     static float still[3 * SMALL];
     static float sizes[3 * SMALL];
@@ -196,7 +196,7 @@ static void TestBornTogether(void)
         most = energy > most ? energy : most;
     }
     printf("born together: %.4f of energy a unit of mass at most\n", most);
-    CHECK(most <= 1.0, "boxes born at one place come apart gently");
+    CHECK(most <= 0.5, "boxes born at one place come apart gently");
     mvfxDestroyContext(s_context);
 }
 

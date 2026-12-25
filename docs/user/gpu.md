@@ -184,6 +184,8 @@ Rigid bodies that meet each other step in one workgroup, a dispatch for each sub
 
 **Count on hundreds of such bodies on the GPU, not on thousands.** The time of a frame grows with the bodies and their contacts. Boxes at four substeps took an Apple M5 Pro 14 ms a frame for 100 in a heap, 26 ms for 400 and 76 ms for 1,000. How many lie on one body matters little: 400 on one large box of their emitter took 56 ms. For more, let them sleep (`mvfxRigidDef.sleepSpeed`) or step the effect on the CPU.
 
+**Do not give birth to hundreds of them at one place.** Boxes that all overlap took an integrated Radeon 132 ms a frame for 100, and an RTX 5080 87 ms for 200 and 190 ms for 400; more were not run. The time about doubles with their number, so a thousand on an integrated GPU, or some thousands on a large one, may come near the two seconds after which Windows resets the graphics driver for every program. With sleeping on, a long row of touching bodies that wakes from one end adds to that, up to a round of the search for each body ([#441](https://github.com/Rawframe-Project/maul-vfx/issues/441)).
+
 ## Budgets
 
 A GPU object holds shaders and pipelines of its device's budgets (`mrhiDeviceBudgets`' `shaders` and `pipelines`) from its creation to its destruction. A pipeline that a thread of the program still builds when the object is destroyed keeps its place until that build has ended and the program has begun a frame or taken a notification. `mvfxGetGpuBudgets` gives how many, for the library the program runs with, so a device that holds one beside the program's own objects is given that much more of each.
