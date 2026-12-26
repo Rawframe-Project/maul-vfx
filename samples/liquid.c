@@ -204,8 +204,8 @@ int main(int argc, char** argv)
     int64_t vertices = 0;
     int64_t indices = 0;
     double level = 0.0;
-    // Two seconds: one pouring, one settling.
-    for (int32_t step = 1; ok && step <= 2 * 60; ++step)
+    // Three seconds: one pouring, two settling.
+    for (int32_t step = 1; ok && step <= 3 * 60; ++step)
     {
         ok = mvfxContext_StepTicks(context, MVFX_TICKS_PER_SECOND / 60) == mvfx_success;
         if (ok && step % 60 == 0)

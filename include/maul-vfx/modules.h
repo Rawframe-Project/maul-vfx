@@ -572,8 +572,13 @@ extern "C"
         // the instance's when hostColliders is set).
         bool enable;
         bool hostColliders;
-        // The share of the speed into a surface it bounces back with, and the
-        // share of the speed along it a collision takes, each 0 to 1.
+        // The share of the speed into a surface it bounces back with, at the
+        // time of the touch, and the share of the speed along it a
+        // collision takes, each 0 to 1. One that lies on the surface loses
+        // friction's share each 1/60 s, whatever the steps, and a bounce no
+        // more than lying as long would: under a pull along a slope it
+        // slides at a steady speed, and rests with a friction of 1 or a
+        // restSpeed.
         float restitution;
         float friction;
         // The share of its life left a collision takes, 0 to 1 (1 kills).
@@ -581,7 +586,8 @@ extern "C"
         // Whether a collision kills it.
         bool killOnCollision;
         // Below this speed after a collision it stops where it hit, from 0 to
-        // MVFX_MAX_EXTENT.
+        // MVFX_MAX_EXTENT. On level ground none is needed: bounces that end
+        // within a step leave it lying.
         float restSpeed;
         // Its radius, from 0 to MVFX_MAX_EXTENT: colliders grow by it (a
         // box's corners stay square).

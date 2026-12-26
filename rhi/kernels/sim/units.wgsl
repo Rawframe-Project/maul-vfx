@@ -168,69 +168,144 @@ fn storeMoving(buffer: u32, i: u32, m: Moving) {
     }
 }
 
-// A particle moved as the core's mvfxIntegrateRange moves it over a
-// substep since a tick of the plan for ticks: its contacts with the
-// colliders (the step's fate, its first contact for its event), the life
-// they take, a kill (by a contact, the life lost, a kill rule or an
-// attractor's kill radius), and its turn over the substep. Without points
-// it meets nothing here: a rigid body meets the colliders at its shape, in
-// its own solve, and its kernels hold no code for a point's.
-fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32, points: bool) -> Fate {
-    let start = (*m).place;
+// A particle's flight over a substep since a tick of the plan at a
+// normalized age: the forces on it at its start, its drag and its velocity
+// held to the speed limit.
+fn flightOf(start: vec3<f32>, velocity: vec3<f32>, age: f32, scale: f32, since: u32,
+            seconds: f32) -> Flight {
     var a = vec3<f32>(0.0);
     var wind = 0.0;
     forcesAt(start, secondsOf(vec2<u32>(since, 0u)), &a, &wind);
-    let seconds = secondsOf(vec2<u32>(ticks, 0u));
-    let f = factorsFor(wind, (*m).dragScale, seconds, false);
-    let birth = (*m).birth;
-    let inverseLife = (*m).inverseLife;
-    let tick = planTick(since);
-    let v0 = limitSpeed((*m).velocity, spanAge(tick, birth, inverseLife),
-                        factors(bitcast<f32>(params.turns.w), seconds).x);
-    var p = moveByModules(start, start + v0 * f.y + a * f.z, spanAge(tick, birth, inverseLife),
-                          seconds);
-    var v = v0 * f.x + a * f.y;
-    var fate = Fate();
-    fate.inverseLife = inverseLife;
-    fate.death = (*m).death;
-    if (points && params.rigid.y == 0u) {
-        fate = meet(start, &p, &v, birth, inverseLife, (*m).death);
-    }
-    (*m).place = p;
-    (*m).velocity = v;
-    if (params.words.collisions != NONE) {
-        let count = (*m).contacts;
-        (*m).contacts =
-            select(count + fate.contacts, 0xFFFFFFFFu, count > 0xFFFFFFFFu - fate.contacts);
-    }
-    (*m).inverseLife = fate.inverseLife;
-    (*m).death = fate.death;
-    let end = planTick(since + ticks);
-    // The life a contact takes kills only at the contact, as the core's
-    // Collide: a later point's own death is past its unit's (liveDeath).
-    (*m).killed = (*m).killed || fate.killed || (fate.contacts > 0u && !isAfter(fate.death, end)) ||
-                  killed(start, p, v, subtract64(end, birth), (*m).contacts);
-    // Turned over the substep at its age then, with the life its contacts
-    // left.
-    let angular = factors(params.unitAcross.w, seconds);
-    (*m).turning = turnState((*m).turning, angular.xy,
-                             lifeAt(LIFE_ROTATION, spanAge(tick, birth, fate.inverseLife)));
-    return fate;
+    let limited = limitSpeed(velocity, age, factors(bitcast<f32>(params.turns.w), seconds).x);
+    return Flight(limited, a, dragOf(wind, scale), seconds, vec3<f32>(0.0));
 }
 
-// Particle i moved by moveState, its predicted place also kept in the
-// other buffer, free until the scatter, and the first contact of the step
-// noted for its event.
-fn moveSpan(i: u32, since: u32, ticks: u32) {
-    var m = loadMoving(0u, i);
-    let inverseLife = m.inverseLife;
-    let fate = moveState(&m, since, ticks, true);
-    if (fate.contacted) {
-        noteUnitContact(i, contactTick(since, ticks, fate.first.t), fate.first, m.velocity,
-                        inverseLife);
+// A rigid body moved as the core's mvfxIntegrateRange moves a particle over
+// a substep since a tick of the plan for ticks: a kill (by a kill rule or an
+// attractor's kill radius) and its turn over the substep. It meets nothing
+// here, but the colliders at its shape, in its own solve.
+fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32) {
+    let start = (*m).place;
+    let seconds = secondsOf(vec2<u32>(ticks, 0u));
+    let age = spanAge(planTick(since), (*m).birth, (*m).inverseLife);
+    let flight = flightOf(start, (*m).velocity, age, (*m).dragScale, since, seconds);
+    let f = factorsFor(flight.drag, seconds, false);
+    let p = moveByModules(start, start + flight.velocity * f.y + flight.acceleration * f.z, age,
+                          seconds);
+    let v = flight.velocity * f.x + flight.acceleration * f.y;
+    (*m).place = p;
+    (*m).velocity = v;
+    (*m).killed = (*m).killed || killed(start, p, v, subtract64(planTick(since + ticks), (*m).birth),
+                                        (*m).contacts);
+    // Turned over the substep at its age then.
+    let angular = factors(params.unitAcross.w, seconds);
+    (*m).turning = turnState((*m).turning, angular.xy, lifeAt(LIFE_ROTATION, age));
+}
+
+// A point of a unit or a liquid moved over a substep as the core's
+// mvfxIntegrateRange moves it, in three passes over a workgroup's points
+// (startSpan, meetSpan where the emitter collides, endSpan). What the
+// contacts need of a flight goes from pass to pass through the other
+// buffer, free until the scatter, and not through registers: with the
+// contacts among the rest of a move, NVIDIA's compiler takes 173 of them for
+// the units and not 128, and cloth 1.7 times as long, colliders or none.
+
+fn wordPair(buffer: u32, first: u32, i: u32) -> vec2<u32> {
+    let c = params.counts.x;
+    return vec2<u32>(wordIn(buffer, first * c + i), wordIn(buffer, (first + 1u) * c + i));
+}
+
+fn setWordPair(buffer: u32, first: u32, i: u32, value: vec2<u32>) {
+    let c = params.counts.x;
+    setWordIn(buffer, first * c + i, value.x);
+    setWordIn(buffer, (first + 1u) * c + i, value.y);
+}
+
+// Moves particle i over the substep as if it met nothing, and keeps its
+// flight in the other buffer: its start and velocity in their own words, its
+// acceleration and drag in those of its birth and death.
+fn startSpan(i: u32, since: u32, ticks: u32) {
+    let c = params.counts.x;
+    let w = params.words;
+    let start = readVector(0u, i, w.place);
+    let seconds = secondsOf(vec2<u32>(ticks, 0u));
+    let age = spanAge(planTick(since), wordPair(0u, w.birth, i),
+                      bitcast<f32>(wordIn(0u, w.inverseLife * c + i)));
+    var scale = 1.0;
+    if (w.drag != NONE) {
+        scale = bitcast<f32>(wordIn(0u, w.drag * c + i));
     }
-    storeMoving(0u, i, m);
-    setVectorIn(1u, params.words.place, i, m.place);
+    let flight = flightOf(start, readVector(0u, i, w.velocity), age, scale, since, seconds);
+    let a = flight.acceleration;
+    let f = factorsFor(flight.drag, seconds, false);
+    setVectorIn(0u, w.place, i, moveByModules(start, start + flight.velocity * f.y + a * f.z, age,
+                                              seconds));
+    setVectorIn(0u, w.velocity, i, flight.velocity * f.x + a * f.y);
+    setVectorIn(1u, w.place, i, start);
+    setVectorIn(1u, w.velocity, i, flight.velocity);
+    setWordPair(1u, w.birth, i, bitcast<vec2<u32>>(a.xy));
+    setWordPair(1u, w.death, i, vec2<u32>(bitcast<u32>(a.z), bitcast<u32>(flight.drag)));
+}
+
+// Meets particle i's way over the substep with the colliders: the life its
+// contacts take, a kill by one or by the life lost, and the first contact of
+// the step noted for its event.
+fn meetSpan(i: u32, since: u32, ticks: u32) {
+    let c = params.counts.x;
+    let w = params.words;
+    let start = readVector(1u, i, w.place);
+    let last = bitcast<vec2<f32>>(wordPair(1u, w.death, i));
+    var flight = Flight(readVector(1u, i, w.velocity),
+                        vec3<f32>(bitcast<vec2<f32>>(wordPair(1u, w.birth, i)), last.x), last.y,
+                        secondsOf(vec2<u32>(ticks, 0u)), vec3<f32>(0.0));
+    let f = factorsFor(flight.drag, flight.seconds, false);
+    var p = readVector(0u, i, w.place);
+    var v = readVector(0u, i, w.velocity);
+    flight.moved = p - (start + flight.velocity * f.y + flight.acceleration * f.z);
+    let inverseLife = bitcast<f32>(wordIn(0u, w.inverseLife * c + i));
+    let fate = meet(flight, start, &p, &v, wordPair(0u, w.birth, i), inverseLife,
+                    wordPair(0u, w.death, i));
+    setVectorIn(0u, w.place, i, p);
+    setVectorIn(0u, w.velocity, i, v);
+    if (w.collisions != NONE) {
+        let count = wordIn(0u, w.collisions * c + i);
+        setWordIn(0u, w.collisions * c + i,
+                  select(count + fate.contacts, 0xFFFFFFFFu, count > 0xFFFFFFFFu - fate.contacts));
+    }
+    setWordIn(0u, w.inverseLife * c + i, bitcast<u32>(fate.inverseLife));
+    setWordPair(0u, w.death, i, fate.death);
+    // The life a contact takes kills only at the contact, as the core's
+    // Collide: a later point's own death is past its unit's (liveDeath).
+    if (fate.killed ||
+        (fate.contacts > 0u && !isAfter(fate.death, planTick(since + ticks)))) {
+        setWordIn(0u, w.alive * c + i, 0u);
+    }
+    if (fate.contacted) {
+        noteUnitContact(i, contactTick(since, ticks, fate.first.t), fate.first, v, inverseLife);
+    }
+}
+
+// Ends particle i's substep: a kill (by a kill rule or an attractor's kill
+// radius), which holds as the kept word 0 for the rest of the step, and its
+// turn at its age at the start with the life its contacts left. Its
+// predicted place is kept in the other buffer.
+fn endSpan(i: u32, since: u32, ticks: u32) {
+    let c = params.counts.x;
+    let w = params.words;
+    let birth = wordPair(0u, w.birth, i);
+    let p = readVector(0u, i, w.place);
+    var contacts = 0u;
+    if (w.collisions != NONE) {
+        contacts = wordIn(0u, w.collisions * c + i);
+    }
+    if (killed(readVector(1u, i, w.place), p, readVector(0u, i, w.velocity),
+               subtract64(planTick(since + ticks), birth), contacts)) {
+        setWordIn(0u, w.alive * c + i, 0u);
+    }
+    let angular = factors(params.unitAcross.w, secondsOf(vec2<u32>(ticks, 0u)));
+    let age = spanAge(planTick(since), birth, bitcast<f32>(wordIn(0u, w.inverseLife * c + i)));
+    storeTurning(0u, i, turnState(loadTurning(0u, i), angular.xy, lifeAt(LIFE_ROTATION, age)));
+    setVectorIn(1u, w.place, i, p);
 }
 
 // A particle's normalized age at a tick, held to [0, 1].
@@ -701,7 +776,15 @@ fn substepMove(first: u32, local: u32, s: u32, scale: f32) {
         blowSheet(first, local, secondsOf(vec2<u32>(span.x, 0u)), h);
     }
     for (var q = local; q < unitPoints(); q += CHUNK) {
-        moveSpan(first + q, span.x, span.y);
+        startSpan(first + q, span.x, span.y);
+    }
+    if (params.collisionHead.z != 0u) {
+        for (var q = local; q < unitPoints(); q += CHUNK) {
+            meetSpan(first + q, span.x, span.y);
+        }
+    }
+    for (var q = local; q < unitPoints(); q += CHUNK) {
+        endSpan(first + q, span.x, span.y);
         if (isHeld(q)) {
             pinPoint(first + q, span.x, span.x + span.y, h);
         }
