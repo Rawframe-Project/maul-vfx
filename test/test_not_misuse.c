@@ -490,6 +490,7 @@ static void TestPlans(const Scene* s)
     CHECK(mvfxInstance_GetEmitterPlan(none, i, 0, &emitterPlan) == mvfx_errorInvalid &&
               Zero(&emitterPlan, sizeof emitterPlan),
           "mvfxInstance_GetEmitterPlan");
+    CHECK(mvfxEffect_GetCoverCount(none, s->effect) == 0, "mvfxEffect_GetCoverCount");
     mvfxGasView gasView;
     memset(&gasView, 0xEE, sizeof gasView);
     CHECK(mvfxEffect_GetGasView(none, s->effect, 0, &gasView) == mvfx_errorInvalid &&

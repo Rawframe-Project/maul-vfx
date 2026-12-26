@@ -29,6 +29,7 @@ reports a stored count, tick, flag, identity, name or the version, computing no 
     mvfxInstance_GetQuality
     mvfxInstance_GetClock
     mvfxInstance_GetPlanSteps
+    mvfxEffect_GetCoverCount
     mvfxInstance_GetSortScratchBytes
     mvfxInstance_GetSurfaceMeshScratchBytes
     mvfxMesh_GetHullVertexCount

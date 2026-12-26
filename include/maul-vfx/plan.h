@@ -1163,6 +1163,15 @@ extern "C"
                                                                    int32_t emitter,
                                                                    mvfxEmitterPlan* planOut);
 
+    /// Returns how many covers an effect has, in them an emitter or not.
+    ///
+    /// @param context  The context.
+    /// @param effect   The effect.
+    /// @return The count; 0 for a NULL context or an effect that is gone.
+    /// @par Thread safety
+    /// Safe from any thread; the context is used by one thread at a time.
+    MVFX_API int32_t mvfxEffect_GetCoverCount(const mvfxContext* context, mvfxEffectId effect);
+
     /// Returns a cover of a planned instance as the context's last step
     /// left it to be worked out: the last step's of a frame of several, and
     /// a step of no length's too, whose light may have turned.
