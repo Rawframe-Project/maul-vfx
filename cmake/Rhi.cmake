@@ -6,8 +6,8 @@
 # gives for maul-rhi-VERSION.tar.gz: a tag can move, an archive of that
 # digest cannot. A move of the pin sets both.
 
-set(MAUL_VFX_RHI_VERSION 0.47.0)
-set(MAUL_VFX_RHI_SHA256 d9724eeeefee7e565612074ecaea1e4a75ce9d9ed5e722a4a803184208d13478)
+set(MAUL_VFX_RHI_VERSION 0.49.0)
+set(MAUL_VFX_RHI_SHA256 c81159bb3724abc3c3934d1696bf3cdfdcac209dc99c3b652bcb6680fa492b68)
 find_package(maul-rhi ${MAUL_VFX_RHI_VERSION} QUIET)
 if(NOT maul-rhi_FOUND)
     set(MAUL_RHI_BUILD_TESTS OFF)
@@ -48,6 +48,9 @@ target_include_directories(maul-vfx-rhi PUBLIC
 set(MAUL_VFX_KERNEL_BYTES "" CACHE STRING
     "The most bytes of each kernel to write, for a build that is read and never run")
 mark_as_advanced(MAUL_VFX_KERNEL_BYTES)
+if(MAUL_VFX_KERNEL_BYTES)
+    message(STATUS "Kernels cut to ${MAUL_VFX_KERNEL_BYTES} bytes each: no GPU object can be made")
+endif()
 set(MVFX_KERNEL_HEADERS "${PROJECT_BINARY_DIR}/mvfx-kernels")
 function(mvfx_kernel_containers target folder)
     file(GLOB containers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/${folder}/*.container")

@@ -16,8 +16,8 @@
 # WGSL is the kernels' one source (the GPU path's decision on shaders).
 # CI runs none of these tools; the containers are committed, and this
 # script is run again whenever a kernel changes, with naga, spirv-val,
-# spirv-cross and dxc on the path. The build writes each container into
-# the C array it compiles (cmake/KernelContainer.cmake).
+# spirv-opt, spirv-link, spirv-cross and dxc on the path. The build writes
+# each container into the C array it compiles (cmake/KernelContainer.cmake).
 #
 # Each directory of containers has a stamp, containers.stamp: the Maul RHI
 # release whose tools cooked them, the flags its DXC compiles passed, and
@@ -111,7 +111,29 @@ ARITHMETIC = {127, 129, 131, 133, 136, 140, 141, 142, 143, 144, 145, 146, 147, 1
 # and the annotations, in that order; decorations join the annotations.
 HEADER = {2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 15, 16, 17, 71, 72, 73, 74, 75, 317, 330, 331, 332,
           5632, 5633}
-SPIRV_PASS = "no-contraction"
+SPIRV_PASS = "no-contraction,layouts,inline"
+
+# NVIDIA's Vulkan driver runs a kernel's function calls as calls: a frame of
+# cloth took an RTX 5080 29 ms with Vulkan and 2.8 with Direct3D 12 (#472).
+# A line
+#   // inline: NAME, NAME
+# in a kernel names entry points whose calls Maul RHI's tools/mrhi_inline.py
+# puts in their place in the module Vulkan gets, and out of whose loops, where
+# they surely end, it takes the counter naga adds. DXC and Metal's compiler
+# inline themselves. Only what gains is named, since other entries got slower
+# and each named one carries its own copy of all it calls.
+INLINE = "// inline: "
+
+
+def inlined_entries(name, text):
+    """The entry points a kernel's text wants without calls."""
+    wanted = sorted({word.strip() for line in text.split("\n") if line.startswith(INLINE)
+                     for word in line[len(INLINE):].split(",")})
+    missing = [word for word in wanted
+               if not re.search(rf"^@compute [^\n]*\nfn {word}\(", text, re.M)]
+    if missing:
+        sys.exit(f"{name}.wgsl wants entry points inlined it does not have: {', '.join(missing)}")
+    return wanted
 
 
 def no_contraction(data):
@@ -143,10 +165,26 @@ def no_contraction(data):
     return b"".join(word.to_bytes(4, "little") for word in words)
 
 
+def without_layouts(tools, path):
+    """The path of a module without the strides naga gives workgroup arrays,
+    which Vulkan forbids there and the pinned spirv-val refuses, checked."""
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import spirv_layouts  # Maul RHI's, from the tree given.
+    with open(path, "rb") as file:
+        data = spirv_layouts.drop_workgroup_layouts(file.read())
+    mended = f"{path[:-4]}.mended.spv"
+    with open(mended, "wb") as file:
+        file.write(data)
+    run("spirv-val", "--target-env", "vulkan1.3", mended)
+    return mended
+
+
 def build(work, tools, name):
     source = os.path.join(work, f"{name}.wgsl")
+    text = spliced(os.path.join(folder(name), f"{name}.wgsl"), set())
     with open(source, "w", encoding="utf-8", newline="\n") as file:
-        file.write(spliced(os.path.join(folder(name), f"{name}.wgsl"), set()))
+        file.write(text)
     module = os.path.join(work, f"{name}.spv")
     precise = os.path.join(work, f"{name}.precise.spv")
     # Restrict holds every index into an array, a buffer or a texture in
@@ -156,8 +194,8 @@ def build(work, tools, name):
         words = no_contraction(file.read())
     with open(precise, "wb") as file:
         file.write(words)
-    for compiled in (module, precise):
-        run("spirv-val", "--target-env", "vulkan1.3", compiled)
+    without_layouts(tools, module)
+    vulkan = without_layouts(tools, precise)
     reflection = os.path.join(folder(name), f"{name}.json")
     dxil = os.path.join(work, "dxil")
     msl = os.path.join(work, "msl")
@@ -166,9 +204,25 @@ def build(work, tools, name):
     # contraction off, and spirv-cross writes a NoContraction multiply as
     # fma(a, b, 0), which gives +0 where the product is -0.
     run(sys.executable, os.path.join(tools, "mrhi_msl.py"), module, reflection, msl)
+    entries = inlined_entries(name, text)
+    if entries:
+        mended, linked = vulkan, os.path.join(work, f"{name}.linked.spv")
+        vulkan = os.path.join(work, f"{name}.inline.spv")
+        run(sys.executable, os.path.join(tools, "mrhi_inline.py"),
+            *(word for entry in entries for word in ("--entry", entry)),
+            "--drop-loop-counters", mended, linked)
+        # The tool links the named entry points and the others, each half with
+        # its own copy of every variable. The copies nothing uses go, or the
+        # module's workgroup memory counts twice against a device's limit.
+        # The inlining leaves thousands of blocks one after another; joined,
+        # and with the counters gone, NVIDIA's driver takes cloth 2.7 ms a
+        # frame where either alone leaves it at 4.6.
+        run("spirv-opt", "--target-env=vulkan1.3", "--eliminate-dead-variables",
+            "--merge-blocks", linked, "-o", vulkan)
+        run("spirv-val", "--target-env", "vulkan1.3", vulkan)
     container = os.path.join(work, f"{name}.mrsc")
     run(sys.executable, os.path.join(tools, "mrhi_container.py"), "--dxil", dxil, "--msl", msl,
-        precise, source, reflection, container)
+        vulkan, source, reflection, container)
     with open(container, "rb") as file:
         return file.read()
 
@@ -340,6 +394,7 @@ def check():
         called = BUILT_IN_CALL.search(text)
         if called:
             sys.exit(f"{name}.wgsl calls {called.group(1)}: {BUILT_IN_INSTEAD}")
+        inlined_entries(name, text)
         if data is None or text.encode("utf-8") not in data:
             stale.append(name)
             continue
