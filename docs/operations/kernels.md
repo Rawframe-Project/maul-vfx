@@ -46,6 +46,13 @@ Commit the sources, the containers and the stamps together, then run the GPU par
 
 A line `// include: PATH.wgsl` in a kernel is replaced by `rhi/kernels/PATH.wgsl` before naga reads it, each file once. `shared/` holds what several kernels splice (functions with no bindings); a kernel's own directory (`sim/`, `gas/`) holds the parts only it splices, cut at their top-level declarations so no file passes the family's length limit. `rhi/kernels/shared/marching_words.wgsl` is written by `tools/gen_marching_cubes.py`, not by hand.
 
+## Large arrays and pointers
+
+HLSL has no pointers: a `ptr<function, T>` parameter becomes `inout`, which is a copy in and a copy out at every call. DXC removes the copies it can show to be needless, and with a large array whose places are chosen by a variable it did not. The depth search of two hulls took Direct3D 12 six times as long for a polytope of 950 words handed around so ([#474](https://github.com/Rawframe-Project/maul-vfx/issues/474)). So such an array is one of these:
+
+- a local variable of the one function that uses it, cleared each time that function runs;
+- a `var<private>` that every function names, cleared once for each invocation, whether it is used or not. Only something nearly every invocation needs belongs there, such as a body's contacts.
+
 ## WGSL that crosses to Metal
 
 naga gives every struct explicit offsets, and spirv-cross then writes a struct's array members as C arrays but every other array as its own `spvUnsafeArray`, with no conversion between them. Where SPIR-V takes an array member of a struct value whole, the MSL assigns one to the other and Metal refuses it. A kernel never takes an array member of a struct value (a `let`, a parameter, a call's result) whole:
@@ -59,6 +66,8 @@ naga gives every struct explicit offsets, and spirv-cross then writes a struct's
 Metal's vector built-ins round otherwise than their written forms, though contraction is off and Maul RHI asks for its precise functions ([#393](https://github.com/Rawframe-Project/maul-vfx/issues/393)). Its `cross` was apart from the written one on about one normal input in six. Box pairs' frames, turned by a `rotate` that called it, were apart from the core's in 64510 of 65536 pairs and none once it was written out. So a kernel calls none of `cross`, `dot`, `length`, `normalize`, `distance` and `mix`: `shared/vector.wgsl` writes `dot3`, `dot4` and `cross3` out in the core's order, a length is `sqrt(dot3(v, v))`, and a unit vector is `v / sqrt(dot3(v, v))`, as is `inverseSqrt`'s use, since Metal's precise `sqrt` and division round correctly. `gen_kernels.py --check` refuses those calls.
 
 SPIR-V lets a Vulkan driver fuse a multiply and an add into one rounding unless the instruction is decorated `NoContraction`, and naga decorates none. NVIDIA's driver on an RTX 5080 fused the gas lift's (324 of 8196 inputs apart from the core's, none once decorated), where lavapipe fuses none. So `gen_kernels.py` decorates every float arithmetic result of the SPIR-V the container carries and of the one its DXIL is crossed from, where spirv-cross writes it as `precise`. The MSL is crossed from naga's own module: its pragma already turns contraction off, and spirv-cross would write a decorated product as `fma(a, b, 0)`, which gives +0 where the product is -0.
+
+NVIDIA's Vulkan driver may also compile unchanged code otherwise when the kernel around it changes. A change to one search of the rigid bodies moved last bits in scenes that never run it, though 621 of the module's 622 functions stayed the same ([#475](https://github.com/Rawframe-Project/maul-vfx/pull/475)). So there a change's numbers are held to the suites' bounds; on Metal, and with Direct3D 12 on the RTX 5080, unchanged code has given the same numbers to the digit.
 
 Vulkan rounds neither `sqrt` nor a division correctly, so on such a driver a length may be a unit in the last place from the core's. The NVIDIA and AMD drivers also compute `v * a * t` as `v * (a * t)`, though `NoContraction` forbids it. Making both exact everywhere doubled the largest kernels and the time a driver takes for them ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)), so the kernels do it only where they call `quotient` or `divide` (`shared/exact.wgsl`).
 

@@ -141,11 +141,11 @@ fn worldCount(i: u32) -> u32 {
     return blocks[worldAt(i)];
 }
 
-fn storeWorld(i: u32, list: ptr<function, Contacts>) {
+fn storeWorld(i: u32) {
     let base = worldAt(i);
-    blocks[base] = (*list).count;
-    for (var j = 0u; j < (*list).count; j++) {
-        let c = (*list).items[j];
+    blocks[base] = touching.count;
+    for (var j = 0u; j < touching.count; j++) {
+        let c = touching.items[j];
         let at = base + 1u + WORLD_CONTACT_WORDS * j;
         storeVector(at, c.body);
         storeVector(at + 3u, c.surface);
@@ -162,11 +162,11 @@ fn storeWorld(i: u32, list: ptr<function, Contacts>) {
     }
 }
 
-fn loadWorld(i: u32) -> Contacts {
+fn loadWorld(i: u32) {
     let base = worldAt(i);
-    var list = Contacts();
-    list.count = blocks[base];
-    for (var j = 0u; j < list.count; j++) {
+    clearContacts();
+    touching.count = blocks[base];
+    for (var j = 0u; j < touching.count; j++) {
         let at = base + 1u + WORLD_CONTACT_WORDS * j;
         var c = Contact();
         c.body = loadVector(at);
@@ -181,9 +181,8 @@ fn loadWorld(i: u32) -> Contacts {
         c.twisted = bitcast<f32>(blocks[at + 15u]);
         c.spun = bitcast<f32>(blocks[at + 16u]);
         c.collider = blocks[at + 17u];
-        list.items[j] = c;
+        touching.items[j] = c;
     }
-    return list;
 }
 
 // Waits for the workgroup's writes to the buffers before going on.
@@ -225,12 +224,11 @@ fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, fate: ptr<function
     let asleep = isAsleep(b);
     let size = rigidSizeOf(b);
     let m = b.moving;
-    var list = Contacts();
+    clearContacts();
     if (!asleep && params.collisionHead.z != 0u) {
-        list = gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size),
-                              rigidReach(size));
-        (*fate).capped += list.capped;
-        (*fate).searches += list.searches;
+        gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size));
+        (*fate).capped += touching.capped;
+        (*fate).searches += touching.searches;
     }
     var mass = rigidMass(size);
     if (asleep) {
@@ -239,9 +237,9 @@ fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, fate: ptr<function
     }
     let body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
                      mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit);
-    speedsOf(body, &list);
+    speedsOf(body);
     storeSolid(i, body);
-    storeWorld(i, &list);
+    storeWorld(i);
     let at = infoAt(i);
     blocks[at] = bitcast<u32>(rigidReach(size));
     blocks[at + 1u] = select(0u, FLAG_ASLEEP, asleep);
@@ -280,21 +278,21 @@ fn pairWorldPass(i: u32, stage: u32, round: u32, h: f32, still: f32) {
         return;
     }
     var body = loadSolid(i);
-    var list = loadWorld(i);
+    loadWorld(i);
     let backward = round % 2u == 1u;
     switch stage {
         case 0u: {
-            stabilize(&body, &list, backward);
+            stabilize(&body, backward);
         }
         case 1u: {
-            solvePositions(&body, &list, h, round > 0u, backward);
+            solvePositions(&body, h, round > 0u, backward);
         }
         default: {
-            solveVelocities(&body, &list, h, still, backward);
+            solveVelocities(&body, h, still, backward);
         }
     }
     storeSolid(i, body);
-    storeWorld(i, &list);
+    storeWorld(i);
 }
 
 // Each body's first pair contact struck faster than still, in the pool's
@@ -343,15 +341,15 @@ fn pairEnd(i: u32, tick: u32, still: f32, found: PairRuns) {
     }
     var b = loadBody(i);
     let body = loadSolid(i);
-    var list = loadWorld(i);
+    loadWorld(i);
     b.moving.place = body.x;
     b.moving.velocity = body.v;
     b.moving.turning.angular = body.w;
     b.moving.turning.orientation = body.q;
     var fate = loadFate(i);
     var struck = false;
-    for (var j = 0u; j < list.count; j++) {
-        let c = list.items[j];
+    for (var j = 0u; j < touching.count; j++) {
+        let c = touching.items[j];
         if (c.lambda > 0.0 && c.speed < -still) {
             joinFates(&fate, strikeBody(&b, c, tick));
             struck = true;

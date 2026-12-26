@@ -117,17 +117,16 @@ fn faceOf(center: vec3<f32>, u: vec3<f32>, v: vec3<f32>) -> Polygon {
 
 // Adds the contact of the body's point at p and the collider's surface
 // point s (both in the collider's frame) along n there.
-fn pairContact(x: vec3<f32>, q: vec4<f32>, c: Collider, p: vec3<f32>, s: vec3<f32>,
-               n: vec3<f32>, list: ptr<function, Contacts>) {
+fn pairContact(x: vec3<f32>, q: vec4<f32>, c: Collider, p: vec3<f32>, s: vec3<f32>, n: vec3<f32>) {
     let world = rotate(c.rotation, p) + c.center.xyz;
     let n0 = rotate(c.rotation, n);
     let point = rotate(conjugate(q), world - x);
-    addContact(list, contactAt(point, world, n0, dot3(p - s, n)));
+    addContact(contactAt(point, world, n0, dot3(p - s, n)));
 }
 
 // The body's face most against n clipped by the collider's face k.
 fn bodyFaceOnCollider(x: vec3<f32>, q: vec4<f32>, c: Collider, p: ptr<function, BoxPair>,
-                      n: vec3<f32>, k: u32, list: ptr<function, Contacts>) {
+                      n: vec3<f32>, k: u32) {
     var j = 0u;
     for (var m = 1u; m < 3u; m++) {
         j = select(j, m, abs(dot3((*p).axes[m], n)) > abs(dot3((*p).axes[j], n)));
@@ -148,13 +147,13 @@ fn bodyFaceOnCollider(x: vec3<f32>, q: vec4<f32>, c: Collider, p: ptr<function, 
     for (var i = 0u; i < polygon.count; i++) {
         let point = polygon.points[i];
         let depth = dot3(point, n) - (*p).a[k];
-        pairContact(x, q, c, point, point - depth * n, n, list);
+        pairContact(x, q, c, point, point - depth * n, n);
     }
 }
 
 // The collider's face most along n clipped by the body's face j.
 fn colliderFaceOnBody(x: vec3<f32>, q: vec4<f32>, c: Collider, p: ptr<function, BoxPair>,
-                      n: vec3<f32>, j: u32, list: ptr<function, Contacts>) {
+                      n: vec3<f32>, j: u32) {
     var k = 0u;
     for (var m = 1u; m < 3u; m++) {
         k = select(k, m, abs(n[m]) > abs(n[k]));
@@ -175,14 +174,14 @@ fn colliderFaceOnBody(x: vec3<f32>, q: vec4<f32>, c: Collider, p: ptr<function, 
     for (var i = 0u; i < polygon.count; i++) {
         let point = polygon.points[i];
         let g = dot3(point - (*p).t, n) + (*p).h[j];
-        pairContact(x, q, c, point - g * n, point, n, list);
+        pairContact(x, q, c, point - g * n, point, n);
     }
 }
 
 // The nearest points of the collider's edge along its axis i and the
 // body's along its axis j that reach furthest toward each other along n.
 fn edgeContact(x: vec3<f32>, q: vec4<f32>, c: Collider, p: ptr<function, BoxPair>, n: vec3<f32>,
-               i: u32, j: u32, list: ptr<function, Contacts>) {
+               i: u32, j: u32) {
     var pa = vec3<f32>(0.0);
     var pb = (*p).t;
     var da = vec3<f32>(0.0);
@@ -205,13 +204,12 @@ fn edgeContact(x: vec3<f32>, q: vec4<f32>, c: Collider, p: ptr<function, BoxPair
     s = min(max(s, -(*p).a[i]), (*p).a[i]);
     let u = min(max(s * e - dot3(r, db), -(*p).h[j]), (*p).h[j]);
     s = min(max(dot3(r, da) + u * e, -(*p).a[i]), (*p).a[i]);
-    pairContact(x, q, c, pb + u * db, pa + s * da, n, list);
+    pairContact(x, q, c, pb + u * db, pa + s * da, n);
 }
 
 // A box body kept out of a box collider: up to eight contacts where a face
 // meets a face, one where edges meet.
-fn boxBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
-                  list: ptr<function, Contacts>) {
+fn boxBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     var p = BoxPair();
     p.a = c.halfExtents.xyz;
     p.h = s.half;
@@ -224,14 +222,14 @@ fn boxBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider,
     }
     var n = vec3<f32>(0.0);
     var axis = 0u;
-    if (!leastAxis(&p, (*list).margin, &n, &axis)) {
+    if (!leastAxis(&p, touching.margin, &n, &axis)) {
         return;
     }
     if (axis < 3u) {
-        bodyFaceOnCollider(x, q, c, &p, n, axis, list);
+        bodyFaceOnCollider(x, q, c, &p, n, axis);
     } else if (axis < 6u) {
-        colliderFaceOnBody(x, q, c, &p, n, axis - 3u, list);
+        colliderFaceOnBody(x, q, c, &p, n, axis - 3u);
     } else {
-        edgeContact(x, q, c, &p, n, (axis - 6u) / 3u, (axis - 6u) % 3u, list);
+        edgeContact(x, q, c, &p, n, (axis - 6u) / 3u, (axis - 6u) % 3u);
     }
 }

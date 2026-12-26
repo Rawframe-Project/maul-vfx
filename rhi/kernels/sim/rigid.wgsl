@@ -465,30 +465,29 @@ fn strikeBody(b: ptr<function, Body>, c: Contact, tick: u32) -> Fate {
 fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick: u32) -> Fate {
     let size = rigidSizeOf(*b);
     let m = (*b).moving;
-    var list = gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size),
-                              rigidReach(size));
+    gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size));
     var fate = Fate();
-    fate.capped = list.capped;
-    fate.searches = list.searches;
-    if (list.count == 0u) {
+    fate.capped = touching.capped;
+    fate.searches = touching.searches;
+    if (touching.count == 0u) {
         return fate;
     }
     let mass = rigidMass(size);
     var body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
                      mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit);
-    speedsOf(body, &list);
+    speedsOf(body);
     body.x = x0 + body.v * h;
-    stabilizePasses(&body, &list);
-    pressPasses(&body, &list, h);
+    stabilizePasses(&body);
+    pressPasses(&body, h);
     correctBody(&body, h);
     let still = 2.0 * params.gravity.w * h;
-    bouncePasses(&body, &list, h, still);
+    bouncePasses(&body, h, still);
     (*b).moving.place = body.x;
     (*b).moving.velocity = body.v;
     (*b).moving.turning.angular = body.w;
     (*b).moving.turning.orientation = body.q;
-    for (var j = 0u; j < list.count; j++) {
-        let c = list.items[j];
+    for (var j = 0u; j < touching.count; j++) {
+        let c = touching.items[j];
         if (c.lambda > 0.0 && c.speed < -still) {
             let struck = strikeBody(b, c, tick);
             fate.contacts = struck.contacts;
