@@ -45,16 +45,8 @@ typedef struct Scene
     mvfxGpuSim* sim;
 } Scene;
 
-// A sprite beside the gas: an effect has an emitter.
-static mvfxEmitterDef Beside(void)
-{
-    mvfxEmitterDef emitter = Sprite();
-    emitter.capacity = 64;
-    emitter.rate = 0.0f;
-    return emitter;
-}
-
-// An emitter splatting into the scenes' gas, beside it when NULL.
+// An emitter splatting into the scenes' gas; the gas is alone in its effect
+// when NULL.
 static const mvfxEmitterDef* s_splatter;
 
 // Opens a run of a gas; with a grid, made in the run's context and read
@@ -86,10 +78,9 @@ static bool Open(mvfxGpu* kernels, const mvfxGasDef* gas, const mvfxGridDef* gri
         obstacles[c].grid = gridded ? gridId : obstacles[c].grid;
     }
     made.obstacles = gas->obstacleCount > 0 ? obstacles : NULL;
-    mvfxEmitterDef emitter = s_splatter != NULL ? *s_splatter : Beside();
     mvfxEffectDef def = mvfxDefaultEffectDef();
-    def.emitters = &emitter;
-    def.emitterCount = 1;
+    def.emitters = s_splatter;
+    def.emitterCount = s_splatter != NULL ? 1 : 0;
     def.gases = &made;
     def.gasCount = 1;
     mvfxEffectId effect = {0};

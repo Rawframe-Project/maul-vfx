@@ -367,8 +367,8 @@ mvfxResult mvfxCreateGpuSim(const mvfxGpuSimDef* def, mvfxGpuSim** simOut,
     {
         return mvfx_errorInvalid;
     }
-    mvfxEmitterPlan plan;
-    mvfxResult planned = mvfxInstance_GetEmitterStepPlan(def->context, def->instance, 0, 0, &plan);
+    int32_t steps;
+    mvfxResult planned = mvfxInstance_GetPlanSteps(def->context, def->instance, &steps);
     if (planned != mvfx_success)
     {
         return planned == mvfx_errorUnsupported ? mvfx_errorInvalid : planned;
