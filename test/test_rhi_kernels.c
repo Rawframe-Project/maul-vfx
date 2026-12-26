@@ -277,7 +277,8 @@ typedef enum CheckMode
     CHECK_GAS_LIFTS = 14,
     CHECK_LENGTHS = 15,
     CHECK_CELLS = 16,
-    CHECK_HELD_MIDDLES = 17
+    CHECK_HELD_MIDDLES = 17,
+    CHECK_ROOTS = 18
 } CheckMode;
 
 // The bytes of an element of a mode: sixteen words for cross edges,
@@ -508,12 +509,41 @@ static void TestQuotients(Gpu* gpu, Checker* checker)
     }
     bool ran = RunChecks(gpu, checker, CHECK_QUOTIENTS, 0, CHECKS);
     int64_t wrong = 0;
+    int64_t apart = 0;
     for (uint32_t e = 0; ran && e < CHECKS; ++e)
     {
         const uint32_t* w = &checker->words[4 * e];
+        float a = e % 2 == 1 ? -FloatOf(w[0]) : FloatOf(w[0]);
         wrong += w[2] != Bits(FloatOf(w[0]) / FloatOf(w[1]));
+        apart += w[3] != Bits(a / FloatOf(w[1]));
     }
     CHECK(ran && wrong == 0, "drawn quotients as the core divides");
+    CHECK(ran && apart == 0, "a kernel's own divisions, made exact, as the core's");
+}
+
+// Roots of every significand at an even and an odd power, and of drawn
+// normal numbers, as the core takes them.
+static void TestRoots(Gpu* gpu, Checker* checker)
+{
+    uint64_t state = 31;
+    int64_t wrong = 0;
+    bool ran = true;
+    for (uint32_t first = 0; ran && first < (3u << 23u); first += CHECKS)
+    {
+        for (uint32_t e = 0; e < CHECKS; ++e)
+        {
+            uint32_t x = 0x3F800000u + first + e;
+            checker->words[4 * e] = first < (2u << 23u) ? x : DrawFloatBits(&state, 1u, 254u);
+        }
+        ran = RunChecks(gpu, checker, CHECK_ROOTS, 0, CHECKS);
+        for (uint32_t e = 0; ran && e < CHECKS; ++e)
+        {
+            const uint32_t* w = &checker->words[4 * e];
+            wrong += w[1] != Bits(sqrtf(FloatOf(w[0])));
+        }
+    }
+    printf("roots: %lld apart from the core's of %u\n", (long long)wrong, 3u << 23u);
+    CHECK(ran && wrong == 0, "roots as the core takes them");
 }
 
 // Quotients of normal numbers below binary32's least normal, as the core
@@ -1495,6 +1525,7 @@ static void TestExact(Gpu* gpu)
         TestReciprocals(gpu, &checker);
         TestQuotients(gpu, &checker);
         TestSmallQuotients(gpu, &checker);
+        TestRoots(gpu, &checker);
         TestConversions(gpu, &checker);
         TestLifeTicks(gpu, &checker);
         TestSums(gpu, &checker);

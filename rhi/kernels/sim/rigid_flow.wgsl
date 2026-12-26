@@ -9,6 +9,9 @@
 // component by component. Its sine and cosine are shared/sincos.wgsl's,
 // made a unit pair as the doc's cossin.
 
+// A thin body's free turn, whose errors grow with every step.
+// exact: principalOf, quaternionOf, cosSin, unitOf, residualTurn, flowTurned
+
 // The most sweeps the Jacobi rotations take, as the core's MOST_SWEEPS.
 const MOST_SWEEPS: u32 = 16u;
 // The residual turns' pieces, as the core's MOST_PIECES and PIECE_TURN.

@@ -10,7 +10,7 @@ Each directory of containers has a stamp, `containers.stamp`: the Maul RHI relea
 
 - a stamp of another release than `MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`;
 - a stamp whose flags lack `-Gis`;
-- a stamp without `spirv-pass no-contraction` (see below);
+- a stamp of other passes over the SPIR-V than `gen_kernels.py` runs, or of another `shared/device_exact.wgsl` (see below);
 - a container that is missing, not in its stamp or not the bytes stamped;
 - a stamped name that no kernel gives.
 
@@ -77,7 +77,7 @@ SPIR-V lets a Vulkan driver fuse a multiply and an add into one rounding unless 
 
 NVIDIA's Vulkan driver may also compile unchanged code otherwise when the kernel around it changes. A change to one search of the rigid bodies moved last bits in scenes that never run it, though 621 of the module's 622 functions stayed the same ([#475](https://github.com/Rawframe-Project/maul-vfx/pull/475)). So there a change's numbers are held to the suites' bounds; on Metal, and with Direct3D 12 on the RTX 5080, unchanged code has given the same numbers to the digit.
 
-Vulkan rounds neither `sqrt` nor a division correctly, so on such a driver a length may be a unit in the last place from the core's. The NVIDIA and AMD drivers also compute `v * a * t` as `v * (a * t)`, though `NoContraction` forbids it. Making both exact everywhere doubled the largest kernels and the time a driver takes for them ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)), so the kernels do it only where they call `quotient` or `divide` (`shared/exact.wgsl`).
+Vulkan rounds neither `sqrt` nor a division correctly, so on such a driver a length may be a unit in the last place from the core's. The NVIDIA and AMD drivers also compute `v * a * t` as `v * (a * t)`, though `NoContraction` forbids it. Making both exact everywhere doubled the largest kernels and the time a driver takes for them ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)), so the kernels do it only where a unit in the last place decides something ([#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)): how a thin body turns over many steps, which cell water spills to. The search for contacts keeps the device's own, since the exact ones there made lone rigid bodies take an RTX 5080 half as long again a frame. A line `// exact: NAME, NAME` in a kernel's part names the functions, `// exact: every function` all of a kernel's, and the cook makes each `/` and `sqrt` in them a call of `shared/device_exact.wgsl`, some forty instructions a call, in the SPIR-V and the DXIL. The MSL keeps its own, which are exact. `quotient` and `divide` (`shared/exact.wgsl`) are the same by hand, for a kernel's code that no such line covers.
 
 The same driver drops the last two components of a `vec4` in a function's local array when a loop writes them one at a time (`frame[1][k] = ...`): they keep what they held. A kernel builds such a vector whole and writes it in one store, as `sourceFrame` in `sim/units.wgsl` does.
 

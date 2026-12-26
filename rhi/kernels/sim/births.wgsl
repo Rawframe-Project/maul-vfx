@@ -2,6 +2,9 @@
 // each birth of the plan drawn, placed and moved to the plan's end, its
 // values stored, and killBirths.
 
+// Where a birth moves to and how it is turned decide what it meets.
+// exact: moveByModules, turnBy, orientationOf
+
 // A tick's share of the plan: 1 for a plan of none.
 fn planShare(tick: u32) -> f32 {
     if (params.counts.z == 0u) {

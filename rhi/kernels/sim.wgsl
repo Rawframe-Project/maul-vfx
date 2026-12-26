@@ -8,6 +8,9 @@
 // them, then the death tick (2) and whether it outlives the step, each
 // value's first word given by the step's numbers (Words).
 
+// The lengths a push, a contact and a turn go by (shared/length.wgsl).
+// exact: lengthOf
+
 // A word of a value the emitter does not store.
 const NONE: u32 = 0xFFFFFFFFu;
 const CHUNK: u32 = 256u;
