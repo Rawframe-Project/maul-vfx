@@ -1,6 +1,6 @@
 // The sim kernel's collisions (spliced into sim.wgsl): planes, spheres,
 // boxes, signed distance grids and the depth image, the first contact
-// of a segment and its bounce, and the facts it leaves.
+// of a segment, and the facts it leaves.
 
 // A contact: how far along the segment (0 for a start on the wrong side),
 // where, and the surface's normal toward the allowed side.
@@ -493,60 +493,6 @@ fn firstHit(s: vec3<f32>, e: vec3<f32>, best: ptr<function, Hit>) -> bool {
     return found;
 }
 
-// A vector bounced off a surface: its part into it reversed by
-// restitution, its part along it cut by friction.
-fn bounce(n: vec3<f32>, v: vec3<f32>, response: vec4<f32>) -> vec3<f32> {
-    let into = dot3(v, n);
-    let normal = select(into, -response.x * into, into < 0.0);
-    let keep = 1.0 - response.y;
-    return normal * n + keep * (v - into * n);
-}
-
-// A move from start to place met with the colliders under the emitter's
-// response: the place and the velocity after its contacts (at most
-// MAX_CONTACTS), which it returns.
-fn collide(start: vec3<f32>, place: ptr<function, vec3<f32>>,
-           velocity: ptr<function, vec3<f32>>, first: ptr<function, Hit>) -> u32 {
-    return collideWith(start, place, velocity, first, params.response);
-}
-
-// A move met with the colliders under a response (restitution, friction,
-// unused, rest speed), as the core's mvfxCollide.
-fn collideWith(start: vec3<f32>, place: ptr<function, vec3<f32>>,
-               velocity: ptr<function, vec3<f32>>, first: ptr<function, Hit>,
-               response: vec4<f32>) -> u32 {
-    var s = start;
-    var contacts = 0u;
-    var hit: Hit;
-    while (contacts < MAX_CONTACTS && firstHit(s, *place, &hit)) {
-        if (contacts == 0u) {
-            *first = hit;
-        }
-        var rest = (*place - s) * (1.0 - hit.t);
-        *velocity = bounce(hit.normal, *velocity, response);
-        rest = bounce(hit.normal, rest, response);
-        // Off the surface by a hair, so the next test does not meet it again.
-        let p = hit.point;
-        let hair = 1e-6 * (1.0 + abs(p.x) + abs(p.y) + abs(p.z));
-        let stops = dot3(*velocity, *velocity) < response.w * response.w;
-        s = p + hair * hit.normal;
-        if (stops) {
-            *velocity = vec3<f32>(0.0);
-            *place = s;
-            return contacts + 1u;
-        }
-        *place = s + rest;
-        // Counted last: HLSL that reads a stepped count later in the loop
-        // trips Maul RHI's check for SPIRV-Cross's stale loop reads.
-        contacts += 1u;
-    }
-    if (contacts == MAX_CONTACTS && firstHit(s, *place, &hit)) {
-        // Out of contacts with a path still into a surface: stop at it.
-        *place = hit.point;
-    }
-    return contacts;
-}
-
 // The first tick a particle born at birth (two words) reaches its life at
 // inverse life inverse, as the core's.
 fn deathAfter(birth: vec2<u32>, inverse: f32) -> vec2<u32> {
@@ -582,10 +528,11 @@ fn unmet(inverse: f32, death: vec2<u32>) -> Fate {
     return fate;
 }
 
-// A move from start met with the colliders, for a particle born at birth
+// A flight from start met with the colliders, for a particle born at birth
 // with inverse life inverse, dying at death.
-fn meet(start: vec3<f32>, place: ptr<function, vec3<f32>>, velocity: ptr<function, vec3<f32>>,
-        birth: vec2<u32>, inverse: f32, death: vec2<u32>) -> Fate {
+fn meet(flight: Flight, start: vec3<f32>, place: ptr<function, vec3<f32>>,
+        velocity: ptr<function, vec3<f32>>, birth: vec2<u32>, inverse: f32,
+        death: vec2<u32>) -> Fate {
     var fate = unmet(inverse, death);
     if (params.collisionHead.z == 0u) {
         return fate;
@@ -593,7 +540,7 @@ fn meet(start: vec3<f32>, place: ptr<function, vec3<f32>>, velocity: ptr<functio
     // Through a variable of its own: naga's SPIR-V of a pointer to a
     // struct member passed on fails.
     var first = Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-    fate.contacts = collide(start, place, velocity, &first);
+    fate.contacts = followFlight(flight, start, place, velocity, &first);
     fate.first = first;
     var seen: Projected;
     if (params.depth.modes.y != 0u && !project(*place, &seen)) {

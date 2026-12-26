@@ -1,6 +1,6 @@
 # Collision
 
-An emitter's particles collide when its `collision` def is enabled: with its own colliders, with the instance's colliders, with the program's scene through queries, and with the camera's depth image. Each step's whole segment is tested, so a fast particle never passes through a thin wall, and up to four contacts a step are resolved in order. A bounce turns the velocity the step ends with, so a long step throws a particle back a little too fast: with `restitution` 1 and 30 steps a second, one dropped from 1 unit comes back to 1.14. Use shorter steps where a bounce's height matters.
+An emitter's particles collide when its `collision` def is enabled: with its own colliders, with the instance's colliders, with the program's scene through queries, and with the camera's depth image. Each step's whole segment is tested, so a fast particle never passes through a thin wall, and up to four contacts a step are resolved in order. Each is worked out at the time of its touch, so a bounce reaches the same height at 30 steps a second as at 240.
 
 ## Contents
 
@@ -16,7 +16,7 @@ A collider (`mvfxCollider`) is a plane, a sphere, a box, a heightfield or a sign
 - **The emitter's colliders** (`mvfxEmitterDef.colliders`) are part of the effect: the floor a fountain falls on.
 - **The instance's colliders** (`mvfxInstance_SetColliders`, with `hostColliders` set) are the program's and change between steps: a character, a moving door.
 
-A collision bounces by `restitution` and slows along the surface by `friction`, may take a share of the particle's life or kill it, stops a particle slower than `restSpeed` where it hit, and writes a collision event. A particle `radius` grows every collider by it, so particles of a size rest on a surface rather than in it.
+A collision bounces by `restitution` and slows along the surface by `friction`: a particle that lies on it loses that share each 1/60 s, so on a slope it slides at a steady speed, and rests with a `friction` of 1 or a `restSpeed`. It may take a share of the particle's life or kill it, stops a particle slower than `restSpeed` where it hit, and writes a collision event. A particle `radius` grows every collider by it, so particles of a size rest on a surface rather than in it.
 
 ## The program's scene
 

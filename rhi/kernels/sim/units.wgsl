@@ -181,20 +181,22 @@ fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32, points: bool) -> 
     var wind = 0.0;
     forcesAt(start, secondsOf(vec2<u32>(since, 0u)), &a, &wind);
     let seconds = secondsOf(vec2<u32>(ticks, 0u));
-    let f = factorsFor(wind, (*m).dragScale, seconds, false);
+    let drag = dragOf(wind, (*m).dragScale);
+    let f = factorsFor(drag, seconds, false);
     let birth = (*m).birth;
     let inverseLife = (*m).inverseLife;
     let tick = planTick(since);
     let v0 = limitSpeed((*m).velocity, spanAge(tick, birth, inverseLife),
                         factors(bitcast<f32>(params.turns.w), seconds).x);
-    var p = moveByModules(start, start + v0 * f.y + a * f.z, spanAge(tick, birth, inverseLife),
-                          seconds);
+    let flown = start + v0 * f.y + a * f.z;
+    var p = moveByModules(start, flown, spanAge(tick, birth, inverseLife), seconds);
     var v = v0 * f.x + a * f.y;
     var fate = Fate();
     fate.inverseLife = inverseLife;
     fate.death = (*m).death;
     if (points && params.rigid.y == 0u) {
-        fate = meet(start, &p, &v, birth, inverseLife, (*m).death);
+        let flight = Flight(v0, a, drag, seconds, p - flown);
+        fate = meet(flight, start, &p, &v, birth, inverseLife, (*m).death);
     }
     (*m).place = p;
     (*m).velocity = v;

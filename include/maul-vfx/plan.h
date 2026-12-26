@@ -430,6 +430,10 @@ extern "C"
         float friction;
         float lifeLoss;
         float restSpeed;
+        // The drag a second along a surface of a particle lying on it, which
+        // takes its friction's share each 1/60 s; INFINITY for a friction
+        // of 1, which holds it.
+        float slideDrag;
         bool killOnCollision;
         // Its depth image as resolved for the step (not enabled when it
         // does not collide with one or the instance has none).

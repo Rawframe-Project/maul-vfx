@@ -46,6 +46,7 @@ struct Move {
     death: vec2<u32>,
     inverseLife: f32,
     touch: Touch,
+    flight: Flight,
 }
 
 // A live particle shifted with the anchor and moved over the plan; false
@@ -84,7 +85,8 @@ fn moveLive(i: u32, m: ptr<function, Move>) -> bool {
         scale = bitcast<f32>(source[params.words.drag * c + i]);
     }
     let seconds = secondsOf(vec2<u32>(params.counts.z, 0u));
-    let f = factorsFor(wind, scale, seconds, true);
+    let drag = dragOf(wind, scale);
+    let f = factorsFor(drag, seconds, true);
     let birth = vec2<u32>(source[params.words.birth * c + i], source[(params.words.birth + 1u) * c + i]);
     let death = vec2<u32>(source[params.words.death * c + i], source[(params.words.death + 1u) * c + i]);
     let inverseLife = bitcast<f32>(source[params.words.inverseLife * c + i]);
@@ -94,7 +96,10 @@ fn moveLive(i: u32, m: ptr<function, Move>) -> bool {
     // The water's lift last: solved with the move it makes.
     waterLift(touch, v0, f.y, f.z, &a);
     (*m).start = start;
-    (*m).place = moveByModules(start, start + v0 * f.y + a * f.z, age, seconds);
+    let flown = start + v0 * f.y + a * f.z;
+    let place = moveByModules(start, flown, age, seconds);
+    (*m).place = place;
+    (*m).flight = Flight(v0, a, drag, seconds, place - flown);
     (*m).velocity = v0 * f.x + a * f.y;
     (*m).birth = birth;
     (*m).death = death;
@@ -111,7 +116,7 @@ fn collideLive(i: u32) -> bool {
     }
     var place = m.place;
     var velocity = m.velocity;
-    let fate = meet(m.start, &place, &velocity, m.birth, m.inverseLife, m.death);
+    let fate = meet(m.flight, m.start, &place, &velocity, m.birth, m.inverseLife, m.death);
     m.place = place;
     m.velocity = velocity;
     settleLive(i, m, fate);
@@ -169,9 +174,7 @@ fn moveCarried(i: u32) {
     }
     var placed = start + way;
     if (params.collisionHead.z != 0u) {
-        var along = placed - start;
-        var first = Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-        _ = collideWith(start, &placed, &along, &first, vec4<f32>(0.0));
+        slideAlong(start, &placed);
     }
     for (var k = 0u; k < 3u; k++) {
         source[(params.words.place + k) * c + i] = bitcast<u32>(placed[k]);

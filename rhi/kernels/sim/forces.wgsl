@@ -313,21 +313,36 @@ fn killed(start: vec3<f32>, end: vec3<f32>, v: vec3<f32>, age: vec2<u32>, collis
     return false;
 }
 
-// Drag factors over seconds for a particle with the winds' drag wind:
-// when the emitter scales drag, the emitter's times the particle's scale,
-// none unless above 0 and at most the most, as the core's ParticleDrag;
-// else the emitter's, the shared factors over the plan when it comes to
-// the shared drag.
-fn factorsFor(wind: f32, scale: f32, seconds: f32, whole: bool) -> vec3<f32> {
+// A particle's drag a second with the winds' drag wind: when the emitter
+// scales drag, the emitter's times the particle's scale, none unless above
+// 0 and at most the most, as the core's ParticleDrag; else the emitter's.
+fn dragOf(wind: f32, scale: f32) -> f32 {
     if (params.words.drag != NONE) {
         let own = params.factors.w * scale;
-        return factors(select(0.0, min(own, MAX_DRAG), own > 0.0) + wind, seconds);
+        return select(0.0, min(own, MAX_DRAG), own > 0.0) + wind;
     }
-    let drag = params.factors.w + wind;
-    if (whole && drag == bitcast<f32>(params.forceHead.z)) {
+    return params.factors.w + wind;
+}
+
+// The factors of a particle's drag over seconds: the shared ones over the
+// whole plan when it is the shared drag.
+fn factorsFor(drag: f32, seconds: f32, whole: bool) -> vec3<f32> {
+    if (whole && params.words.drag == NONE && drag == bitcast<f32>(params.forceHead.z)) {
         return params.factors.xyz;
     }
     return factors(drag, seconds);
+}
+
+// How a particle flew over a span before it met anything (the core's
+// mvfxFlight): its velocity at the start, the acceleration held over it, its
+// drag a second, its seconds, and how far the velocity modules moved it
+// besides.
+struct Flight {
+    velocity: vec3<f32>,
+    acceleration: vec3<f32>,
+    drag: f32,
+    seconds: f32,
+    moved: vec3<f32>,
 }
 
 const MAX_CONTACTS: u32 = 4u;

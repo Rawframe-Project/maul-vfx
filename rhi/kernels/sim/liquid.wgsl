@@ -39,9 +39,7 @@ fn liquidSlide(@builtin(global_invocation_id) id: vec3<u32>) {
         let start = readVector(0u, i, w.place);
         var place = readVector(1u, i, w.velocity);
         if (params.collisionHead.z != 0u) {
-            var way = place - start;
-            var first = Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-            _ = collideWith(start, &place, &way, &first, vec4<f32>(0.0));
+            slideAlong(start, &place);
         }
         setVectorIn(0u, w.place, i, place);
     }

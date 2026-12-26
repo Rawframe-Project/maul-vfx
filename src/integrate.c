@@ -3,6 +3,7 @@
 
 #include "integrate.h"
 
+#include "bounce.h"
 #include "collide.h"
 #include "direction.h"
 #include "effect.h"
@@ -16,43 +17,6 @@
 #include "water_couple.h"
 
 #include <math.h>
-
-// Below this k h, the series: their first terms dropped are below 2^-40
-// of the sum.
-#define SERIES_LIMIT 0.25
-
-mvfxDragFactors mvfxDragFactorsOf(double drag, double seconds)
-{
-    double x = drag * seconds;
-    double decay = 0.0;
-    double phi1 = 0.0;
-    double phi2 = 0.0;
-    if (x < SERIES_LIMIT)
-    {
-        // phi_n(x) = sum over j of (-x)^j / (j + n)!, eight terms.
-        double term1 = 1.0;
-        double term2 = 0.5;
-        for (int32_t j = 0; j < 8; ++j)
-        {
-            phi1 += term1;
-            phi2 += term2;
-            term1 *= -x / (double)(j + 2);
-            term2 *= -x / (double)(j + 3);
-        }
-        decay = 1.0 - x * phi1;
-    }
-    else
-    {
-        decay = mvfxExpDouble(-x);
-        phi1 = (1.0 - decay) / x;
-        phi2 = (1.0 - phi1) / x;
-    }
-    return (mvfxDragFactors){
-        .decay = (float)decay,
-        .carry = (float)(seconds * phi1),
-        .push = (float)(seconds * seconds * phi2),
-    };
-}
 
 // The emitter's gravity in the space its particles are stored in, with
 // the instance's transform at the step's start.
@@ -220,6 +184,7 @@ typedef struct Range
     mvfxDragFactors wet;
     const mvfxResolvedVelocityModules* modules;
     float limitDecay;
+    mvfxSurface surface;
     const uint32_t* birthLow;
     const uint32_t* birthHigh;
     const float* inverseLife;
@@ -339,29 +304,22 @@ typedef struct Reach
 // particle is tried against those colliders first: no contact there is no
 // contact at all, and a contact is found again against them all, so the
 // contacts are the same.
-MVFX_NODISCARD static bool Collide(const Range* r, int32_t i, const float start[3], float place[3],
-                                   const Reach* reach)
+MVFX_NODISCARD static bool Collide(const Range* r, int32_t i, const mvfxFlight* flight,
+                                   const float start[3], float place[3], const Reach* reach)
 {
     const mvfxCollision* collision = &r->compiled->collision;
     const mvfxEmitterState* state = &r->instance->emitters[r->emitter];
     float velocity[3] = {r->v[0][i], r->v[1][i], r->v[2][i]};
-    float restSpeed = collision->restSpeed * r->modules->sigma;
     mvfxResolvedCollider plane;
     mvfxOwnColliders own =
         mvfxOwnCollidersOf(r->instance, r->emitter, i, r->modules->sigma, &plane);
     mvfxContact first = {0};
     int32_t contacts = 0;
-    if (reach != nullptr)
+    if (reach == nullptr || reach->count == state->colliderCount ||
+        mvfxFirstContact(reach->colliders, reach->count, &own, start, place, &first))
     {
-        float tried[3] = {place[0], place[1], place[2]};
-        float turned[3] = {velocity[0], velocity[1], velocity[2]};
-        contacts = mvfxCollide(reach->colliders, reach->count, &own, collision, restSpeed, start,
-                               tried, turned, &first);
-    }
-    if (reach == nullptr || contacts > 0)
-    {
-        contacts = mvfxCollide(state->colliders, state->colliderCount, &own, collision, restSpeed,
-                               start, place, velocity, &first);
+        contacts = mvfxFollowFlight(state->colliders, state->colliderCount, &own, &r->surface,
+                                    flight, start, place, velocity, &first);
     }
     if (state->hasDepth && collision->killOutsideView && !mvfxDepthSees(&state->depth, place))
     {
@@ -467,11 +425,12 @@ static void MoveParticle(const Range* r, int32_t i)
         touch = mvfxWaterDrag(r->water, start, acceleration, &wind);
     }
     float drag = r->compiled->drag + wind;
+    double slowed = (double)drag;
     mvfxDragFactors f = r->shared;
     if (r->dragScales != nullptr)
     {
-        f = mvfxDragFactorsOf(ParticleDrag(r->compiled, r->dragScales[i]) + (double)wind,
-                              r->seconds);
+        slowed = ParticleDrag(r->compiled, r->dragScales[i]) + (double)wind;
+        f = mvfxDragFactorsOf(slowed, r->seconds);
     }
     else if (drag == r->wetDrag)
     {
@@ -495,10 +454,17 @@ static void MoveParticle(const Range* r, int32_t i)
     MoveLinear(r->p, r->v, i, acceleration, f);
     float place[3] = {r->p[0][i], r->p[1][i], r->p[2][i]};
     mvfxMoveByModules(r->modules, age, r->seconds, start, place);
+    mvfxFlight flight = {.drag = slowed, .seconds = r->seconds};
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        flight.velocity[k] = velocity[k];
+        flight.acceleration[k] = acceleration[k];
+        flight.moved[k] = place[k] - r->p[k][i];
+    }
     // Rigid particles meet the colliders at their shapes' surfaces, in their
     // own solve.
     bool collisionKills = r->compiled->collision.enable && !r->compiled->rigid.enable &&
-                          Collide(r, i, start, place, nullptr);
+                          Collide(r, i, &flight, start, place, nullptr);
     for (int32_t k = 0; k < 3; ++k)
     {
         r->p[k][i] = place[k];
@@ -603,6 +569,7 @@ MVFX_NODISCARD static bool HasNoOwnColliders(const Range* r)
 static void MovePlainColliding(const Range* r, int32_t first, int32_t end)
 {
     float starts[3][PLAIN_RUN];
+    float speeds[3][PLAIN_RUN];
     for (int32_t at = first; at < end; at += PLAIN_RUN)
     {
         int32_t stop = end - at < PLAIN_RUN ? end : at + PLAIN_RUN;
@@ -611,6 +578,7 @@ static void MovePlainColliding(const Range* r, int32_t first, int32_t end)
             for (int32_t i = at; i < stop; ++i)
             {
                 starts[k][i - at] = r->p[k][i];
+                speeds[k][i - at] = r->v[k][i];
             }
         }
         MovePlain(r, at, stop, false);
@@ -635,7 +603,12 @@ static void MovePlainColliding(const Range* r, int32_t first, int32_t end)
             }
             const float start[3] = {starts[0][i - at], starts[1][i - at], starts[2][i - at]};
             float place[3] = {r->p[0][i], r->p[1][i], r->p[2][i]};
-            bool kills = Collide(r, i, start, place, &reach);
+            const mvfxFlight flight = {
+                .velocity = {speeds[0][i - at], speeds[1][i - at], speeds[2][i - at]},
+                .acceleration = {r->gravity[0], r->gravity[1], r->gravity[2]},
+                .drag = (double)r->sharedDrag,
+                .seconds = r->seconds};
+            bool kills = Collide(r, i, &flight, start, place, &reach);
             for (int32_t k = 0; k < 3; ++k)
             {
                 r->p[k][i] = place[k];
@@ -688,6 +661,14 @@ static void IntegrateSpan(mvfxInstance* instance, int32_t emitter, int32_t first
     float winds = SharedWind(r.forces, compiled->forceCount);
     r.wetDrag = r.water != nullptr ? compiled->drag + (winds + compiled->water.drag) : -1.0f;
     r.wet = r.water != nullptr ? mvfxDragFactorsOf((double)r.wetDrag, seconds) : r.shared;
+    r.surface = (mvfxSurface){.response = &compiled->collision,
+                              .slideDrag = compiled->slideDrag,
+                              .restSpeed = compiled->collision.restSpeed * r.modules->sigma,
+                              .lyingDrag = -1.0};
+    if (Collides(&r) && end - first > 1)
+    {
+        mvfxShareLying(&r.surface, (double)r.sharedDrag, seconds);
+    }
     r.limitDecay = mvfxDragFactorsOf((double)compiled->velocityModules.limitDampen, seconds).decay;
     if (IsPlain(&r) && Collides(&r))
     {

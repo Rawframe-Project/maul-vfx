@@ -75,7 +75,7 @@ The same effects, seeds, inputs and steps give the same bits everywhere. When tw
 
 - **Seeds.** An instance with seed 0 takes its seed from the order the context created its instances.
 - **Inputs between steps:** transforms, parameters, the program's spawns, colliders, scene answers, depth images, grids and meshes, and when they were set. How often an instance is moved changes where births along its way fall.
-- **The steps:** their sequence in ticks. A span stepped in different pieces has the same births and lifetimes, but particles may go elsewhere: whatever is asked once a step, such as a turbulence, a speed limit or a bounce, depends on its length.
+- **The steps:** their sequence in ticks. A span stepped in different pieces has the same births and lifetimes, but particles may go elsewhere: whatever is asked once a step, such as a turbulence, a speed limit or a contact with a curved surface, depends on its length.
 - **Host modules,** whose determinism is the program's to keep; `mvfxDrawModuleRandom` gives each module a stream that is deterministic.
 - **The library's version.** Before 1.0.0 any release may change results. From 1.0.0 a patch release never does; a minor release may, and its changelog says which effects' results change.
 

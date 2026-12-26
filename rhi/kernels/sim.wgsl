@@ -153,7 +153,9 @@ struct Step {
     forces: array<Force, 8>,
     fields: array<Field, 8>,
     // the colliders' count, whether a contact kills, whether it meets
-    // anything (colliders or a depth image), unused; the response:
+    // anything (colliders or a depth image), the drag a second along a
+    // surface of a particle lying on it (binary32 bits; SLIDE_HOLDS for a
+    // friction of 1); the response:
     // restitution, friction, life loss, rest speed
     collisionHead: vec4<u32>,
     response: vec4<f32>,
@@ -359,6 +361,8 @@ var<workgroup> boxHigh: array<vec4<f32>, CHUNK>;
 // include: sim/shapes.wgsl
 
 // include: sim/collide.wgsl
+
+// include: sim/bounce.wgsl
 
 // include: sim/step.wgsl
 

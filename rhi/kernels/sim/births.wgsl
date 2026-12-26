@@ -52,6 +52,7 @@ struct Birth {
     velocity: vec3<f32>,
     turning: Turning,
     fate: Fate,
+    flight: Flight,
 }
 
 // A birth's place at its tick, before its move, and its velocity then
@@ -211,7 +212,7 @@ fn bornColliding(j: u32) -> Birth {
     birthTicks(birthWord(j, 0u), birthWord(j, 1u), &birth, &death);
     var place = out.place;
     var velocity = out.velocity;
-    out.fate = meet(out.born, &place, &velocity, birth, out.fate.inverseLife, death);
+    out.fate = meet(out.flight, out.born, &place, &velocity, birth, out.fate.inverseLife, death);
     out.place = place;
     out.velocity = velocity;
     return bornSettled(j, out);
@@ -251,11 +252,14 @@ fn bornMoved(j: u32) -> Birth {
         touch = waterDrag(p, &a, &wind);
     }
     let seconds = remainderOf(j);
-    let f = factorsFor(wind, dragScaleOf(j), seconds, false);
+    let drag = dragOf(wind, dragScaleOf(j));
+    let f = factorsFor(drag, seconds, false);
     // Born at age 0, its speed limit's decay its own.
     v = limitSpeed(v, 0.0, factors(bitcast<f32>(params.turns.w), seconds).x);
     waterLift(touch, v, f.y, f.z, &a);
-    out.place = moveByModules(p, p + v * f.y + a * f.z, 0.0, seconds);
+    let flown = p + v * f.y + a * f.z;
+    out.place = moveByModules(p, flown, 0.0, seconds);
+    out.flight = Flight(v, a, drag, seconds, out.place - flown);
     out.velocity = v * f.x + a * f.y;
     var birth = vec2<u32>(0u);
     var death = vec2<u32>(0u);
