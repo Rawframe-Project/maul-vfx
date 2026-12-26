@@ -1163,7 +1163,8 @@ extern "C"
                                                                    int32_t emitter,
                                                                    mvfxEmitterPlan* planOut);
 
-    /// Returns how many covers an effect has, in them an emitter or not.
+    /// Returns how many covers an effect has, whether or not an emitter is in
+    /// them.
     ///
     /// @param context  The context.
     /// @param effect   The effect.

@@ -475,17 +475,27 @@ static void CompareCovers(Gpu* gpu, mvfxGpu* kernels, bool split)
     mvfxDestroyContext(RunContext());
 }
 
-// The map of the one cover of an effect whose emitter is in none: that of no
-// body, in a step's own frame and in one after it.
-static void MapEmptyCover(Gpu* gpu, mvfxGpu* kernels)
+// The map of the one cover of an effect whose emitter is in none, or that
+// holds a gas and no emitter: that of no body, in a step's own frame and in
+// one after it.
+static void MapEmptyCover(Gpu* gpu, mvfxGpu* kernels, bool gas)
 {
+    mvfxGasDef smoke = mvfxDefaultGasDef();
+    smoke.size[0] = 8;
+    smoke.size[1] = 8;
+    smoke.size[2] = 1;
     mvfxEmitterDef emitter = Hosted(4, mvfx_spaceWorld, 0.0f);
     emitter.cover.covers = 0;
     mvfxCoverDef cover = mvfxDefaultCoverDef();
     mvfxEffectId effect = {0};
-    mvfxGpuSim* sim = OpenRun(
-        kernels, &(Run){.emitters = &emitter, .emitterCount = 1, .covers = &cover, .coverCount = 1},
-        &effect);
+    mvfxGpuSim* sim = OpenRun(kernels,
+                              &(Run){.emitters = gas ? NULL : &emitter,
+                                     .emitterCount = gas ? 0 : 1,
+                                     .gases = gas ? &smoke : NULL,
+                                     .gasCount = gas ? 1 : 0,
+                                     .covers = &cover,
+                                     .coverCount = 1},
+                              &effect);
     mrhiBufferDef buffer = mrhiDefaultBufferDef();
     buffer.usage = mrhi_bufferStorage | mrhi_bufferCopySource;
     buffer.size = CELLS_AT + 4 * CELLS;
@@ -498,7 +508,8 @@ static void MapEmptyCover(Gpu* gpu, mvfxGpu* kernels)
         same = mvfxContext_StepTicks(RunContext(), StepTicks()) == mvfx_success &&
                StepAndMap(gpu, sim, 0, origin, s == 0);
     }
-    CHECK(same && s_worstGround == 0.0, "the map of a cover no emitter is in");
+    CHECK(same && s_worstGround == 0.0,
+          gas ? "the map of a cover beside a gas alone" : "the map of a cover no emitter is in");
     (void)mrhiDestroyBuffer(gpu->device, s_cells);
     (void)mrhiDestroyBuffer(gpu->device, s_entries);
     mvfxDestroyGpuSim(sim);
@@ -507,7 +518,8 @@ static void MapEmptyCover(Gpu* gpu, mvfxGpu* kernels)
 
 static void TestCovers(Gpu* gpu, mvfxGpu* kernels)
 {
-    MapEmptyCover(gpu, kernels);
+    MapEmptyCover(gpu, kernels, false);
+    MapEmptyCover(gpu, kernels, true);
     CompareCovers(gpu, kernels, false);
     CompareCovers(gpu, kernels, true);
 }
