@@ -1,6 +1,6 @@
 # Collision
 
-An emitter's particles collide when its `collision` def is enabled: with its own colliders, with the instance's colliders, with the program's scene through queries, and with the camera's depth image. Each step's whole segment is tested, so a fast particle never passes through a thin wall, and up to four contacts a step are resolved in order.
+An emitter's particles collide when its `collision` def is enabled: with its own colliders, with the instance's colliders, with the program's scene through queries, and with the camera's depth image. Each step's whole segment is tested, so a fast particle never passes through a thin wall, and up to four contacts a step are resolved in order. A bounce turns the velocity the step ends with, so a long step throws a particle back a little too fast: with `restitution` 1 and 30 steps a second, one dropped from 1 unit comes back to 1.14. Use shorter steps where a bounce's height matters.
 
 ## Contents
 
