@@ -21,7 +21,7 @@ The core has no dependencies. MIT.</p>
 
 <img src="docs/media/one-mm.webp" width="100%" alt="Steel shot pours onto a steel ball in three bins. The first two, stepped on one thread and on eight, match shot for shot. In the third the ball stands 1 mm to the side, and more and more shot turns orange as it leaves its first path.">
 
-Three worlds, the same seeds. The first is stepped on one thread and the second on eight: every shot lands in the same place, and the two hashes agree at every step. In the third, the ball stands 1 mm to the side. A shot turns orange when it is more than 1 cm off the path it took in the first world.
+Three worlds, the same seeds. The first is stepped on one thread and the second on eight: every shot lands in the same place, and the two hashes agree at every step. In the third, the ball stands 1 mm to the side. A shot turns orange when it is more than 1 cm off the path it took in the first world. Maul VFX computed every shot, and Blender drew them with the bins and the balls.
 
 Effects are that sensitive, so two machines agree only if every bit agrees. On the CPU, Maul VFX is built and tested to give the same bits on every platform, compiler and thread count. An explosion looks the same to every player, and a replay needs only the seed and the steps.
 
@@ -37,6 +37,8 @@ Effects are that sensitive, so two machines agree only if every bit agrees. On t
 <td width="50%"><img src="docs/media/flock.webp" width="100%" alt="A school of 500 fish swims in a ring around two rocks, white on the way left and orange on the way right."><br><b>Crowds.</b> Flocking, steering, contacts and links between neighbors.</td>
 </tr>
 </table>
+
+Maul VFX computed what moves in these four, and a small script drew it.
 
 Particles are born at a rate, in bursts or from events, on points, lines, shapes and meshes. Wind, attractors, vortices, turbulence and vector fields move them. They collide with planes, spheres, boxes, heightfields and distance grids, with your scene through queries your program answers, and with the camera's depth image.
 
