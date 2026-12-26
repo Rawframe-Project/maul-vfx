@@ -6,6 +6,14 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.25.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.0...v0.25.1) (2026-12-26)
+
+
+### Changed
+
+* **kernels:** keep a body's contacts in one list of the invocation ([#477](https://github.com/Rawframe-Project/maul-vfx/issues/477)) ([fc6c5d1](https://github.com/Rawframe-Project/maul-vfx/commit/fc6c5d10eae66230dc9a908f0fc938ce41786914))
+* **kernels:** keep the depth search's polytope in one function ([#475](https://github.com/Rawframe-Project/maul-vfx/issues/475)) ([5528117](https://github.com/Rawframe-Project/maul-vfx/commit/5528117f7b532118090a964a4c891a968b98b00d))
+
 ## [0.25.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.24.0...v0.25.0) (2026-12-25)
 
 **Many small crowds of rigid bodies run side by side on the graphics card,**
