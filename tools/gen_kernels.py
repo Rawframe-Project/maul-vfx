@@ -113,15 +113,17 @@ HEADER = {2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 15, 16, 17, 71, 72, 73, 74, 75, 317, 
           5632, 5633}
 SPIRV_PASS = "no-contraction,layouts,inline"
 
-# NVIDIA's Vulkan driver runs a kernel's function calls as calls: a frame of
-# cloth took an RTX 5080 29 ms with Vulkan and 2.8 with Direct3D 12 (#472).
+# NVIDIA's and AMD's Vulkan drivers run a kernel's function calls as calls: a
+# frame of cloth took an RTX 5080 29 ms with Vulkan and 2.8 with Direct3D 12
+# (#472).
 # A line
 #   // inline: NAME, NAME
 # in a kernel names entry points whose calls Maul RHI's tools/mrhi_inline.py
 # puts in their place in the module Vulkan gets, and out of whose loops, where
 # they surely end, it takes the counter naga adds. DXC and Metal's compiler
-# inline themselves. Only what gains is named, since other entries got slower
-# and each named one carries its own copy of all it calls.
+# inline themselves. Only what gains is named: other entries got slower, each
+# named one carries its own copy of all it calls, and AMD's driver takes up to
+# five times as long to compile it.
 INLINE = "// inline: "
 
 
@@ -211,14 +213,10 @@ def build(work, tools, name):
         run(sys.executable, os.path.join(tools, "mrhi_inline.py"),
             *(word for entry in entries for word in ("--entry", entry)),
             "--drop-loop-counters", mended, linked)
-        # The tool links the named entry points and the others, each half with
-        # its own copy of every variable. The copies nothing uses go, or the
-        # module's workgroup memory counts twice against a device's limit.
         # The inlining leaves thousands of blocks one after another; joined,
         # and with the counters gone, NVIDIA's driver takes cloth 2.7 ms a
         # frame where either alone leaves it at 4.6.
-        run("spirv-opt", "--target-env=vulkan1.3", "--eliminate-dead-variables",
-            "--merge-blocks", linked, "-o", vulkan)
+        run("spirv-opt", "--target-env=vulkan1.3", "--merge-blocks", linked, "-o", vulkan)
         run("spirv-val", "--target-env", "vulkan1.3", vulkan)
     container = os.path.join(work, f"{name}.mrsc")
     run(sys.executable, os.path.join(tools, "mrhi_container.py"), "--dxil", dxil, "--msl", msl,
