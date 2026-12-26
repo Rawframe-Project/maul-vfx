@@ -6,6 +6,14 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.26.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.26.0...v0.26.1) (2026-12-26)
+
+
+### Fixed
+
+* **gpu:** run an effect of a gas or water alone ([#484](https://github.com/Rawframe-Project/maul-vfx/issues/484)) ([8b16e7c](https://github.com/Rawframe-Project/maul-vfx/commit/8b16e7c9391ad4b6215a0664b06055a0d159f5ab)), refs [#483](https://github.com/Rawframe-Project/maul-vfx/issues/483)
+* **gpu:** write the map of a cover no emitter is in ([#490](https://github.com/Rawframe-Project/maul-vfx/issues/490)) ([692d9f8](https://github.com/Rawframe-Project/maul-vfx/commit/692d9f8521b9d0a6e61c6688e6c3dd00ba14de55)), refs [#485](https://github.com/Rawframe-Project/maul-vfx/issues/485)
+
 ## [0.26.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.1...v0.26.0) (2026-12-26)
 
 **Cloth takes Vulkan a twelfth of the time on an RTX 5080:** 256 sheets take
