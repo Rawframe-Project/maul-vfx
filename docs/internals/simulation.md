@@ -27,7 +27,7 @@ Removal keeps the survivors in their order (a stable compaction), so the pool's 
 
 ## Moving particles
 
-A plain particle moves exactly under constant acceleration and linear drag over any span: `v1 = v0 e + a h phi1`, `x1 = x0 + v0 h phi1 + a h^2 phi2` with `e = exp(-k h)` and the phi functions of exponential integrators (Hochbruck and Ostermann 2010), each a series near `k h = 0` ([src/integrate.h](../../src/integrate.h)). Forces that vary with place (attractors, vortices, turbulence, fields, gases) are evaluated at the step's start and held over it, so a long step is an approximation for them but not for gravity and drag. Velocity modules and kill rules act after; collision follows the step's segment.
+A plain particle moves exactly under constant acceleration and linear drag over any span: `v1 = v0 e + a h phi1`, `x1 = x0 + v0 h phi1 + a h^2 phi2` with `e = exp(-k h)` and the phi functions of exponential integrators (Hochbruck and Ostermann 2010), each a series near `k h = 0` ([src/integrate.h](../../src/integrate.h)). Forces that vary with place (attractors, vortices, turbulence, fields, gases) are evaluated at the step's start and held over it, so a long step is an approximation for them but not for gravity and drag. The speed limit acts before the motion, the other velocity modules and the kill rules after it; collision follows the step's segment.
 
 Other kinds of particles move in their own solvers, called from the same place in the step:
 

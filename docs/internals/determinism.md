@@ -39,7 +39,7 @@ Counted in ticks are the births an emitter's rate and bursts owe, lifetimes, dea
 Everything else asks something once a step and holds the answer over it, or acts once a step, so its result depends on the steps' lengths. For example:
 
 - **Forces that vary,** in space or in time (a turbulence, a field, an attractor, a strength on a curve, the host's wind), are taken at the step's start. Under a turbulence of strength 20, 30 and 1,024 steps a second were 0.03 units apart after half a second and 1.6 after a second and a half.
-- **Velocity modules** act once, after the motion: a falling particle with a speed limit settles at a speed that depends on the step.
+- **Velocity modules** act once a step, the speed limit before the motion and the others after it: a falling particle with a speed limit settles at a speed that depends on the step.
 - **Particles that act on each other** (steering, pair forces, contacts) find each other once a step.
 - **A bounce** turns the velocity at the step's end, so a long step throws a particle back too fast: dropped from 1 unit at a restitution of 1, it comes back to 1.14 at 30 steps a second and to 1.006 at 1,024 ([#488](https://github.com/Rawframe-Project/maul-vfx/issues/488)).
 - **Solvers** (units, rigid bodies, liquids, gases, water) cut each step into substeps of their own.
