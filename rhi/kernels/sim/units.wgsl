@@ -21,6 +21,7 @@
 // point's death.
 // The square root, the divisions in the projections and the damping's
 // exponential differ from the core's within their rounding.
+// inline: units
 
 // A family of constraints: from the point at (c + c0, r + r0) to that at
 // (c + c1, r + r1), in sets of the place's (byColumn) or the row's
@@ -362,11 +363,14 @@ fn sourceFrame(i: u32) -> array<vec4<f32>, 2> {
 // stored frame when held or let go; for the host's frames the one it
 // names, its stored frame when that is not set; for a source's particles
 // the frame of the one it names, and a unit whose particle is gone let go
-// (its flags marked), as the core's BeginAttachments.
+// (its flags marked), as the core's BeginAttachments. unitLetGo is set
+// here and not read back from the flags: with the calls in place NVIDIA's
+// Vulkan driver (617.14) gave that read the value from before the store.
 fn frameTarget(first: u32, stored: array<vec4<f32>, 2>) -> array<vec4<f32>, 2> {
     let c = params.counts.x;
     let flags = source[params.unitArrays.w * c + first];
     let f = source[params.unitPins.z * c + first];
+    unitLetGo = flags & UNIT_LET_GO;
     if ((flags & (UNIT_HELD | UNIT_LET_GO)) != 0u) {
         return stored;
     }
@@ -374,6 +378,7 @@ fn frameTarget(first: u32, stored: array<vec4<f32>, 2>) -> array<vec4<f32>, 2> {
         let i = findSource(f);
         if (i == NONE) {
             source[params.unitArrays.w * c + first] = flags | UNIT_LET_GO;
+            unitLetGo = UNIT_LET_GO;
             return stored;
         }
         return sourceFrame(i);
@@ -477,15 +482,15 @@ fn isBroken(f: u32, i: u32, w: u32) -> bool {
 }
 
 // Notes point a's tear of an edge (0 across, 1 down) at a tick of the
-// plan for its event, when the emitter writes tear events: its flag, the
-// tick, the edge's middle and direction, and the point's velocity and
-// inverse life then (MVFX_TEAR_FACTS a point, after the spawn region).
+// plan for its event, when the emitter writes tear events: the tick, the
+// edge's middle and direction, and the point's velocity and inverse life
+// then (MVFX_TEAR_FACTS a point, after the spawn region). tearPoint adds
+// its flag.
 fn noteTear(a: u32, edge: u32, tick: u32, middle: vec3<f32>, along: vec3<f32>) {
     if (params.unitTears.y == 0u) {
         return;
     }
     let c = params.counts.x;
-    events[EVENT_FACTS * a] |= EVENT_TEAR_ACROSS << edge;
     let at = params.unitTears.y + 22u * a + 11u * edge;
     let v = readVector(0u, a, params.words.velocity);
     events[at] = tick;
@@ -498,9 +503,9 @@ fn noteTear(a: u32, edge: u32, tick: u32, middle: vec3<f32>, along: vec3<f32>) {
 }
 
 // Tears the edge from point a to point b (bit of a's torn edges) longer
-// than longest at a tick of the plan, as the core's TearEdge: a's bit
-// set, the unit's tally counted, its event's facts noted.
-fn tearEdge(a: u32, b: u32, bit: u32, longest: f32, tick: u32) {
+// than longest at a tick of the plan, as the core's TearEdge: the unit's
+// tally counted, its event's facts noted. Gives a's torn edges after it.
+fn tearEdge(a: u32, b: u32, torn: u32, bit: u32, longest: f32, tick: u32) -> u32 {
     let pa = pointPlace(a);
     let pb = pointPlace(b);
     var d = vec3<f32>(0.0);
@@ -509,11 +514,9 @@ fn tearEdge(a: u32, b: u32, bit: u32, longest: f32, tick: u32) {
         d[k] = pb[k] - pa[k];
         square += d[k] * d[k];
     }
-    let torn = tornOf(a);
     if ((torn & bit) != 0u || !(square > longest * longest)) {
-        return;
+        return torn;
     }
-    source[params.unitTears.x * params.counts.x + a] = torn | bit;
     atomicAdd(&unitTore, 1u);
     let length = lengthOf(d);
     var middle = vec3<f32>(0.0);
@@ -523,21 +526,32 @@ fn tearEdge(a: u32, b: u32, bit: u32, longest: f32, tick: u32) {
         along[k] = quotient(d[k], length);
     }
     noteTear(a, bit - 1u, tick, middle, along);
+    return torn | bit;
 }
 
 // Tears point q's edges across and down of the unit from its first point
 // stretched past their rests times 1 + tearStrain at a substep's end (a
 // tick of the plan), as the core's Tear: each point its own edges, the
-// places no one writes then.
+// places no one writes then. Both edges' marks are stored at once.
 fn tearPoint(first: u32, q: u32, scale: f32, tick: u32) {
     let w = params.units.y;
     let rows = unitPoints() / w;
     let stretch = 1.0 + params.unitAero.z;
+    let i = first + q;
+    let before = tornOf(i);
+    var torn = before;
     if (q % w + 1u < w) {
-        tearEdge(first + q, first + q + 1u, 1u, familyOf(0u, scale, 0.0).rest * stretch, tick);
+        torn = tearEdge(i, i + 1u, torn, 1u, familyOf(0u, scale, 0.0).rest * stretch, tick);
     }
     if (q / w + 1u < rows) {
-        tearEdge(first + q, first + q + w, 2u, familyOf(1u, scale, 0.0).rest * stretch, tick);
+        torn = tearEdge(i, i + w, torn, 2u, familyOf(1u, scale, 0.0).rest * stretch, tick);
+    }
+    if (torn == before) {
+        return;
+    }
+    source[params.unitTears.x * params.counts.x + i] = torn;
+    if (params.unitTears.y != 0u) {
+        events[EVENT_FACTS * i] |= EVENT_TEAR_ACROSS * (torn ^ before);
     }
 }
 
@@ -666,7 +680,6 @@ fn unitBegin(first: u32, local: u32) {
         if (isFramed()) {
             unitFrom = storedFrame(first);
             unitTo = frameTarget(first, unitFrom);
-            unitLetGo = source[params.unitArrays.w * c + first] & UNIT_LET_GO;
         }
     }
 }

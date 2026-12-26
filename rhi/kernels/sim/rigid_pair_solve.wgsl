@@ -92,8 +92,10 @@ struct PairPatch {
 }
 
 // The patch of the pool's contacts first to end, as the core's PatchOf;
-// false when none pushed.
-fn pairPatchOf(a: Solid, b: Solid, first: u32, end: u32, h: f32,
+// false when none pushed. pushed holds each one's lambda and applied after
+// the pass: read back from the pool they might be the ones from before it
+// (docs/operations/kernels.md). A pair has at most MOST_CONTACTS.
+fn pairPatchOf(a: Solid, b: Solid, first: u32, end: u32, pushed: array<vec2<f32>, 8>, h: f32,
                out: ptr<function, PairPatch>) -> bool {
     var area = PairContact();
     (*out).load = 0.0;
@@ -102,9 +104,9 @@ fn pairPatchOf(a: Solid, b: Solid, first: u32, end: u32, h: f32,
     (*out).count = 0u;
     for (var i = first; i < end; i++) {
         let c = loadPair(poolAt(i));
-        let lambda = max(c.lambda, 0.0);
+        let lambda = max(pushed[i - first].x, 0.0);
         (*out).load += lambda;
-        (*out).pressed += select(0.0, lambda / h + c.applied, lambda > 0.0);
+        (*out).pressed += select(0.0, lambda / h + pushed[i - first].y, lambda > 0.0);
         area.onA += lambda * c.onA;
         area.onB += lambda * c.onB;
         area.normal += lambda * c.normal;
@@ -130,7 +132,7 @@ fn pairPatchOf(a: Solid, b: Solid, first: u32, end: u32, h: f32,
     let local = rotate(conjugate(a.q), n);
     for (var i = first; i < end; i++) {
         let c = loadPair(poolAt(i));
-        let lambda = max(c.lambda, 0.0);
+        let lambda = max(pushed[i - first].x, 0.0);
         (*out).radius += lambda * bodyAcross(a, c.onA - area.onA, local);
         if ((*out).count < MOST_CONTACTS) {
             (*out).spreadA[(*out).count] = rotate(a.q, c.onA);
@@ -340,9 +342,12 @@ fn solvePair(r: u32, first: u32, end: u32, start: bool, friction: bool, backward
         onB += loadVector(poolAt(i) + 5u) / count;
     }
     let before = a.x0 + rotate(a.q0, onA) - b.x0 - rotate(b.q0, onB);
+    var pushed = array<vec2<f32>, 8>();
     for (var step = 0u; step < end - first; step++) {
-        let at = poolAt(first + passIndex(end - first, step, backward));
-        var c = loadPair(at);
+        let k = passIndex(end - first, step, backward);
+        let at = poolAt(first + k);
+        let c = loadPair(at);
+        pushed[k] = vec2<f32>(c.lambda, c.applied);
         var ra = vec3<f32>(0.0);
         var rb = vec3<f32>(0.0);
         var depth = pairDepth(c, a, b, start, &ra, &rb);
@@ -359,6 +364,7 @@ fn solvePair(r: u32, first: u32, end: u32, start: bool, friction: bool, backward
         let lambda =
             -depth / (bodyWeight(a, qa, c.onA, c.normal) + bodyWeight(b, qb, c.onB, c.normal));
         if (!start) {
+            pushed[k] = vec2<f32>(c.lambda + lambda, c.applied);
             blocks[at + 11u] = bitcast<u32>(c.lambda + lambda);
         }
         bodyPush(&a, qa, c.onA, lambda * c.normal, start);
@@ -368,7 +374,7 @@ fn solvePair(r: u32, first: u32, end: u32, start: bool, friction: bool, backward
         holdPair(&a, &b, first, end, onA, onB, before);
     }
     var area = PairPatch();
-    if (friction && pairPatchOf(a, b, first, end, h, &area)) {
+    if (friction && pairPatchOf(a, b, first, end, pushed, h, &area)) {
         let at = poolAt(first);
         var rubbed = bitcast<f32>(blocks[at + 14u]);
         rubPair(&a, &b, area, &rubbed);
@@ -387,9 +393,12 @@ fn bouncePair(r: u32, first: u32, end: u32, backward: bool, left: bool, h: f32, 
     var a: Solid;
     var b: Solid;
     pairSolids(head.a, head.b, left, &a, &b);
+    var pushed = array<vec2<f32>, 8>();
     for (var step = 0u; step < end - first; step++) {
-        let at = poolAt(first + passIndex(end - first, step, backward));
+        let k = passIndex(end - first, step, backward);
+        let at = poolAt(first + k);
         let c = loadPair(at);
+        pushed[k] = vec2<f32>(c.lambda, c.applied);
         if (!(c.lambda > 0.0)) {
             continue;
         }
@@ -402,12 +411,13 @@ fn bouncePair(r: u32, first: u32, end: u32, backward: bool, left: bool, h: f32, 
         let aim = -bounce * min(c.speed, 0.0);
         let total = max(c.applied + (aim - normal) / weight, -c.lambda / h);
         let j = total - c.applied;
+        pushed[k] = vec2<f32>(c.lambda, total);
         blocks[at + 13u] = bitcast<u32>(total);
         bodyKick(&a, c.onA, j * c.normal);
         bodyKick(&b, c.onB, -j * c.normal);
     }
     var area = PairPatch();
-    if (pairPatchOf(a, b, first, end, h, &area)) {
+    if (pairPatchOf(a, b, first, end, pushed, h, &area)) {
         let at = poolAt(first);
         var slowed = bitcast<f32>(blocks[at + 15u]);
         slowPair(&a, &b, area, &slowed);

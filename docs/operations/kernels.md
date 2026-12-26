@@ -23,10 +23,10 @@ Maul RHI's container tools check the Metal code's text only, and no build cell m
 Needs, on the path:
 
 - `naga` (the WGSL compiler of the wgpu project; the committed containers were built with naga 30.0.1),
-- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.47.0, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
-- `spirv-val` from Ubuntu 24.04's `spirv-tools` (SPIRV-Tools 2025.1). The Vulkan SDK 1.4.341.1's SPIRV-Tools 2026.1 refuses naga's SPIR-V: naga 30 and 31 give workgroup arrays an `ArrayStride`, which that release refuses (`VUID-StandaloneSpirv-None-10684`) and which drivers ignore. Put Ubuntu's `spirv-val` ahead of the SDK's on the path,
+- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.49.0, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
+- `spirv-val`, `spirv-opt` and `spirv-link` of that same SDK. naga gives workgroup arrays an `ArrayStride`, which Vulkan forbids there and this `spirv-val` refuses, so the cook takes it off Vulkan's module first with Maul RHI's `tools/spirv_layouts.py`,
 
-and a source tree of Maul RHI at the version the build uses (`MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`), for its container tools (`tools/mrhi_container.py`, `mrhi_dxil.py`, `mrhi_msl.py`).
+and a source tree of Maul RHI at the version the build uses (`MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`), for its container tools (`tools/mrhi_container.py`, `mrhi_dxil.py`, `mrhi_msl.py`, `mrhi_inline.py`).
 
 ```sh
 git clone --depth 1 --branch v<version> https://github.com/Rawframe-Project/maul-rhi.git ../maul-rhi
@@ -45,6 +45,14 @@ Commit the sources, the containers and the stamps together, then run the GPU par
 ## Splicing
 
 A line `// include: PATH.wgsl` in a kernel is replaced by `rhi/kernels/PATH.wgsl` before naga reads it, each file once. `shared/` holds what several kernels splice (functions with no bindings); a kernel's own directory (`sim/`, `gas/`) holds the parts only it splices, cut at their top-level declarations so no file passes the family's length limit. `rhi/kernels/shared/marching_words.wgsl` is written by `tools/gen_marching_cubes.py`, not by hand.
+
+## Calls and loops on NVIDIA's Vulkan
+
+NVIDIA's Vulkan driver runs a kernel's function calls as calls, where DXC and Metal's compiler put them in their place. On an RTX 5080 a frame of 256 sheets of cloth took 29 ms with Vulkan and 2.8 with Direct3D 12 ([#472](https://github.com/Rawframe-Project/maul-vfx/issues/472)). A line `// inline: NAME, NAME` in a kernel's part names entry points, and the cook hands Vulkan's module to Maul RHI's `tools/mrhi_inline.py`, which puts every call of theirs in its place and takes the counter naga adds out of each of their loops that surely ends.
+
+- **Name only what gains, by a measurement.** Each named entry carries its own copy of all it calls, which adds megabytes to the container, and births of rigid bodies and hulls on a sphere got 22 and 28 % slower.
+- **Keep a loop's bound still.** Its counter goes only where the bound cannot change in the loop: a constant, a `let` from before the loop, a member of a uniform. `i <= n` keeps it, since `n` might be the largest number.
+- **Run the suites on the card again,** since the driver compiles other code. With the calls in place it gave a load the value from before a store of the same invocation to the same word, so a kernel named here keeps what it stores in a variable and does not read it back before a barrier, as `frameTarget` in `sim/units.wgsl` and `solvePair` in `sim/rigid_pair_solve.wgsl` do.
 
 ## Large arrays and pointers
 
