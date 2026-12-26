@@ -740,7 +740,7 @@ static void TestMacCormackAccuracy(void)
     // A Gaussian of density in a 2D gas of 64 by 16, carried 0.37 cells a
     // step to the right for 40 steps, no pressure: MacCormack's error from
     // the Gaussian moved 14.8 cells is at most half semi-Lagrangian's
-    // (0.62 against 1.49 seen; taking back the whole error, 2.6).
+    // (0.54 against 1.49 seen; taking back the whole error, 2.6).
     static float density[64 * 16];
     double errors[2];
     for (int32_t r = 0; r < 2; ++r)
