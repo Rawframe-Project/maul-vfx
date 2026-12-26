@@ -85,7 +85,7 @@ extern "C"
         mvfxLifeCurve radialSpeed;
         // Whether speed is limited: the speed above speedLimit (from 0) is
         // lost as 1 - e^(-limitDampen t), limitDampen above 0 and at most
-        // MVFX_MAX_DRAG a second, so the limit holds whatever the steps.
+        // MVFX_MAX_DRAG a second, t the step's length.
         bool limitSpeed;
         mvfxLifeCurve speedLimit;
         float limitDampen;

@@ -6,7 +6,7 @@ The CPU path is bit-exact: the same effects, seeds, inputs and sequence of step 
 
 Time is an integer count of ticks, 2^20 a second (`MVFX_TICKS_PER_SECOND`). A def's times (bursts, delays, durations, lifetimes) are rounded to ticks once, when the effect is compiled, and the simulation reasons in ticks from then on. A float of seconds summed step by step drifts; a tick count does not, so a burst every 0.1 s fires at the same tick on the thousandth loop as on the first.
 
-Each birth happens at its own tick, and an emitter's step reaches exactly the state that stepping one tick at a time would reach, each tick's deaths before its births. [simulation.md](simulation.md) shows how the step does that without walking the ticks. The consequence is that two steps of 1/60 s and one step of 1/30 s reach the same particles: the state does not depend on how time was split, only on the inputs between the steps.
+Each birth happens at its own tick, and an emitter's step brings exactly the births and deaths by age that stepping one tick at a time would bring, each tick's deaths before its births. [simulation.md](simulation.md) shows how the step does that without walking the ticks. The consequence is that two steps of 1/60 s and one step of 1/30 s hold the same particles, born and dead at the same ticks. Where the particles are may differ ([below](#what-a-steps-length-changes)).
 
 ## Random numbers by coordinates
 
@@ -30,15 +30,29 @@ The library starts no thread. A context's step hands its instances to the host's
 
 Instance origins are `double`. A world-space emitter stores its particles as `float` offsets from an anchor near its instance. When the instance has gone `MVFX_REBASE_DISTANCE` from the anchor, the step moves the anchor to it and shifts every offset once. Output writes places relative to the view's eye. The precision of a particle therefore does not depend on how far from the world's origin it plays, and the anchor's moves are part of the deterministic state.
 
-## State a step's length shows in
+## What a step's length changes
 
-Two states follow the sequence of steps rather than the time alone, by design. A cover's cells grow in the step its body outgrows them and shrink only once the body fits four fifths of the next smaller size, so that a body swaying about a size keeps its map still: cut into other steps, the same time may hold another size for a while. A stop that clears and a restart forget the size. And gases and water step once for each step of the context, in substeps that depend on its length.
+The same steps give the same bits. When the same time is cut into other steps, one rule says what changes: **what is counted in ticks does not, and whatever is asked once a step does.**
+
+Counted in ticks are the births an emitter's rate and bursts owe, lifetimes, deaths by age, the random draws of each particle and all that follows its age, such as colors over life. The motion under a constant gravity and drag is solved exactly over any step, so it changes by rounding alone: after a fall of 7.7 units, 30 and 1,024 steps a second ended 2e-5 units apart.
+
+Everything else asks something once a step and holds the answer over it, or acts once a step, so its result depends on the steps' lengths. For example:
+
+- **Forces that vary,** in space or in time (a turbulence, a field, an attractor, a strength on a curve, the host's wind), are taken at the step's start. Under a turbulence of strength 20, 30 and 1,024 steps a second were 0.03 units apart after half a second and 1.6 after a second and a half.
+- **Velocity modules** act once a step, the speed limit before the motion and the others after it: a falling particle with a speed limit settles at a speed that depends on the step.
+- **Particles that act on each other** (steering, pair forces, contacts) find each other once a step.
+- **A bounce** turns the velocity at the step's end, so a long step throws a particle back too fast: dropped from 1 unit at a restitution of 1, it comes back to 1.14 at 30 steps a second and to 1.006 at 1,024 ([#488](https://github.com/Rawframe-Project/maul-vfx/issues/488)).
+- **Solvers** (units, rigid bodies, liquids, gases, water) cut each step into substeps of their own.
+
+What hangs on where a particle is follows it: a death by a contact or a kill rule, a birth from such an event or by distance on a way that turns. A small difference can also grow, in a turbulence or over several bounces off a curved surface, whatever the solver. So a program that needs two machines to agree gives them the same steps, not only the same time.
+
+A cover shows the sequence of steps by design. Its cells grow in the step its body outgrows them and shrink only once the body fits four fifths of the next smaller size, so that a body swaying about a size keeps its map still: cut into other steps, the same time may hold another size for a while. A stop that clears and a restart forget the size.
 
 ## What proves it
 
 - `test/test_golden.c` steps a scene (`test/vfx_scene.h`: endless, looping and mesh emitters over seven instances, full and churning pools, rigid particles, gases and liquids) and hashes the whole state (through `mvfxTestHashInstance` in `src/test_hooks.h`) and every output after every step against committed values. Every CI platform runs it; a hash that differs anywhere fails. A change meant to change results updates the values and says so in the changelog; from 1.0.0 no patch release holds one ([release.md](../operations/release.md)). The scene runs a second time through effect files, to the same hashes.
 - `test/test_twins.c` steps the same scene serially and through a task system that cuts every step into random ranges run in a shuffled order on four threads, and compares the states after every step, under ThreadSanitizer in CI.
-- Each module's tests compare a step split into pieces with the step whole.
+- The tests of births, lifetimes and plain motion compare a step split into pieces with the step whole.
 
 ## What breaks it
 

@@ -4,7 +4,7 @@ A C library that simulates visual effects (particles, ribbons, ropes, cloth, gas
 
 It never compromises on:
 
-1. **The same bits everywhere.** The CPU path gives the same bits on every platform, compiler and thread count, whatever length the steps have ([determinism.md](docs/internals/determinism.md)).
+1. **The same bits everywhere.** The CPU path gives the same bits for the same steps on every platform, compiler and thread count; what another length of the steps changes is in [determinism.md](docs/internals/determinism.md).
 2. **No allocation after creation.** What a capacity refuses is counted, never dropped silently.
 3. **Threads are the host's,** and the split never changes a result.
 4. **Hostile input.** Effect files and arguments are refused with a status in every build.

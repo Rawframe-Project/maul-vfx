@@ -20,7 +20,7 @@ An emitter spawns particles and decides how they live. Start from `mvfxDefaultEm
 
 ## Motion and forces
 
-`motion` sets a constant `gravity` (in the world's or the emitter's space), linear `drag`, an optional per-particle drag scale and angular drag. The integrator moves particles exactly under constant acceleration and drag over each step, so a particle lands at the same place whatever the step length. Each step then holds a moved particle's speed within `MVFX_MAX_SPEED` (1e9 of the emitter's units a second, times the instance's scale for a world-space emitter), scaling a faster velocity down to it so its heading is kept, so forces and an inherited instance velocity build a speed up only to there. A rigid body's speed is held the same way at the end of its step, and a gas's velocity at each face ([gases](fluids.md#gases)). Units and a particle liquid keep their velocities apart.
+`motion` sets a constant `gravity` (in the world's or the emitter's space), linear `drag`, an optional per-particle drag scale and angular drag. The integrator moves particles exactly under constant acceleration and drag over each step, so a particle that meets nothing, feels no other force and has no velocity modules lands at the same place whatever the step length, but for rounding. Each step then holds a moved particle's speed within `MVFX_MAX_SPEED` (1e9 of the emitter's units a second, times the instance's scale for a world-space emitter), scaling a faster velocity down to it so its heading is kept, so forces and an inherited instance velocity build a speed up only to there. A rigid body's speed is held the same way at the end of its step, and a gas's velocity at each face ([gases](fluids.md#gases)). Units and a particle liquid keep their velocities apart.
 
 `forces` apply in order: a constant acceleration, wind (drag toward a wind velocity), an attractor (with a kill radius), a vortex, curl-noise turbulence, a vector field sampled from one of the context's grids, a gas's velocity, or the host's wind. Each may fall off with distance within a sphere, a tube, a cone or a turned box (its weight falling from its center toward its faces).
 
@@ -28,7 +28,7 @@ A host wind (`mvfx_forceHostWind`) is a wind whose velocity is not in the effect
 
 A force's `strength` is a scalar source as well, but it is resolved per instance per step, not per particle, and never stored. A range draws once per instance and force, from the instance's seed and the force's index, and stays the same for every step. A curve reads the emitter's loop age at the step's start (its seconds since it began without a duration; a gas's force reads the instance's seconds). A parameter reads the instance's value at each step, so `mvfxInstance_SetParameter` changes the strength from the next step on. Turbulence is analytic, or baked into a periodic grid by `mvfxBakeCurlNoise` and read as a vector field, which is cheaper for many particles.
 
-`velocityModules` act on top of the motion: scale a particle's own motion over life, add a velocity, orbit about an axis, move away from or toward a point, and limit the speed with a smooth loss that holds whatever the steps.
+`velocityModules` act on top of the motion: scale a particle's own motion over life, add a velocity, orbit about an axis, move away from or toward a point, and limit the speed with a smooth loss. They act once a step, so where a force works against them, such as gravity against a speed limit, the speed a particle settles at depends on the step's length.
 
 ## Values over life
 
