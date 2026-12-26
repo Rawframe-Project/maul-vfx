@@ -8,11 +8,52 @@ simulation's results.
 
 ## [0.25.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.0...v0.25.1) (2026-12-26)
 
+**Rigid hulls that lie on a box take Direct3D 12 a sixth of the time:** 32,768
+of them take an RTX 5080 4.4 ms a frame, where they took 28. Boxes, capsules
+and hulls on a plane or a box gain another 15 to 20 % with Direct3D 12.
 
-### Changed
+Nothing in the API, the effect files or the tolerances changes, and Maul RHI
+stays at 0.47.0. A pipeline cache that your program kept is still taken, but
+the simulation's kernels are compiled again on the first start.
 
-* **kernels:** keep a body's contacts in one list of the invocation ([#477](https://github.com/Rawframe-Project/maul-vfx/issues/477)) ([fc6c5d1](https://github.com/Rawframe-Project/maul-vfx/commit/fc6c5d10eae66230dc9a908f0fc938ce41786914))
-* **kernels:** keep the depth search's polytope in one function ([#475](https://github.com/Rawframe-Project/maul-vfx/issues/475)) ([5528117](https://github.com/Rawframe-Project/maul-vfx/commit/5528117f7b532118090a964a4c891a968b98b00d))
+### Faster
+
+- **Hulls against a box or a sphere**
+  ([#475](https://github.com/Rawframe-Project/maul-vfx/pull/475)). The search
+  for how deep two shapes overlap handed a large table from function to
+  function, and with Direct3D 12 each call copied it. With Vulkan hulls on a
+  box take 6.6 ms, where 0.25.0 took 6.8.
+- **Rigid bodies on a plane or a box**
+  ([#477](https://github.com/Rawframe-Project/maul-vfx/pull/477)), for the
+  same reason. The mean of 131,072 of them on an RTX 5080 with Direct3D 12,
+  ms a frame, three rounds that agree within 4 %:
+
+  | Bodies | 0.25.0 with #475 | 0.25.1 |
+  |---|---|---|
+  | boxes on a box | 5.4 | 4.3 |
+  | capsules on a box | 4.0 | 3.4 |
+  | hulls on a plane | 4.9 | 4.1 |
+
+  With Vulkan capsules gain 8 %. Rigid births, and bodies that meet each
+  other, take what they took.
+
+### Results
+
+The CPU path gives the same bits. On the GPU **NVIDIA's Vulkan driver** rounds
+a few scenes otherwise than with 0.25.0, though their code did not change:
+capsules, and boxes and hulls on height fields and distance grids. The
+differences stay within the tolerances. From 0.24.0 to 0.25.0 the same had
+happened, and those notes did not say so
+([#475](https://github.com/Rawframe-Project/maul-vfx/pull/475)). Direct3D 12
+and Metal gave the numbers of 0.25.0 in every scene compared.
+
+### Known
+
+- **Cloth is far slower with Vulkan than with Direct3D 12** on an RTX 5080, 29
+  against 2.8 ms for 256 sheets. The cause is found: that driver runs a
+  kernel's function calls as calls. The mend needs the next release of
+  Maul RHI's shader tools
+  ([#472](https://github.com/Rawframe-Project/maul-vfx/issues/472)).
 
 ## [0.25.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.24.0...v0.25.0) (2026-12-25)
 
