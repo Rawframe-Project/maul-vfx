@@ -236,5 +236,8 @@ mvfxResult mvfxAddKernelNeeds(const mvfxContext* context, mvfxEffectId effect,
             MarkWater(needs, &view);
         }
     }
+    // The host may ask for the map of a cover no emitter is in.
+    needs[mvfx_kernelCoverMap] =
+        needs[mvfx_kernelCoverMap] || mvfxEffect_GetCoverCount(context, effect) > 0;
     return result == mvfx_errorInvalid ? mvfx_success : result;
 }

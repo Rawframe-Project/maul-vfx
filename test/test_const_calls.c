@@ -267,6 +267,7 @@ static void TestConstCallsRunNoHostCode(void)
             "mvfxEffect_GetEmitterView");
     ANSWERS(mvfxInstance_GetEmitterMesh(c, i, 0, &meshView) == mvfx_success,
             "mvfxInstance_GetEmitterMesh");
+    ANSWERS(mvfxEffect_GetCoverCount(c, s.effect) == 1, "mvfxEffect_GetCoverCount");
     mvfxGasView gasView;
     ANSWERS(mvfxEffect_GetGasView(c, s.effect, 0, &gasView) == mvfx_success,
             "mvfxEffect_GetGasView");

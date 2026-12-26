@@ -475,8 +475,39 @@ static void CompareCovers(Gpu* gpu, mvfxGpu* kernels, bool split)
     mvfxDestroyContext(RunContext());
 }
 
+// The map of the one cover of an effect whose emitter is in none: that of no
+// body, in a step's own frame and in one after it.
+static void MapEmptyCover(Gpu* gpu, mvfxGpu* kernels)
+{
+    mvfxEmitterDef emitter = Hosted(4, mvfx_spaceWorld, 0.0f);
+    emitter.cover.covers = 0;
+    mvfxCoverDef cover = mvfxDefaultCoverDef();
+    mvfxEffectId effect = {0};
+    mvfxGpuSim* sim = OpenRun(
+        kernels, &(Run){.emitters = &emitter, .emitterCount = 1, .covers = &cover, .coverCount = 1},
+        &effect);
+    mrhiBufferDef buffer = mrhiDefaultBufferDef();
+    buffer.usage = mrhi_bufferStorage | mrhi_bufferCopySource;
+    buffer.size = CELLS_AT + 4 * CELLS;
+    bool same = sim != NULL && mrhiCreateBuffer(gpu->device, &buffer, &s_cells) == mrhi_success;
+    buffer.size = ENTRY_AT + MVFX_GPU_COVER_ENTRY_BYTES;
+    same = same && mrhiCreateBuffer(gpu->device, &buffer, &s_entries) == mrhi_success;
+    static const double origin[3] = {0};
+    for (int32_t s = 0; same && s < 2; ++s)
+    {
+        same = mvfxContext_StepTicks(RunContext(), StepTicks()) == mvfx_success &&
+               StepAndMap(gpu, sim, 0, origin, s == 0);
+    }
+    CHECK(same && s_worstGround == 0.0, "the map of a cover no emitter is in");
+    (void)mrhiDestroyBuffer(gpu->device, s_cells);
+    (void)mrhiDestroyBuffer(gpu->device, s_entries);
+    mvfxDestroyGpuSim(sim);
+    mvfxDestroyContext(RunContext());
+}
+
 static void TestCovers(Gpu* gpu, mvfxGpu* kernels)
 {
+    MapEmptyCover(gpu, kernels);
     CompareCovers(gpu, kernels, false);
     CompareCovers(gpu, kernels, true);
 }
