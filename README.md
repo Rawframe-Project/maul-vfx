@@ -74,9 +74,9 @@ The same effects run in compute kernels on Vulkan, Direct3D 12, Metal and WebGPU
 
 ## How fast is it?
 
-<img src="docs/media/benchmark.svg" width="100%" alt="Nanoseconds per particle and step on the processor. Moving particles: Maul VFX 5.7, Effekseer 168, a plain loop 2.3. And writing them out: 20.9, 299 and 12.5. And a floor to hit: 30.9, 313 and 15.">
+<img src="docs/media/benchmark.svg" width="100%" alt="Nanoseconds per particle and step on the processor. Moving particles and writing them out: Maul VFX 20.9, Effekseer 299, a plain loop 12.5. The same with a floor to hit: 30.9, 313 and 15.">
 
-The same emitter with about 100,000 particles alive, against Effekseer 1808 and against a bare loop a program might write for itself. Measured by the project on a Ryzen 9 9950X. The loop is about twice as fast: that is the price of exact results, checks and features. On a graphics card Effekseer's whole frame is faster up to 100,000 particles, and Maul VFX is faster at a million. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
+The same emitter with about 100,000 particles alive, against [Effekseer 1808](https://github.com/effekseer/Effekseer/tree/1808) and against a bare loop a program might write for itself. All three move the particles and write the same 24 bytes for each. Measured by the project on a Ryzen 9 9950X, on Linux. The loop is up to about twice as fast: that is the price of exact results, checks and features. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
 
 ## Maul VFX or Effekseer?
 
