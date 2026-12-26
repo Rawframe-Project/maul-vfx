@@ -2888,10 +2888,10 @@ static void Animate(const mvfxGridDef* def)
 
 mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
 {
-    if (run->emitterCount < 1 || run->emitterCount > RUN_EMITTERS)
+    if (run->emitterCount < 0 || run->emitterCount > RUN_EMITTERS)
     {
         // Past the harness's tables.
-        printf("FAIL: a run of %d emitters (1 to %d)\n", run->emitterCount, RUN_EMITTERS);
+        printf("FAIL: a run of %d emitters (0 to %d)\n", run->emitterCount, RUN_EMITTERS);
         exit(1);
     }
     mvfxContextDef contextDef = mvfxDefaultContextDef();
