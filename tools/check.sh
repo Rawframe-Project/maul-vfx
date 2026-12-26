@@ -123,7 +123,7 @@ tidy() { # files
     local build filter
     for build in Release Debug; do
         configure "tidy-$build" -DCMAKE_C_COMPILER=clang-20 -DCMAKE_BUILD_TYPE=$build \
-            -DMAUL_VFX_RHI=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            -DMAUL_VFX_RHI=ON -DMAUL_VFX_KERNEL_BYTES=64 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
         # rhi/src/kernels.c includes the containers' arrays the build writes.
         build "tidy-$build" --target mvfx-rhi-kernels
         filter=$("$root/tools/tidy_filter.sh" "$out/check-tidy-$build" rhi)
@@ -161,13 +161,12 @@ if [ "$tier" = quick ] || [ "$tier" = changed ]; then
         clang-format --dry-run -Werror "${present[@]}"
     fi
     [ "$tier" = changed ] || exit 0
-    # The library sources changed, as the pr tier reads them (the kernel
-    # table left to the full tier); all of them when a library header
-    # changed, which reaches sources that did not.
+    # The library sources changed; all of them when a library header changed,
+    # which reaches sources that did not.
     tidy_files=()
     headers=0
     for f in "${changed[@]}"; do
-        if [[ -f "$f" && "$f" =~ ^(src|rhi/src)/[^/]+\.c$ && "$f" != rhi/src/kernels.c ]]; then
+        if [[ -f "$f" && "$f" =~ ^(src|rhi/src)/[^/]+\.c$ ]]; then
             tidy_files+=("$f")
         fi
         if [[ "$f" =~ ^(rhi/)?(src|include)/.+\.h$ ]]; then
@@ -175,12 +174,7 @@ if [ "$tier" = quick ] || [ "$tier" = changed ]; then
         fi
     done
     if [ $headers -eq 1 ]; then
-        tidy_files=()
-        for f in src/*.c rhi/src/*.c; do
-            if [[ "$f" != rhi/src/kernels.c ]]; then
-                tidy_files+=("$f")
-            fi
-        done
+        tidy_files=(src/*.c rhi/src/*.c)
     fi
     if [ $headers -eq 1 ]; then
         step "clang-tidy on all ${#tidy_files[@]} library files, a library header changed"
@@ -208,13 +202,7 @@ files=$(all_c_files)
 echo "$files" | xargs -P "$jobs" -n 32 clang-format --dry-run -Werror
 
 step "clang-tidy"
-# rhi/src/kernels.c includes 70 MB of kernel containers and takes clang-tidy
-# over three minutes, so only the full tier reads it.
-tidy_files=(src/*.c rhi/src/*.c)
-if [ "$tier" = pr ]; then
-    mapfile -t tidy_files < <(printf '%s\n' "${tidy_files[@]}" | grep -vx rhi/src/kernels.c)
-fi
-tidy "${tidy_files[@]}"
+tidy src/*.c rhi/src/*.c
 
 step "no stack frame over 64 KB, unoptimized"
 # Optimized builds fold the temporaries that an unoptimized one keeps on

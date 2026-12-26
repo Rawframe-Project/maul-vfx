@@ -42,7 +42,12 @@ target_include_directories(maul-vfx-rhi PUBLIC
 # The kernel containers are committed as bytes, FOLDER/NAME.container
 # (tools/gen_kernels.py), and the build writes each into the C array
 # kernels/NAME_container.h under MVFX_KERNEL_HEADERS, which the sources
-# include. The target TARGET writes a folder's arrays.
+# include. The target TARGET writes a folder's arrays. clang-tidy reads the
+# code and runs nothing, so its trees set MAUL_VFX_KERNEL_BYTES and get the
+# first bytes alone: over all 70 MB of rows it took many minutes.
+set(MAUL_VFX_KERNEL_BYTES "" CACHE STRING
+    "The most bytes of each kernel to write, for a build that is read and never run")
+mark_as_advanced(MAUL_VFX_KERNEL_BYTES)
 set(MVFX_KERNEL_HEADERS "${PROJECT_BINARY_DIR}/mvfx-kernels")
 function(mvfx_kernel_containers target folder)
     file(GLOB containers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/${folder}/*.container")
@@ -52,7 +57,8 @@ function(mvfx_kernel_containers target folder)
         set(header "${MVFX_KERNEL_HEADERS}/kernels/${name}_container.h")
         add_custom_command(OUTPUT "${header}"
             COMMAND "${CMAKE_COMMAND}" -DNAME=${name} -DFOLDER=${folder} "-DIN=${container}"
-                    "-DOUT=${header}" -P "${PROJECT_SOURCE_DIR}/cmake/KernelContainer.cmake"
+                    "-DOUT=${header}" "-DMOST=${MAUL_VFX_KERNEL_BYTES}"
+                    -P "${PROJECT_SOURCE_DIR}/cmake/KernelContainer.cmake"
             DEPENDS "${container}" "${PROJECT_SOURCE_DIR}/cmake/KernelContainer.cmake"
             COMMENT "Writing kernels/${name}_container.h"
             VERBATIM)
