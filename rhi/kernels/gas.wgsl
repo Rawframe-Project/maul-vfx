@@ -605,6 +605,23 @@ fn sampleRange(start: u32, axis: u32, p: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(sum, least, most);
 }
 
+// A corrected value held to the range of the points its plain one was
+// sampled from (sampleRange's), falling back past an end, as the core's
+// HoldToRange.
+fn holdToRange(sharp: f32, plain: vec3<f32>) -> f32 {
+    let below = sharp < plain.y;
+    let past = select(sharp - plain.z, plain.y - sharp, below);
+    if (past <= 0.0) {
+        return sharp;
+    }
+    let end = select(plain.z, plain.y, below);
+    let width = plain.z - plain.y;
+    if (past < width) {
+        return end + (plain.x - end) * (past / width);
+    }
+    return plain.x;
+}
+
 // The point i of an array along axis, traced to back, carried by stage
 // root.word from the current buffer's array (starting at origin) into the
 // other's (at into), MacCormack's trace ahead into the work's float work
@@ -622,12 +639,11 @@ fn carryPoint(axis: u32, back: vec3<f32>, i: u32, origin: u32, into: u32, work: 
             fields[work] = sampleAt(into, axis, back);
         }
         default: {
-            // Half the error taken back, the plain value kept where the
-            // result leaves the points sampled from.
+            // Half the error taken back, the result held to the range of
+            // the points sampled from.
             let plain = sampleRange(origin, axis, back);
             let sharp = plain.x + 0.5 * (fields[origin + i] - fields[work]);
-            let within = sharp >= plain.y && sharp <= plain.z;
-            fields[into + i] = keep * select(plain.x, sharp, within);
+            fields[into + i] = keep * holdToRange(sharp, plain);
         }
     }
 }
