@@ -6,6 +6,29 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.26.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.1...v0.26.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part builds with Maul RHI 0.49.1, where 0.25.1 took 0.47.0. A program that brings Maul RHI itself installs 0.49.1, compiles against it again and hands the GPU part devices of it. Containers it cooked for 0.47.0 load as they are, and drivers of Maul RHI built outside its tree stay at version 31 of the driver interface. Read Maul RHI's notes of 0.48.0, 0.49.0 and 0.49.1: on Metal pictures overlap again, times read from GPU queries are right on AMD cards with Vulkan, transfer passes run where their copies are used, and a WebAssembly program should mind its stack. A pipeline cache that a program kept is refused once and made anew.
+* **gas:** a gas with `mvfx_gasMacCormack` moves otherwise, on the CPU path and on the GPU: sharper, with peaks that stay higher (0.96 where they were 0.88 in a test). The default, semi-Lagrangian, keeps its bits on the CPU path, and effect files, the API and the tolerances stay. Look again at effects tuned with it, and take recorded states and hashes of such a gas anew. A program that steps it on two machines needs the same version on both.
+* **kernels:** the GPU part builds with Maul RHI 0.49.0, where it took 0.47.0. A program that brings Maul RHI itself installs 0.49.0, compiles against it again and hands the GPU part devices of it. Containers it cooked for 0.47.0 load as they are, and drivers of Maul RHI built outside its tree stay at version 31 of the driver interface. Read Maul RHI's notes of 0.48.0 and 0.49.0: on Metal pictures overlap again, transfer passes run where their copies are used, and a WebAssembly program should mind its stack. A pipeline cache that a program kept is refused once and made anew.
+
+### Added
+
+* **gas:** hold MacCormack's correction to its range without a cut ([#480](https://github.com/Rawframe-Project/maul-vfx/issues/480)) ([ed66baf](https://github.com/Rawframe-Project/maul-vfx/commit/ed66baf4ee57c21fb89e015cc9cb559fdd581f89)), refs [#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)
+
+
+### Changed
+
+* **kernels:** inline six kernels for Vulkan, with Maul RHI 0.49.0 ([#479](https://github.com/Rawframe-Project/maul-vfx/issues/479)) ([067014a](https://github.com/Rawframe-Project/maul-vfx/commit/067014a3f3c4f06efa34bfaf0d124451e57a5395))
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.49.1 and inline only two kernels ([#482](https://github.com/Rawframe-Project/maul-vfx/issues/482)) ([6d91e0c](https://github.com/Rawframe-Project/maul-vfx/commit/6d91e0c25992c68f13e8cb8d5805516358d4b56b))
+
 ## [0.25.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.0...v0.25.1) (2026-12-26)
 
 **Rigid hulls that lie on a box take Direct3D 12 a sixth of the time:** 32,768
