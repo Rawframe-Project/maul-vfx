@@ -35,6 +35,7 @@ const GAS_LIFTS: u32 = 14u;
 const LENGTHS: u32 = 15u;
 const CELLS: u32 = 16u;
 const HELD_MIDDLES: u32 = 17u;
+const ROOTS: u32 = 18u;
 
 // What is checked; the first significand of reciprocals; the elements;
 // the workgroups dispatched.
@@ -49,9 +50,23 @@ var<immediate> root: Root;
 
 @group(0) @binding(0) var<storage, read_write> words: array<u32>;
 
+// A division and a square root as tools/gen_kernels.py makes them exact,
+// a number's and a vector's.
+// exact: divided, dividedAll, rootOf
+fn divided(a: f32, b: f32) -> f32 {
+    return a / b;
+}
+fn dividedAll(a: vec3<f32>, b: f32) -> vec3<f32> {
+    return a / b;
+}
+fn rootOf(x: f32) -> f32 {
+    return sqrt(x);
+}
+
 // Reciprocals: 1 over each significand of [1, 2) from first, its bits
-// out. Quotients: in a and b, out a / b. Conversions: in a 64-bit count,
-// out its binary32. Life ticks: in an inverse life, out the ticks it
+// out. Quotients: in a and b, out a / b by divide, then by `/`, a below 0
+// for an odd element (0 where a vector's gives another). Conversions: in a
+// 64-bit count, out its binary32. Life ticks: in an inverse life, out the ticks it
 // lives (two words), the search started as many values a count rounds to
 // from its estimate as the second in-word says (signed). Sums: in two 32-bit halves of 64-bit numbers a (low
 // words) and b (high words) as a = (w0, w2), b = (w1, w3); out a + b in
@@ -79,7 +94,7 @@ var<immediate> root: Root;
 // (w0 to w2), out its length in w3. Cells (shared/cell_floor.wgsl): in a
 // place (w0) and a cell's inverse (w1), out the cell in w2. Held middles
 // (shared/held_middle.wgsl): in three moments, largest first (w0 to w2),
-// out the held middle in w3.
+// out the held middle in w3. Roots: in a number (w0), out its root in w1.
 @compute @workgroup_size(64, 1, 1)
 fn check(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var e = id.x; e < root.count; e += root.groups * 64u) {
@@ -92,6 +107,15 @@ fn check(@builtin(global_invocation_id) id: vec3<u32>) {
             case QUOTIENTS: {
                 words[w + 2u] = bitcast<u32>(divide(bitcast<f32>(words[w]),
                                                     bitcast<f32>(words[w + 1u])));
+                let b = bitcast<f32>(words[w + 1u]);
+                let a = select(1.0, -1.0, (e & 1u) == 1u) * bitcast<f32>(words[w]);
+                let alone = divided(a, b);
+                let three = dividedAll(vec3<f32>(a, b, a), b);
+                let same = alone == three.x && three.y == 1.0 && alone == three.z;
+                words[w + 3u] = select(0u, bitcast<u32>(alone), same);
+            }
+            case ROOTS: {
+                words[w + 1u] = bitcast<u32>(rootOf(bitcast<f32>(words[w])));
             }
             case CONVERSIONS: {
                 words[w + 2u] = bitcast<u32>(nearestFloat(words[w], words[w + 1u]));

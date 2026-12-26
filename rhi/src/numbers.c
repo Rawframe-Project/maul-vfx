@@ -115,10 +115,10 @@ static float SharedDrag(const mvfxEmitterView* view, const mvfxEmitterPlan* plan
 }
 
 // A field's 108 words: its map's turn; its octaves and seed; its scale
-// and the octaves' gain; its scroll; the octaves' frequencies (8), cells
-// (8 of 4 words) and fractions (8 of 4); a vector field's or a gas's box
-// (origin, size, turn), its grid (first word, size: a gas's faces and
-// cells) and the grid's format and border.
+// and the octaves' gain; what a second adds to a place, its scroll
+// turned about; the octaves' frequencies (8), cells (8 of 4 words) and
+// fractions (8 of 4); a vector field's or a gas's box (origin, size,
+// turn) and its grid (first word, size: a gas's faces and cells; format, border).
 static void Field(const mvfxPlannedForce* force, const uint32_t grid[5], uint32_t* words)
 {
     memcpy(words, force->rotation, 4 * sizeof(float));

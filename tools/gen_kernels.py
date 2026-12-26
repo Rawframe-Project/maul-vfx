@@ -111,7 +111,17 @@ ARITHMETIC = {127, 129, 131, 133, 136, 140, 141, 142, 143, 144, 145, 146, 147, 1
 # and the annotations, in that order; decorations join the annotations.
 HEADER = {2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 15, 16, 17, 71, 72, 73, 74, 75, 317, 330, 331, 332,
           5632, 5633}
-SPIRV_PASS = "no-contraction,layouts,inline"
+
+# Nor does Vulkan round a division or a square root correctly, and
+# NVIDIA's driver leaves many a unit in the last place off (#429). Where
+# such a unit decides something, a kernel says so in a line
+#   // exact: NAME, NAME
+# or "// exact: every function", and in the same two forms each float
+# division and Sqrt of those functions is a call of the exact ones in
+# shared/device_exact.wgsl. Only there: each call is some forty
+# instructions more, and a driver compiles every one in its place. The
+# stamp records that file's digest.
+EXACT = "// exact: "
 
 # NVIDIA's and AMD's Vulkan drivers run a kernel's function calls as calls: a
 # frame of cloth took an RTX 5080 29 ms with Vulkan and 2.8 with Direct3D 12
@@ -125,17 +135,116 @@ SPIRV_PASS = "no-contraction,layouts,inline"
 # named one carries its own copy of all it calls, and AMD's driver takes up to
 # five times as long to compile it.
 INLINE = "// inline: "
+EVERY = "every function"
+EXACT_SOURCE = os.path.join(KERNELS, "shared", "device_exact.wgsl")
+QUOTIENT, ROOT_OF = "deviceQuotient", "deviceRoot"
+# The debug instructions naga -g writes, whose names the pass reads and
+# then leaves out: OpSourceContinued, OpSource, OpSourceExtension, OpName,
+# OpMemberName, OpString, OpLine, OpNoLine, OpModuleProcessed.
+DEBUG = {2, 3, 4, 5, 6, 7, 8, 317, 330}
+OP_NAME, EXT_INST_IMPORT, EXT_INST, TYPE_FLOAT, TYPE_VECTOR = 5, 11, 12, 22, 23
+CONSTANT, CONSTANT_COMPOSITE, FUNCTION, FUNCTION_CALL = 43, 44, 54, 57
+CONSTRUCT, EXTRACT, DIVIDE, GLSL_SQRT = 80, 81, 136, 31
+
+
+def spirv_pass():
+    """What the stamps record of the passes over the SPIR-V."""
+    with open(EXACT_SOURCE, "rb") as file:
+        digest = hashlib.sha256(file.read()).hexdigest()
+    return f"no-contraction,exact:{digest[:16]},layouts,inline"
+
+
+def named(text, mark):
+    """The names the lines of a kernel's text that start with mark list."""
+    return {word.strip() for line in text.split("\n") if line.startswith(mark)
+            for word in line[len(mark):].split(",")}
 
 
 def inlined_entries(name, text):
     """The entry points a kernel's text wants without calls."""
-    wanted = sorted({word.strip() for line in text.split("\n") if line.startswith(INLINE)
-                     for word in line[len(INLINE):].split(",")})
+    wanted = sorted(named(text, INLINE))
     missing = [word for word in wanted
                if not re.search(rf"^@compute [^\n]*\nfn {word}\(", text, re.M)]
     if missing:
         sys.exit(f"{name}.wgsl wants entry points inlined it does not have: {', '.join(missing)}")
     return wanted
+
+
+def exact_functions(name, text):
+    """The functions a kernel's text wants exact: a set of names, EVERY,
+    or none."""
+    wanted = named(text, EXACT)
+    if EVERY in wanted:
+        return EVERY
+    missing = [word for word in sorted(wanted) if not re.search(rf"^fn {word}\(", text, re.M)]
+    if missing:
+        sys.exit(f"{name}.wgsl wants exact functions it does not have: {', '.join(missing)}")
+    return wanted
+
+
+def instructions_of(words):
+    """A module's instructions after its header: each one's opcode and its
+    words."""
+    out, at = [], 5
+    while at < len(words):
+        count = words[at] >> 16
+        if count == 0 or at + count > len(words):
+            sys.exit("naga wrote a SPIR-V instruction past the module's end")
+        out.append((words[at] & 0xFFFF, words[at:at + count]))
+        at += count
+    return out
+
+
+def exact_divisions(name, data, wanted):
+    """A SPIR-V module with its debug instructions, compiled behind
+    device_exact.wgsl: without them, and with every float division and Sqrt
+    of the wanted functions a call of that file's, a vector's a call for
+    each component. A division by a power of two is exact as it is."""
+    words = [int.from_bytes(data[i:i + 4], "little") for i in range(0, len(data), 4)]
+    module = instructions_of(words)
+    names = {i[1]: b"".join(w.to_bytes(4, "little") for w in i[2:]).split(b"\0")[0].decode()
+             for op, i in module if op == OP_NAME}
+    functions = {names.get(i[2]): i[2] for op, i in module if op == FUNCTION}
+    floats = {i[1] for op, i in module if op == TYPE_FLOAT and i[2] == 32}
+    vectors = {i[1]: i[3] for op, i in module if op == TYPE_VECTOR and i[2] in floats}
+    glsl = {i[1] for op, i in module if op == EXT_INST_IMPORT}
+    powers = {i[2] for op, i in module
+              if op == CONSTANT and i[1] in floats and i[3] & 0x007FFFFF == 0}
+    powers |= {i[2] for op, i in module if op == CONSTANT_COMPOSITE and powers.issuperset(i[3:])}
+    lost = {QUOTIENT, ROOT_OF} | (set() if wanted == EVERY else wanted)
+    lost -= set(functions)
+    if lost:
+        sys.exit(f"{name}: naga's SPIR-V names no function {', '.join(sorted(lost))}")
+    out, bound, inside = words[:5], words[3], None
+    for op, i in module:
+        if op in DEBUG:
+            continue
+        inside = names.get(i[2]) if op == FUNCTION else inside
+        chosen = (inside not in (None, QUOTIENT, ROOT_OF) and
+                  (wanted == EVERY or inside in wanted))
+        divides = chosen and op == DIVIDE and i[4] not in powers
+        roots = chosen and op == EXT_INST and i[3] in glsl and i[4] == GLSL_SQRT
+        if not (divides or roots):
+            out += i
+            continue
+        called = functions[QUOTIENT if divides else ROOT_OF]
+        given = i[3:5] if divides else i[5:6]
+        if i[1] in floats:
+            out += [(4 + len(given)) << 16 | FUNCTION_CALL, i[1], i[2], called, *given]
+            continue
+        scalar, parts = next(iter(floats)), []
+        for component in range(vectors[i[1]]):
+            taken = []
+            for value in given:
+                out += [5 << 16 | EXTRACT, scalar, bound, value, component]
+                taken.append(bound)
+                bound += 1
+            out += [(4 + len(taken)) << 16 | FUNCTION_CALL, scalar, bound, called, *taken]
+            parts.append(bound)
+            bound += 1
+        out += [(3 + len(parts)) << 16 | CONSTRUCT, i[1], i[2], *parts]
+    out[3] = bound
+    return b"".join(word.to_bytes(4, "little") for word in out)
 
 
 def no_contraction(data):
@@ -193,7 +302,18 @@ def build(work, tools, name):
     # range, so a kernel's result is defined for any input on every driver.
     run("naga", "--index-bounds-check-policy", "Restrict", source, module)
     with open(module, "rb") as file:
-        words = no_contraction(file.read())
+        words = file.read()
+    wanted = exact_functions(name, text)
+    if wanted:
+        exact = os.path.join(work, f"{name}.exact.wgsl")
+        with open(EXACT_SOURCE, encoding="utf-8") as file:
+            behind = file.read()
+        with open(exact, "w", encoding="utf-8", newline="\n") as file:
+            file.write(behind + text)
+        run("naga", "-g", "--index-bounds-check-policy", "Restrict", exact, precise)
+        with open(precise, "rb") as file:
+            words = exact_divisions(name, file.read(), wanted)
+    words = no_contraction(words)
     with open(precise, "wb") as file:
         file.write(words)
     without_layouts(tools, module)
@@ -305,7 +425,7 @@ def write_stamp(directory, names, cooked, release, flags):
         "# container's SHA-256.",
         f"maul-rhi {release}",
         f"dxc-flags {' '.join(flags)}",
-        f"spirv-pass {SPIRV_PASS}",
+        f"spirv-pass {spirv_pass()}",
     ]
     for name in sorted(names):
         data = committed(name) if name in cooked else None
@@ -332,8 +452,8 @@ def stamp_problems():
                          f"cmake/Rhi.cmake pins {release}")
         if flags is None or "-Gis" not in flags.split():
             found.append(f"{shown}: its DXIL was compiled without -Gis")
-        if spirv != SPIRV_PASS:
-            found.append(f"{shown}: its SPIR-V had other passes than {SPIRV_PASS}")
+        if spirv != spirv_pass():
+            found.append(f"{shown}: its SPIR-V had other passes than {spirv_pass()}")
         for name in names:
             data = committed(name)
             if data is None:
@@ -392,6 +512,7 @@ def check():
         called = BUILT_IN_CALL.search(text)
         if called:
             sys.exit(f"{name}.wgsl calls {called.group(1)}: {BUILT_IN_INSTEAD}")
+        exact_functions(name, text)
         inlined_entries(name, text)
         if data is None or text.encode("utf-8") not in data:
             stale.append(name)
@@ -432,7 +553,7 @@ def main():
     for directory in directories():
         stamp = read_stamp(directory)
         if sys.argv[2:] and (stamp is None or
-                             stamp[:3] != (release, " ".join(flags), SPIRV_PASS)):
+                             stamp[:3] != (release, " ".join(flags), spirv_pass())):
             sys.exit(f"{os.path.relpath(os.path.join(directory, STAMP), ROOT)} names another "
                      "Maul RHI release, other DXC flags or no SPIR-V pass: cook every kernel")
     for name in names:
