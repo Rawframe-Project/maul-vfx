@@ -28,7 +28,7 @@ A host wind (`mvfx_forceHostWind`) is a wind whose velocity is not in the effect
 
 A force's `strength` is a scalar source as well, but it is resolved per instance per step, not per particle, and never stored. A range draws once per instance and force, from the instance's seed and the force's index, and stays the same for every step. A curve reads the emitter's loop age at the step's start (its seconds since it began without a duration; a gas's force reads the instance's seconds). A parameter reads the instance's value at each step, so `mvfxInstance_SetParameter` changes the strength from the next step on. Turbulence is analytic, or baked into a periodic grid by `mvfxBakeCurlNoise` and read as a vector field, which is cheaper for many particles.
 
-`velocityModules` act on top of the motion: scale a particle's own motion over life, add a velocity, orbit about an axis, move away from or toward a point, and limit the speed with a smooth loss that holds whatever the steps.
+`velocityModules` act on top of the motion: scale a particle's own motion over life, add a velocity, orbit about an axis, move away from or toward a point, and limit the speed with a smooth loss. They act once a step, so where a force works against them, such as gravity against a speed limit, the speed a particle settles at depends on the step's length.
 
 ## Values over life
 

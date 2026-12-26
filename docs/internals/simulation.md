@@ -1,6 +1,6 @@
 # Simulation
 
-How a context's step advances its instances, how an emitter's step stays exact whatever its length, and where each kind of particle moves. Determinism's reasons are in [determinism.md](determinism.md); memory's in [memory.md](memory.md).
+How a context's step advances its instances, how an emitter's births and deaths stay exact whatever the step's length, and where each kind of particle moves. Determinism's reasons are in [determinism.md](determinism.md); memory's in [memory.md](memory.md).
 
 ## The context's step
 
@@ -16,11 +16,11 @@ When the last emitter has stepped, each of the effect's covers is made anew from
 
 ## An emitter's step
 
-[src/emitter_step.c](../../src/emitter_step.c) reaches the state that stepping one tick at a time would reach, each tick's deaths before its births, without walking the ticks:
+[src/emitter_step.c](../../src/emitter_step.c) brings the births and the deaths by age that stepping one tick at a time would bring, each tick's deaths before its births, without walking the ticks:
 
 1. **Plan the step's births.** The spawn schedule ([src/spawn.c](../../src/spawn.c)) lists every birth the step owes, in tick order: the rate's (where the integral of the rate since the emitter began reaches the next whole count, in binary64, so a fraction carries across steps and loops; where the parameter scaling the rate changes, what is owed by then is kept and the integral goes on from there), the bursts' (at their times plus intervals, within each loop), the distance births (along the instance's line where the distance travelled times the distance rate reaches the next count), the program's queued births, and births from the step's events of the source emitters.
 2. **Check whether they fit.** Counting the deaths the step brings and the births it owes against the capacity decides the path. When everything fits, the order of deaths and births within the step cannot matter, and the fast path runs: remove the particles whose life ended, find neighbors and steer, run the host modules before motion, move the live particles over the whole step, then append the births, each moved from its own tick to the step's end.
-3. **Otherwise replay in tick order.** When the emitter may fill within the step, a min-heap of death ticks ([src/death_heap.c](../../src/death_heap.c)) replays the step: at each birth's tick the deaths up to it free their slots first, and a birth that finds no room is dropped and counted. This is the only way the dropped count, and which births survive, can be the same whatever the step length.
+3. **Otherwise replay in tick order.** When the emitter may fill within the step, a min-heap of death ticks ([src/death_heap.c](../../src/death_heap.c)) replays the step: at each birth's tick the deaths up to it free their slots first, and a birth that finds no room is dropped and counted. This is the only way the dropped count, and which births survive, can be the same whatever the step length, where no death or birth hangs on where a particle went ([determinism.md](determinism.md#what-a-steps-length-changes)).
 4. **After motion:** new units are attached, contacts are solved, host modules after motion run, killed particles are removed, beams are struck and placed, plexus links are found, scene queries are written, and the bounds are measured.
 
 Removal keeps the survivors in their order (a stable compaction), so the pool's order is birth order, which output, ribbons and the GPU path all rely on.

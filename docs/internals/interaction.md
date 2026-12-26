@@ -1,6 +1,6 @@
 # Interaction
 
-How particles find and meet each other, and how units and rigid bodies are solved, with the orderings that keep every result independent of threads and step splits. The user's view is [interaction.md](../user/interaction.md).
+How particles find and meet each other, and how units and rigid bodies are solved, with the orderings that keep every result independent of threads. The user's view is [interaction.md](../user/interaction.md).
 
 ## The neighbor grid
 
