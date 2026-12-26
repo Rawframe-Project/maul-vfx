@@ -6,6 +6,87 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.26.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.1...v0.26.0) (2026-12-26)
+
+**Cloth takes Vulkan a twelfth of the time on an RTX 5080:** 256 sheets take
+2.3 ms a frame, where they took 29. A crowd of 512 boxes that meet each other
+takes 24 ms, where it took 35. On an integrated Radeon cloth is 3.6 times as
+fast.
+
+Two things to know before you take it:
+
+- **The GPU part needs Maul RHI 0.49.1,** where it took 0.47.0.
+- **Gases with MacCormack's advection move otherwise,** on the CPU path too.
+
+### Faster
+
+- **Cloth, chains and rigid bodies that meet each other, with Vulkan**
+  ([#479](https://github.com/Rawframe-Project/maul-vfx/pull/479),
+  [#482](https://github.com/Rawframe-Project/maul-vfx/pull/482), closes
+  [#472](https://github.com/Rawframe-Project/maul-vfx/issues/472)). The
+  drivers of NVIDIA and AMD ran a kernel's function calls as calls. For the
+  two kernels where it pays the calls now stand in their place. Milliseconds a
+  frame with Vulkan, the middle of three rounds:
+
+  | | 0.25.1 | 0.26.0 |
+  |---|---|---|
+  | 65,536 particles of cloth, RTX 5080 | 29.3 | 2.3 |
+  | one crowd of 512 boxes, RTX 5080 | 35.5 | 24.4 |
+  | 20 crowds of 16 boxes, RTX 5080 | 12.7 | 9.5 |
+  | 16,384 particles of cloth, integrated Radeon | 184 | 50 |
+
+  Lone rigid bodies and births take what they took, and so does everything
+  with Direct3D 12. On the Radeon a crowd of 128 boxes gains nothing that
+  counts, 16.7 to 16.4 ms.
+
+**What it costs:**
+
+- **The very first start with cloth or chains is long on an integrated Radeon
+  with Vulkan** (Windows, driver 24.10.24 of June 2024): 32 to 51 s to
+  compile the kernel, where it took 8. The RTX does not pay that. A newer AMD
+  driver, Linux's own and phones were not tried. Set `hostBuilds` in
+  `mvfxGpuDef` and build the pipelines on a thread of your own, so that the
+  program goes on; until the effect is ready it can play on the CPU path.
+  Without it the calling thread stands still for that time. Keep the pipeline
+  cache: then only the first start pays, and the first after a new driver or
+  an update that refuses the cache, as this one does
+  ([the GPU part](https://github.com/Rawframe-Project/maul-vfx/blob/v0.26.0/docs/user/gpu.md)).
+- **Every program that links the GPU part grows** by 1.5 MB, whatever API it
+  draws with, since each carries the kernels for all of them.
+- **The pipelines a program keeps** on NVIDIA's Vulkan grow as well, for one
+  with a crowd of boxes from 13.3 to 23.6 MB.
+
+### Results
+
+**A gas with `mvfx_gasMacCormack` moves otherwise,** on the CPU path and on the
+GPU ([#480](https://github.com/Rawframe-Project/maul-vfx/pull/480)). It is
+sharper, with peaks that stay higher: 0.96 where they were 0.88 in a test. Past
+the range of the points a value was sampled from, the correction now fades back
+to the plain value and is not cut off, so a last bit at that range's end no
+longer parts the CPU and the GPU. A rarer place where one still can is left
+([#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)). Look again
+at effects tuned with it, and take recorded states and hashes anew. A program
+that steps such a gas on two machines needs the same version on both.
+
+All else keeps its bits on the CPU path, the default advection among it. The
+effect files, the API and the tolerances stay.
+
+### Update
+
+- **If your program brings Maul RHI itself,** install 0.49.1, compile against
+  it again and hand the GPU part devices of it. Read its notes of
+  [0.48.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.48.0),
+  [0.49.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.49.0) and
+  [0.49.1](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.49.1):
+  on Metal pictures overlap again, transfer passes run where their copies are
+  used, and times read from the GPU are right on AMD with Vulkan.
+- **Containers your program cooked for 0.47.0** load as they are. A
+  WebAssembly program should mind its stack, which 0.48.0's notes explain.
+- **A pipeline cache that a program kept** is refused once and made anew.
+- Building with `MAUL_VFX_KERNEL_BYTES` is for tools that only read the code
+  ([#478](https://github.com/Rawframe-Project/maul-vfx/pull/478)); leave it
+  empty.
+
 ## [0.25.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.0...v0.25.1) (2026-12-26)
 
 **Rigid hulls that lie on a box take Direct3D 12 a sixth of the time:** 32,768
