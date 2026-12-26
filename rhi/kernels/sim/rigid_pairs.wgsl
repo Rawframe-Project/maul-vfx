@@ -5,7 +5,7 @@
 // bodies can meet each other within it. A body's fate over the step (its
 // first strike, its drops and stopped searches) is kept in the blocks'
 // buffer past the words the blocks hold, as are the pairs' arrays.
-// inline: rigidPairStart, rigidPairFind, rigidPairColour, rigidPairPass, rigidPairEnd
+// inline: rigidPairPass
 
 // include: shared/cell_floor.wgsl
 

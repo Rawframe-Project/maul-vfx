@@ -182,7 +182,7 @@ For the same reason a box collider's half sizes and a sphere's radius that an em
 
 Rigid bodies that meet each other step in one workgroup, a dispatch for each part of a substep, as the CPU path solves them in order, so an emitter of them uses one compute unit of the device.
 
-**Step many small crowds in one call.** Give all simulations to `mvfxGpu_AddSimPasses` and `mvfxGpu_RecordSims`, and the emitters run side by side, each on a compute unit of its own. Stepped one by one with `mvfxGpuSim_AddPasses`, each waits for the one before while the rest of the device stands idle. 20 emitters of 16 boxes at 4 substeps took an RTX 5080 9 ms a frame in one call and 60 one by one with Direct3D 12, 13 and 85 with Vulkan. A crowd with room for more than 4,096 contacts (`capacity` times `maxBodyContacts`) shares nothing.
+**Step many small crowds in one call.** Give all simulations to `mvfxGpu_AddSimPasses` and `mvfxGpu_RecordSims`, and the emitters run side by side, each on a compute unit of its own. Stepped one by one with `mvfxGpuSim_AddPasses`, each waits for the one before while the rest of the device stands idle. 20 emitters of 16 boxes at 4 substeps took an RTX 5080 9 ms a frame in one call and 62 one by one, with Vulkan as with Direct3D 12. A crowd with room for more than 4,096 contacts (`capacity` times `maxBodyContacts`) shares nothing.
 
 **Count on hundreds of such bodies on the GPU, not on thousands.** The time of a frame grows with the bodies and their contacts. Boxes at four substeps took an Apple M5 Pro 14 ms a frame for 100 in a heap, 26 ms for 400 and 76 ms for 1,000. How many lie on one body matters little: 400 on one large box of their emitter took 56 ms. For more, let them sleep (`mvfxRigidDef.sleepSpeed`) or step the effect on the CPU.
 

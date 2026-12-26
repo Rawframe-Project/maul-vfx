@@ -6,8 +6,8 @@
 # gives for maul-rhi-VERSION.tar.gz: a tag can move, an archive of that
 # digest cannot. A move of the pin sets both.
 
-set(MAUL_VFX_RHI_VERSION 0.49.0)
-set(MAUL_VFX_RHI_SHA256 c81159bb3724abc3c3934d1696bf3cdfdcac209dc99c3b652bcb6680fa492b68)
+set(MAUL_VFX_RHI_VERSION 0.49.1)
+set(MAUL_VFX_RHI_SHA256 4dc125c92c3d067a285427189920391b3116265002a4c8c26432ae3cefa5ec2a)
 find_package(maul-rhi ${MAUL_VFX_RHI_VERSION} QUIET)
 if(NOT maul-rhi_FOUND)
     set(MAUL_RHI_BUILD_TESTS OFF)
