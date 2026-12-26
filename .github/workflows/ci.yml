@@ -118,29 +118,23 @@ jobs:
       - name: clang-tidy
         # On a Release tree, where an assertion's condition is not evaluated,
         # and on a Debug one, where the analyzer reads it: each hides findings
-        # the other shows. rhi/src/kernels.c includes 70 MB of kernel
-        # containers and takes clang-tidy minutes, so pull requests leave it
-        # to main and the night. The header filter is given because
-        # clang-tidy-20, run from the root, takes none from .clang-tidy and
-        # drops every finding in a header; tools/tidy_filter.sh anchors it
-        # where the tree was configured from, keeping the GPU part's headers
-        # under rhi/ too, so that headers fetched under out/ are not taken
-        # for the library's.
-        env:
-          EVENT: ${{ github.event_name }}
+        # the other shows. The kernels' arrays are cut to 64 bytes each,
+        # since clang-tidy took minutes for all of them. The header filter is
+        # given because clang-tidy-20, run from the root, takes none from
+        # .clang-tidy and drops every finding in a header;
+        # tools/tidy_filter.sh anchors it where the tree was configured from,
+        # keeping the GPU part's headers under rhi/ too, so that headers
+        # fetched under out/ are not taken for the library's.
         run: |
-          files=(src/*.c rhi/src/*.c)
-          if [ "$EVENT" = pull_request ]; then
-            mapfile -t files < <(printf '%s\n' "${files[@]}" | grep -vx rhi/src/kernels.c)
-          fi
           for build in Release Debug; do
             echo "clang-tidy, $build"
             cmake --preset linux-clang-20 -B "out/tidy-$build" -DCMAKE_BUILD_TYPE=$build \
-              -DMAUL_VFX_RHI=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+              -DMAUL_VFX_RHI=ON -DMAUL_VFX_KERNEL_BYTES=64 \
+              -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
             # rhi/src/kernels.c includes the containers' arrays the build writes.
             cmake --build "out/tidy-$build" --target mvfx-rhi-kernels >/dev/null
             filter=$(tools/tidy_filter.sh "out/tidy-$build" rhi)
-            printf '%s\n' "${files[@]}" |
+            printf '%s\n' src/*.c rhi/src/*.c |
               xargs -P 4 -n 4 clang-tidy-20 -p "out/tidy-$build" --quiet --warnings-as-errors='*' \
                 --header-filter="$filter"
           done
