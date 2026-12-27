@@ -136,4 +136,4 @@ Bug reports and questions are welcome. Pull requests are accepted for issues a m
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). A program with the GPU part passes on [two texts of Maul RHI](docs/user/gpu.md#license-texts-to-pass-on) as well.
