@@ -79,10 +79,10 @@ The same effects run in compute kernels on Vulkan, Direct3D 12, Metal and WebGPU
 Each heading is one match. The bar runs to the side of the winner, orange for Maul VFX and grey for the rival, and the two times stand on the right. The bars are on a logarithmic scale: read the factors, not the lengths. The same emitter with about 100,000 particles alive, and the processor's time for one particle in one step.
 
 - **Ahead:** [Effekseer 1808](https://github.com/effekseer/Effekseer/tree/1808) on the processor.
-- **Behind:** Effekseer on the graphics card, at 1,000 particles and still at 100,000: 0.31 against 0.23 ms for a frame, though Maul VFX's draws nothing yet. At a million Maul VFX is ahead, with 1.64 against 2.20 ms.
+- **Behind:** Effekseer on the graphics card, at 1,000 particles and still at 100,000: 0.31 against 0.23 ms for a frame, though Maul VFX's draws nothing yet. At a million Maul VFX is ahead, with 1.64 against 2.20 ms. These frames are measured with 0.16.1 on an RTX 5080 under Windows.
 - **Behind:** a bare loop that a program might write for itself. That is the price of exact results, checks and features.
 
-Measured by the project on Linux under WSL 2, while other jobs ran. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
+The chart is measured by the project on Linux under WSL 2, while other jobs ran. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
 
 ## Maul VFX or Effekseer?
 
