@@ -9,8 +9,9 @@
 // includes this file. Neither has a branch or a loop, since a driver
 // compiles each call in its place.
 
-// a / b as the core's division gives it, for normal a and b and a
-// quotient from 2^-125 to below 2^127 in size; any other the device's own.
+// a / b as the core's division gives it, for normal a and b, b below 2^126
+// in size, where Vulkan and WGSL bound the device's error, and a quotient
+// from 2^-125 to below 2^127; any other the device's own.
 // The significands say which power of two the exact quotient lies in, and
 // it rounds to a number there. The device's quotient, within 2.5 units in
 // the last place, is held to that power's numbers and moved to the nearest
@@ -35,7 +36,7 @@ fn deviceQuotient(a: f32, b: f32) -> f32 {
                 select(0, 1, left > 5 * unit) - select(0, 1, left < -unit) -
                 select(0, 1, left < -3 * unit) - select(0, 1, left < -5 * unit);
     let exact = ((x ^ y) & 0x80000000u) | (held + bitcast<u32>(moved));
-    let known = ex - 1u < 254u && ey - 1u < 254u && exponent - 2u < 252u;
+    let known = ex - 1u < 254u && ey - 1u < 252u && exponent - 2u < 252u;
     return select(q, bitcast<f32>(exact), known);
 }
 

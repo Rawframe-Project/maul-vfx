@@ -2,7 +2,13 @@
 // each birth of the plan drawn, placed and moved to the plan's end, its
 // values stored, and killBirths.
 
-// Where a birth moves to and how it is turned decide what it meets.
+// Where a birth moves to and how it is turned decide what it meets. The
+// first two run each step for what is alive too: particles that orbit or
+// turn, units, and bodies of one moment about every axis. The device's own
+// division stays in placeAt and planShare, whose twins work in binary64,
+// and in limitSpeed and the drag's factors, which every live particle with
+// a speed limit or a drag runs, and where a unit in the last place moves a
+// particle by no more than the rounding of its place.
 // exact: moveByModules, turnBy, orientationOf
 
 // A tick's share of the plan: 1 for a plan of none.

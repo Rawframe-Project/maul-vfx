@@ -127,7 +127,9 @@ fn unitFloat(word: u32) -> f32 {
     return f32(word >> 8u) * (1.0 / 16777216.0);
 }
 
-// A uniform unit vector from two words.
+// A uniform unit vector from two words: where a birth on a sphere is, and
+// the way one takes.
+// exact: randomDirection
 fn randomDirection(a: u32, b: u32) -> vec3<f32> {
     let z = 1.0 - 2.0 * unitFloat(a);
     let ring = sqrt(max(0.0, 1.0 - z * z));
