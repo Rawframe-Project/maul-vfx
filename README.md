@@ -1,72 +1,133 @@
-# Maul VFX
+<h1 align="center">Maul VFX</h1>
 
-Visual effects in C: particles, ribbons, bodies and fluids, simulated with the same bits on every platform and handed to any renderer as data.
+<p align="center"><b>Visual effects in C that replay to the last bit.</b><br>
+Particles, ribbons, cloth, smoke, fire and liquids, handed to any renderer as data.<br>
+The core has no dependencies. MIT.</p>
 
-[![CI](https://github.com/Rawframe-Project/maul-vfx/actions/workflows/ci.yml/badge.svg)](https://github.com/Rawframe-Project/maul-vfx/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/Rawframe-Project/maul-vfx)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Rawframe-Project/maul-vfx)](https://github.com/Rawframe-Project/maul-vfx/releases)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Rawframe-Project/maul-vfx/badge)](https://scorecard.dev/viewer/?uri=github.com/Rawframe-Project/maul-vfx)
+<p align="center">
+<a href="https://github.com/Rawframe-Project/maul-vfx/actions/workflows/ci.yml"><img src="https://github.com/Rawframe-Project/maul-vfx/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="https://github.com/Rawframe-Project/maul-vfx/releases"><img src="https://img.shields.io/github/v/release/Rawframe-Project/maul-vfx?color=ff7a1a" alt="Release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/Rawframe-Project/maul-vfx?color=565d65" alt="License: MIT"></a>
+<a href="https://scorecard.dev/viewer/?uri=github.com/Rawframe-Project/maul-vfx"><img src="https://api.scorecard.dev/projects/github.com/Rawframe-Project/maul-vfx/badge" alt="OpenSSF Scorecard"></a>
+</p>
 
-A game or an engine that wants rich effects usually takes them from its engine's particle system, tied to that engine's renderer, editor and threads, with results that differ by platform and frame rate. Maul VFX is a standalone simulation that draws nothing and decides nothing for its host:
+<p align="center"><img src="docs/media/cut.webp" width="100%" alt="An abrasive disc cuts into a steel beam in a dark hall. Thousands of sparks fly off, bounce from the floor and a concrete block, split and die, and smoke drifts up."></p>
 
-- **Particles** from emitters with rates, bursts, distance and events, born on points, lines, shapes and meshes; moved exactly under gravity and drag, by wind, attractors, vortices, curl-noise turbulence and vector fields; with values over life, kill rules and the host's own modules.
-- **Collision** with planes, spheres, boxes, heightfields and distance grids, the host's scene through queries it answers, and the camera's depth image.
-- **Interaction:** neighbor grids, flocking and steering, contacts and plexus links; ropes and cloth by XPBD that pin, tear, flutter and keep off themselves; rigid bodies that tumble, stack and sleep.
-- **Fluids:** smoke and fire on grids, liquids by position-based fluids or APIC, surfaces meshed by marching cubes, and water surfaces of waves or shallow water that particles float on and pour into.
-- **Output** in the renderer's own layout: records sorted stably, quads, ribbons, tubes, lights, sheets, meshes, gas and water fields, bounds and draw order.
-- **Effects** built in code or read from a versioned binary file checked as hostile input, with quality levels and a particle budget.
-- **The GPU part:** the same effects run in WGSL kernels on Vulkan, Direct3D 12, Metal or WebGPU through [Maul RHI](https://github.com/Rawframe-Project/maul-rhi), equal to the CPU path in every count and within stated tolerances in its floats.
+<p align="center"><a href="docs/user/getting-started.md">Get started</a> · <a href="docs/user/getting-started.md#samples">Samples</a> · <a href="https://rawframe-project.github.io/maul-vfx/">Documentation</a></p>
 
-The same effects, seeds, inputs and steps give the same bits on every platform and compiler, whatever the host's threads, so effects replay, roll back and agree across machines. Time is counted in ticks, so the result does not depend on how frames split time. All memory comes from the host's allocator when an object is made; stepping allocates nothing. Parallel work runs on the host's own task system.
+43,406 sparks, splinters and embers in 3.5 seconds, shown at half speed. Maul VFX computed the path, bounce, heat and end of each one, the smoke, and the lamps that light the steel. STATE is a running hash of the particles and the smoke, and one thread and six give the same one at every step. The run is drawn in Blender, which adds the saw, the beam, the hall and the glow.
+
+## What one millimeter does
+
+<img src="docs/media/one-mm.webp" width="100%" alt="Steel shot pours onto a steel ball in three bins. The first two, stepped on one thread and on eight, match shot for shot. In the third the ball stands 1 mm to the side, and more and more shot turns orange as it leaves its first path.">
+
+Three worlds, the same seeds. The first is stepped on one thread and the second on eight: every shot lands in the same place, and the two hashes agree at every step. In the third, the ball stands 1 mm to the side. A shot turns orange when it is more than 1 cm off the path it took in the first world. Maul VFX computed every shot, and Blender drew them with the bins and the balls.
+
+Effects are that sensitive, so two machines agree only if every bit agrees. On the CPU, Maul VFX is built and tested to give the same bits on every platform, compiler and thread count. An explosion looks the same to every player, and a replay needs only the seed and the steps.
+
+## See it move
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/fire.webp" width="100%" alt="Seen from the side, a fire burns under a hanging ball. The flames split around it, curl up on both sides and cool to smoke, with small embers in the draft."><br><b>Smoke and fire, in 2D.</b> Fuel burns on a grid of 240 by 150 cells, flows around the ball and carries embers. The same gas runs in 3D.</td>
+<td width="50%"><img src="docs/media/water.webp" width="100%" alt="A block of water collapses, hits an orange ball, throws a curl into the air, runs up the far wall and comes to rest."><br><b>Liquids, in 2D.</b> 5,600 drops keep their distance and get one meshed surface. They run in 3D too, and particles can float on water.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/media/cloth.webp" width="100%" alt="A steel ball punches through a hanging orange cloth. The cloth stretches, tears around the ball, swings and hangs still with a hole in it."><br><b>Cloth and ropes.</b> They pin, tear and flutter. Rigid bodies tumble, stack and sleep.</td>
+<td width="50%"><img src="docs/media/flock.webp" width="100%" alt="A school of 500 fish swims in a ring around two rocks, white on the way left and orange on the way right."><br><b>Crowds.</b> Flocking, steering, contacts and links between neighbors.</td>
+</tr>
+</table>
+
+Maul VFX computed what moves in these four, and a small script drew it.
+
+Particles are born at a rate, in bursts or from events, on points, lines, shapes and meshes. Wind, attractors, vortices, turbulence and vector fields move them. They collide with planes, spheres, boxes, heightfields and distance grids, with your scene through queries your program answers, and with the camera's depth image.
+
+**In 2D,** gases, liquids and their surfaces have a form of their own: one layer of cells, drops that keep to a plane, a surface made of lines. Ordinary particles are always 3D. They stay at z = 0 when their shape, velocity, forces and colliders all lie in that plane; turbulence or a cone of directions takes them out of it.
+
+## Any renderer
+
+The library draws nothing. After a step the program asks for what it needs, in its own buffer layout: sorted records, quads, ribbons, tubes, lights, meshes, and gas and water fields.
+
+```c
+// Sparks: 900 a second in a cone, falling, bouncing on the floor.
+static const mvfxCollider floor = {.kind = mvfx_colliderPlane, .normal = {0.0f, 1.0f, 0.0f}};
+mvfxEmitterDef sparks = mvfxDefaultEmitterDef();
+sparks.rate = 900.0f;
+sparks.lifetime = mvfxMakeRangeSource(0.4f, 1.0f);
+sparks.shape.offset[1] = 0.9f;
+sparks.velocity = (mvfxVelocity){.mode = mvfx_directionCone,
+                                 .direction = {-1.0f, 0.0f, 0.0f},
+                                 .coneAngle = 0.2f,
+                                 .speed = mvfxMakeRangeSource(5.0f, 11.0f)};
+sparks.motion.gravity[1] = -9.81f;
+sparks.colliders = &floor;
+sparks.colliderCount = 1;
+sparks.collision.enable = true;
+sparks.collision.restitution = 0.4f;
+```
+
+[Getting started](docs/user/getting-started.md#a-first-effect) makes an effect from such an emitter, steps it and reads its particles. Effects can also be [files](docs/user/effect-files.md), which are checked as hostile input when they are read.
+
+## On the GPU
+
+The same effects run in compute kernels on Vulkan, Direct3D 12, Metal and WebGPU, through [Maul RHI](https://github.com/Rawframe-Project/maul-rhi). Counts, serials and life spans equal those of the CPU path; positions and other floats agree within stated tolerances, not to the bit. `-DMAUL_VFX_RHI=ON` adds [the GPU part](docs/user/gpu.md), which also lists what it does not run.
+
+## How fast is it?
+
+<img src="docs/media/benchmark.svg" width="100%" alt="Nanoseconds per particle and step on the processor. Moving particles and writing them out: Maul VFX 20.9, Effekseer 299, a plain loop 12.5. The same with a floor to hit: 30.9, 313 and 15.">
+
+The same emitter with about 100,000 particles alive, against [Effekseer 1808](https://github.com/effekseer/Effekseer/tree/1808) and against a bare loop a program might write for itself. All three move the particles and write the same 24 bytes for each. Measured by the project on a Ryzen 9 9950X, on Linux. The loop is up to about twice as fast: that is the price of exact results, checks and features. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
+
+## Maul VFX or Effekseer?
+
+| Choose Maul VFX if you need | Choose [Effekseer](https://github.com/effekseer/Effekseer) if you need |
+|---|---|
+| The same effect on every machine and in every replay | An editor for artists |
+| Smoke, liquids, cloth and rigid bodies in one effect | Renderers and engine plugins that are ready to use |
+| Data for your own renderer, from a plain C API | An effects tool proven in shipped games |
 
 ## Quick start
 
-It builds with CMake 3.25 or newer and GCC 14 or newer, Clang 19 or newer, or Apple Clang. On Linux and macOS:
+You need CMake 3.25 and a C23 compiler: GCC 14, Clang 19 or newer, Apple Clang, or `clang-cl` on Windows. Your own code can be C17 or C++17.
 
 ```sh
 git clone https://github.com/Rawframe-Project/maul-vfx.git
 cd maul-vfx
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-ctest --test-dir build
-./build/sample_fountain
+cmake --install build --prefix /path/to/prefix
 ```
 
-Ubuntu 24.04's default compiler is GCC 13, which the build refuses ("GCC 14 or newer is required"). Install GCC 14 and configure again in a fresh build directory, since `build/` keeps the compiler it first found; then go on from `cmake --build build`:
+On Windows, add `-T ClangCL` to the first `cmake` line and `--config Release` to the other two. Visual Studio needs its component "C++ Clang tools for Windows" for that.
 
-```sh
-sudo apt install gcc-14
-rm -rf build && CC=gcc-14 cmake -B build -DCMAKE_BUILD_TYPE=Release
-```
-
-On Windows the library builds with `clang-cl`, and on the web with Emscripten; [Getting started](docs/user/getting-started.md) lists what each needs.
-
-Install the library with `cmake --install build --prefix <prefix>` and use it from CMake:
+On Ubuntu 24.04, whose default compiler is older, install `gcc-14` and add `-DCMAKE_C_COMPILER=gcc-14` to the first `cmake` line, in a fresh build directory. Then, in your project:
 
 ```cmake
 find_package(maul-vfx REQUIRED CONFIG)
 target_link_libraries(app PRIVATE maul-vfx::maul-vfx)
 ```
 
-or through pkg-config as `maul-vfx`. [Getting started](docs/user/getting-started.md) makes a first effect; `-DMAUL_VFX_RHI=ON` adds [the GPU part](docs/user/gpu.md).
+`pkg-config maul-vfx` works too.
 
-## Platforms
+**Platforms:** Linux on x86-64 and arm64, macOS, Windows, and the web through Emscripten.
 
-Linux (x86-64 and arm64), macOS, Windows and the web (Emscripten). The library is C23 and builds with GCC 14 or Clang 19 and newer, and with `clang-cl` on Windows; its public headers compile as C17, C23 and C++17. It depends on nothing beyond the C library. CI builds and tests every platform, under AddressSanitizer, UBSan and ThreadSanitizer, and the GPU part on lavapipe under the Vulkan validation layer.
+## What to know first
 
-## Documentation
+- **Below 1.0.** A minor release may change the API or the results of an effect; the [changelog](CHANGELOG.md) says which.
+- **The same steps for the same result.** Births and deaths fall on exact ticks however time is cut into steps. Collisions, varying forces and fluids depend on the length of the steps, so machines that must agree step alike.
+- **Memory** comes from the program's allocator when an object is made; stepping allocates nothing.
+- **Threads** are the program's own. The library starts none and hands its work to the program's task system.
 
-- [The documentation site](https://rawframe-project.github.io/maul-vfx/), with the API reference generated from the headers.
-- [User documentation](docs/README.md): one page per part of the library.
-- [How it works](docs/internals/overview.md) and [how to develop it](docs/operations/development.md).
-- [Changelog](CHANGELOG.md).
+## Learn more
 
-Maul VFX belongs to the Maul family of standalone C libraries, which share one set of conventions.
+[Effects](docs/user/effects.md) · [Collision](docs/user/collision.md) · [Fluids](docs/user/fluids.md) · [Ribbons, trails and beams](docs/user/ribbons.md) · [Output](docs/user/output.md) · [How determinism works](docs/internals/determinism.md) · [All pages](docs/README.md)
+
+Maul VFX is one of the Maul libraries, standalone C libraries that share one set of conventions. For the solid things around an effect there is [Maul3D](https://github.com/Rawframe-Project/maul3d), a physics engine.
 
 ## Contributing
 
-Issues are welcome. Pull requests are accepted for issues a maintainer has approved; see [CONTRIBUTING.md](https://github.com/Rawframe-Project/.github/blob/main/CONTRIBUTING.md). The project is developed with AI coding agents, directed and reviewed by its maintainers; outside contributions follow the [AI policy](https://github.com/Rawframe-Project/.github/blob/main/AI_POLICY.md).
+Bug reports and questions are welcome. Pull requests are accepted for issues a maintainer has approved; see [CONTRIBUTING.md](https://github.com/Rawframe-Project/.github/blob/main/CONTRIBUTING.md). Maul VFX is developed with AI coding agents, directed and reviewed by its maintainers; outside contributions follow the [AI policy](https://github.com/Rawframe-Project/.github/blob/main/AI_POLICY.md).
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+[MIT](LICENSE).
