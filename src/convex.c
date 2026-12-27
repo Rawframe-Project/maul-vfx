@@ -386,9 +386,9 @@ MVFX_NODISCARD static bool Gjk(const mvfxPolytope* a, const mvfxPolytope* b, Sim
         }
         // No nearer than before: as near as rounding allows (a simplex
         // can otherwise cycle between faces about as near, to the cap).
-        // Further, the simplex before stands: a triangle of no area (its
-        // points in line to rounding) keeps one of its regions, which may
-        // be a corner far from the origin, though its edge held it near.
+        // Further, the simplex before stands: where a triangle has hardly
+        // an area (its points in line to rounding), rounding decides its
+        // nearest point, which may lie farther off than its edge's.
         if (Dot(v, v) > vv)
         {
             *s = before;

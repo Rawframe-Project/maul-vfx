@@ -6,8 +6,8 @@
 # gives for maul-rhi-VERSION.tar.gz: a tag can move, an archive of that
 # digest cannot. A move of the pin sets both.
 
-set(MAUL_VFX_RHI_VERSION 0.49.1)
-set(MAUL_VFX_RHI_SHA256 4dc125c92c3d067a285427189920391b3116265002a4c8c26432ae3cefa5ec2a)
+set(MAUL_VFX_RHI_VERSION 0.51.1)
+set(MAUL_VFX_RHI_SHA256 3178bba5136824c8cf88374e5d1416adb0ffa33c5588df10d1d62aa1319bf1d9)
 find_package(maul-rhi ${MAUL_VFX_RHI_VERSION} QUIET)
 if(NOT maul-rhi_FOUND)
     set(MAUL_RHI_BUILD_TESTS OFF)
@@ -17,10 +17,13 @@ if(NOT maul-rhi_FOUND)
     # The part's tests run on its test driver as well as on a device.
     set(MAUL_RHI_TEST_DRIVER ${MAUL_VFX_BUILD_TESTS})
     include(FetchContent)
+    # Its files get the time they are unpacked at. With the archive's own,
+    # which may lie before the last build, a move of the pin leaves the old
+    # release's objects in a build tree that is kept.
     FetchContent_Declare(maul-rhi
         URL "https://github.com/Rawframe-Project/maul-rhi/releases/download/v${MAUL_VFX_RHI_VERSION}/maul-rhi-${MAUL_VFX_RHI_VERSION}.tar.gz"
         URL_HASH SHA256=${MAUL_VFX_RHI_SHA256}
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
     FetchContent_MakeAvailable(maul-rhi)
 endif()
 
