@@ -23,7 +23,8 @@ struct Force {
 
 // A force's field, as resolved for the plan: its map's turn into the
 // particles' space; its octaves and seed; its map's scale and the octaves'
-// gain; its scroll a second in its own space; each octave's frequency and
+// gain; what a second adds to a place in its own space, its scroll turned
+// about, since the pattern moves along it; each octave's frequency and
 // the lattice coordinate of the particles' origin at the plan's start, a
 // cell and the fraction past it.
 struct Field {

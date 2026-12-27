@@ -2,6 +2,10 @@
 // sample, the arc fraction it reads and the initial velocity, as the CPU
 // path's src/shape.c and src/velocity.c write them.
 
+// Where a shape's births are, and what they meet there.
+// exact: ringRadius, normalized, sampleBoxVolume, sampleCone, sampleMesh
+// exact: drawVelocity
+
 const SHAPE_LINE: u32 = 1u;
 const SHAPE_CIRCLE: u32 = 2u;
 const SHAPE_SPHERE: u32 = 3u;

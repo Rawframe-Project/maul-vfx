@@ -10,7 +10,7 @@ Each directory of containers has a stamp, `containers.stamp`: the Maul RHI relea
 
 - a stamp of another release than `MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`;
 - a stamp whose flags lack `-Gis`;
-- a stamp without `spirv-pass no-contraction` (see below);
+- a stamp of other passes over the SPIR-V than `gen_kernels.py` runs, or of another `shared/device_exact.wgsl` (see below);
 - a container that is missing, not in its stamp or not the bytes stamped;
 - a stamped name that no kernel gives.
 
@@ -77,7 +77,12 @@ SPIR-V lets a Vulkan driver fuse a multiply and an add into one rounding unless 
 
 NVIDIA's Vulkan driver may also compile unchanged code otherwise when the kernel around it changes. A change to one search of the rigid bodies moved last bits in scenes that never run it, though 621 of the module's 622 functions stayed the same ([#475](https://github.com/Rawframe-Project/maul-vfx/pull/475)). So there a change's numbers are held to the suites' bounds; on Metal, and with Direct3D 12 on the RTX 5080, unchanged code has given the same numbers to the digit.
 
-Vulkan rounds neither `sqrt` nor a division correctly, so on such a driver a length may be a unit in the last place from the core's. The NVIDIA and AMD drivers also compute `v * a * t` as `v * (a * t)`, though `NoContraction` forbids it. Making both exact everywhere doubled the largest kernels and the time a driver takes for them ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)), so the kernels do it only where they call `quotient` or `divide` (`shared/exact.wgsl`).
+Vulkan rounds neither `sqrt` nor a division correctly, so on such a driver a length may be a unit in the last place from the core's. The NVIDIA and AMD drivers also compute `v * a * t` as `v * (a * t)`, though `NoContraction` forbids it. Making both exact everywhere doubled the largest kernels and the time a driver takes for them ([#415](https://github.com/Rawframe-Project/maul-vfx/issues/415)), so the kernels do it only where a unit in the last place decides something ([#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)):
+
+- **Exact are** a birth's place on its shape and its direction, how it moves by the velocity modules and turns, and which cells a push, a sinking body and a pour reach in water. Three of these functions also run each step for what is alive: `moveByModules` for particles, units and bodies with velocity modules, `turnBy` for particles with an orientation and for bodies of one moment about every axis (balls, cubes), `normalized` in the solver of bodies that meet.
+- **The device's own stay** in the search for contacts, in the free turn of a body of unequal moments, in the length a push goes by, in the bounce and in what kills on the way: exact ones in the search made lone rigid bodies take an RTX 5080 half as long again a frame, in the free turn 5 to 19 % longer, and they mend only scenes at the edge of what the suites try. They stay as well in `limitSpeed` and the drag's `factors`, which every live particle with a limit or a drag runs; in `placeAt` and `planShare`, whose twins on the CPU path work in binary64; and in `waterMeet` and what it calls, which every particle by the water runs from a place the device moved, whose last bits need not be the core's.
+
+A line `// exact: NAME, NAME` in a kernel's part names the functions, `// exact: every function` all of a kernel's, and the cook makes each `/` and `sqrt` in them a call of `shared/device_exact.wgsl`, some forty instructions a call, in the SPIR-V and the DXIL. The MSL keeps its own, which are exact. A browser is handed the WGSL itself and keeps the device's own. `quotient` and `divide` (`shared/exact.wgsl`) are the same by hand, for a kernel's code that no such line covers; births, deaths and a contact's loss of life go by them, so whole ticks are the same on every device.
 
 The same driver drops the last two components of a `vec4` in a function's local array when a loop writes them one at a time (`frame[1][k] = ...`): they keep what they held. A kernel builds such a vector whole and writes it in one store, as `sourceFrame` in `sim/units.wgsl` does.
 
