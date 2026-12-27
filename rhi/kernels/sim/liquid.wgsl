@@ -1,7 +1,7 @@
 // The sim kernel's part of a particle liquid (spliced into sim.wgsl), as
 // the core's mvfxStepLiquid: each substep's move of every particle not
 // ended before the moves, its predicted place kept in the other buffer
-// (moveSpan's), and each iteration's slide of each particle's way to its
+// (endSpan's), and each iteration's slide of each particle's way to its
 // corrected place (liquid.wgsl's, in the other buffer's velocity words)
 // along the colliders. liquid.wgsl's passes do the rest.
 
@@ -20,7 +20,21 @@ fn liquidMove(@builtin(global_invocation_id) id: vec3<u32>) {
     let span = ticks * (root.substep + 1u) / substeps - since;
     for (var i = id.x; i < live; i += params.modes.z * 64u) {
         if (!liquidEnded(i)) {
-            moveSpan(i, since, span);
+            startSpan(i, since, span);
+        }
+    }
+    storageBarrier();
+    if (params.collisionHead.z != 0u) {
+        for (var i = id.x; i < live; i += params.modes.z * 64u) {
+            if (!liquidEnded(i)) {
+                meetSpan(i, since, span);
+            }
+        }
+        storageBarrier();
+    }
+    for (var i = id.x; i < live; i += params.modes.z * 64u) {
+        if (!liquidEnded(i)) {
+            endSpan(i, since, span);
         }
     }
 }
@@ -39,9 +53,7 @@ fn liquidSlide(@builtin(global_invocation_id) id: vec3<u32>) {
         let start = readVector(0u, i, w.place);
         var place = readVector(1u, i, w.velocity);
         if (params.collisionHead.z != 0u) {
-            var way = place - start;
-            var first = Hit(0.0, vec3<f32>(0.0), vec3<f32>(0.0));
-            _ = collideWith(start, &place, &way, &first, vec4<f32>(0.0));
+            slideAlong(start, &place);
         }
         setVectorIn(0u, w.place, i, place);
     }

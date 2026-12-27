@@ -169,11 +169,10 @@ void mvfxForceWords(const mvfxPlannedForce* forces, int32_t count, float sharedD
     memcpy(&words[2], &sharedDrag, sizeof sharedDrag);
 }
 
-// The collision: a head (the colliders' count, whether a contact kills),
-// the response (restitution, friction, life loss, rest speed), then 32
+// The collision: a head (the colliders' count, whether a contact kills, or
+// meets anything, the slide's drag), the response (as named below), then 32
 // words a collider: its kind and inside; center and radius; normal; half
-// extents; rotation; its grid (first word, size), the grid's format; its
-// scale and grow.
+// extents; rotation; its grid (first word, size, format); scale and grow.
 static void Colliders(const mvfxEmitterPlan* plan, const uint32_t (*grids)[5], bool normals,
                       uint32_t* words)
 {
@@ -181,6 +180,7 @@ static void Colliders(const mvfxEmitterPlan* plan, const uint32_t (*grids)[5], b
     words[0] = (uint32_t)plan->colliderCount;
     words[1] = plan->killOnCollision || plan->lifeLoss >= 1.0f ? 1u : 0u;
     words[2] = plan->colliderCount > 0 || depth->enable ? 1u : 0u;
+    memcpy(&words[3], &plan->slideDrag, sizeof plan->slideDrag);
     if (depth->enable)
     {
         const uint32_t head[8] = {1u,
