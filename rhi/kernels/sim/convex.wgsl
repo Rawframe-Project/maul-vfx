@@ -1,7 +1,6 @@
 // The sim kernel's polytope searches (spliced into sim.wgsl), as the core's
 // src/convex.c in binary32: GJK (Gilbert, Johnson and Keerthi
-// 1988; the simplex's regions as Ericson's 5.1), EPA (van den Bergen 2001)
-// and the face manifold, for rigid hulls kept out of spheres and boxes.
+// 1988), EPA (van den Bergen 2001) and the face manifold, for rigid hulls kept out of spheres and boxes.
 // The core's relative tolerances on squared lengths are scaled to
 // binary32; its caps and ties hold.
 
@@ -133,129 +132,110 @@ struct Simplex {
     point: vec3<f32>,
 }
 
-// Keeps n of the simplex's points, i, j and k in order, with weights.
-fn keepPoints(s: ptr<function, Simplex>, i: u32, j: u32, k: u32, weight: vec3<f32>, n: u32) {
-    let pi = (*s).p[i];
-    let pj = (*s).p[j];
-    let pk = (*s).p[k];
-    (*s).p[0] = pi;
-    (*s).p[1] = pj;
-    (*s).p[2] = pk;
-    (*s).weight[0] = weight.x;
-    (*s).weight[1] = weight.y;
-    (*s).weight[2] = weight.z;
-    (*s).count = n;
-    var v = vec3<f32>(0.0);
-    for (var m = 0u; m < n; m++) {
-        v += (*s).weight[m] * (*s).p[m].w;
-    }
-    (*s).point = v;
+// The point nearest the origin of a part of a simplex: its corners'
+// weights, 0 for one it does not need, and the point.
+struct Spot {
+    weights: vec3<f32>,
+    point: vec3<f32>,
 }
 
-// The nearest point to the origin of segment i j, kept.
-fn segment(s: ptr<function, Simplex>, i: u32, j: u32) {
-    let ab = (*s).p[j].w - (*s).p[i].w;
-    let length = dot3(ab, ab);
-    let t = select(0.0, -dot3((*s).p[i].w, ab) / length, length > 0.0);
-    if (t <= 0.0) {
-        keepPoints(s, i, i, i, vec3<f32>(1.0, 0.0, 0.0), 1u);
-    } else if (t >= 1.0) {
-        keepPoints(s, j, j, j, vec3<f32>(1.0, 0.0, 0.0), 1u);
-    } else {
-        keepPoints(s, i, j, j, vec3<f32>(1.0 - t, t, 0.0), 2u);
-    }
+// How far along from a to b the point of their segment nearest the origin
+// lies, 0 to 1: where the origin falls on their line, held to it.
+fn shareAlong(a: vec3<f32>, b: vec3<f32>) -> f32 {
+    let way = b - a;
+    let square = dot3(way, way);
+    return select(0.0, min(max(-dot3(a, way) / square, 0.0), 1.0), square > 0.0);
 }
 
-// The nearest point to the origin of triangle i j k by its regions, kept.
-fn triangle(s: ptr<function, Simplex>, i: u32, j: u32, k: u32) {
-    let a = (*s).p[i].w;
-    let b = (*s).p[j].w;
-    let c = (*s).p[k].w;
-    let ab = b - a;
-    let ac = c - a;
-    let d1 = -dot3(ab, a);
-    let d2 = -dot3(ac, a);
-    let d3 = -dot3(ab, b);
-    let d4 = -dot3(ac, b);
-    let d5 = -dot3(ab, c);
-    let d6 = -dot3(ac, c);
-    let vc = d1 * d4 - d3 * d2;
-    let vb = d5 * d2 - d1 * d6;
-    let va = d3 * d6 - d5 * d4;
-    if (d1 <= 0.0 && d2 <= 0.0) {
-        keepPoints(s, i, i, i, vec3<f32>(1.0, 0.0, 0.0), 1u);
-    } else if (d3 >= 0.0 && d4 <= d3) {
-        keepPoints(s, j, j, j, vec3<f32>(1.0, 0.0, 0.0), 1u);
-    } else if (d6 >= 0.0 && d5 <= d6) {
-        keepPoints(s, k, k, k, vec3<f32>(1.0, 0.0, 0.0), 1u);
-    } else if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
-        segment(s, i, j);
-    } else if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
-        segment(s, i, k);
-    } else if (va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0) {
-        segment(s, j, k);
-    } else if (!(va + vb + vc > 0.0)) {
-        // No area: an edge stands for it.
-        segment(s, i, j);
-    } else {
-        // Inside: the origin's projection onto the plane, and its weights
-        // by the areas it parts the triangle into. Weights from products
-        // of dot products, summed over corners 10 or more reaches out,
-        // miss it by thousandths of a reach in binary32 on a sliver (a
-        // box's corners with a hull's) and stop GJK short, apart.
-        let n = cross3(ab, ac);
-        let p = (dot3(a, n) / dot3(n, n)) * n;
-        let wa = dot3(n, cross3(b - p, c - p));
-        let wb = dot3(n, cross3(c - p, a - p));
-        let wc = dot3(n, cross3(a - p, b - p));
-        let total = wa + wb + wc;
-        if (total > 0.0) {
-            keepPoints(s, i, j, k, vec3<f32>(wa, wb, wc) / total, 3u);
-            (*s).point = p;
-        } else {
-            let sum = va + vb + vc;
-            keepPoints(s, i, j, k, vec3<f32>(va / sum, vb / sum, vc / sum), 3u);
+// The point nearest the origin of a triangle. The origin's foot on its
+// plane parts it into three triangles, one on each edge; their signed areas
+// weigh the corners across from those edges. All above 0, the foot is
+// inside and is the point. Else the point is on an edge the foot is not
+// within, the nearest of theirs; on any of the three where the triangle has
+// no area. The areas are taken about the foot: about the origin, 10 or more
+// reaches out, they miss by thousandths of a reach in binary32 on a sliver
+// (a box's corners with a hull's) and stop GJK short, apart.
+fn triangleSpot(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> Spot {
+    let n = cross3(b - a, c - a);
+    let square = dot3(n, n);
+    let foot = select(vec3<f32>(0.0), (dot3(a, n) / square) * n, square > 0.0);
+    let areas = vec3<f32>(dot3(n, cross3(b - foot, c - foot)), dot3(n, cross3(c - foot, a - foot)),
+                          dot3(n, cross3(a - foot, b - foot)));
+    if (areas.x > 0.0 && areas.y > 0.0 && areas.z > 0.0) {
+        return Spot(areas / (areas.x + areas.y + areas.z), foot);
+    }
+    var best = Spot(vec3<f32>(1.0, 0.0, 0.0), a);
+    var nearest = -1.0;
+    for (var e = 0u; e < 3u; e++) {
+        // The edge across from corner e.
+        if (areas[e] > 0.0) {
+            continue;
+        }
+        let start = select(select(a, c, e == 1u), b, e == 0u);
+        let end = select(select(b, a, e == 1u), c, e == 0u);
+        let t = shareAlong(start, end);
+        let point = start + t * (end - start);
+        let away = dot3(point, point);
+        if (nearest < 0.0 || away < nearest) {
+            nearest = away;
+            best.point = point;
+            best.weights = select(select(vec3<f32>(1.0 - t, t, 0.0), vec3<f32>(t, 0.0, 1.0 - t),
+                                         e == 1u),
+                                  vec3<f32>(0.0, 1.0 - t, t), e == 0u);
         }
     }
+    return best;
 }
 
-// The simplex's point nearest the origin, as its region found it.
-fn pointOf(s: Simplex) -> vec3<f32> {
-    return s.point;
+// Cuts the simplex to those of corners x, y and z, in rising order, that
+// weigh in a spot.
+fn keepSpot(s: ptr<function, Simplex>, corners: vec3<u32>, spot: Spot) {
+    var kept = 0u;
+    for (var m = 0u; m < 3u; m++) {
+        if (spot.weights[m] > 0.0) {
+            (*s).p[kept] = (*s).p[corners[m]];
+            (*s).weight[kept] = spot.weights[m];
+            kept += 1u;
+        }
+    }
+    (*s).count = kept;
+    (*s).point = spot.point;
 }
 
-// The nearest point to the origin of the tetrahedron: of each face the
-// origin is beyond, the nearest's, kept; false when the origin is inside.
+// The tetrahedron cut to its point nearest the origin: the nearest of those
+// of the faces that part the origin from the corner they leave out, or have
+// either on their plane; false when none does, the origin inside.
 fn tetrahedron(s: ptr<function, Simplex>) -> bool {
-    var faces = array<vec4<u32>, 4>(vec4<u32>(0u, 1u, 2u, 3u), vec4<u32>(0u, 2u, 3u, 1u),
-                                     vec4<u32>(0u, 3u, 1u, 2u), vec4<u32>(1u, 3u, 2u, 0u));
-    var best = *s;
-    var nearest = 0.0;
-    var found = false;
-    for (var f = 0u; f < 4u; f++) {
-        let at = faces[f];
+    var best: Spot;
+    var face = vec3<u32>(0u);
+    var nearest = -1.0;
+    for (var left = 0u; left < 4u; left++) {
+        let at = vec3<u32>(select(0u, 1u, left == 0u), select(1u, 2u, left < 2u),
+                           select(2u, 3u, left < 3u));
         let a = (*s).p[at.x].w;
-        let n = cross3((*s).p[at.y].w - a, (*s).p[at.z].w - a);
-        let origin = -dot3(a, n);
-        let other = dot3((*s).p[at.w].w - a, n);
-        // Beyond the face: the origin and the fourth point on its two
-        // sides (or a flat tetrahedron).
-        if (origin * other <= 0.0) {
-            var face = *s;
-            triangle(&face, at.x, at.y, at.z);
-            let v = pointOf(face);
-            let distance = dot3(v, v);
-            if (!found || distance < nearest) {
-                nearest = distance;
-                best = face;
-                found = true;
-            }
+        let b = (*s).p[at.y].w;
+        let c = (*s).p[at.z].w;
+        let way = (*s).p[left].w - a;
+        let n = cross3(b - a, c - a);
+        // The heights over the face of the corner left out and the origin.
+        // The corner's within rounding of 0 has no side.
+        let height = dot3(n, way);
+        let flat = height * height <= 1e-12 * dot3(n, n) * dot3(way, way);
+        if (!flat && height * -dot3(n, a) > 0.0) {
+            continue;
+        }
+        let spot = triangleSpot(a, b, c);
+        let away = dot3(spot.point, spot.point);
+        if (nearest < 0.0 || away < nearest) {
+            nearest = away;
+            best = spot;
+            face = at;
         }
     }
-    if (!found) {
+    if (nearest < 0.0) {
         return false;
     }
-    *s = best;
+    keepSpot(s, face, best);
     return true;
 }
 
@@ -263,14 +243,17 @@ fn tetrahedron(s: ptr<function, Simplex>) -> bool {
 // that weigh in it; false when it holds the origin.
 fn nearestOf(s: ptr<function, Simplex>, v: ptr<function, vec3<f32>>) -> bool {
     var apart = true;
+    let a = (*s).p[0].w;
+    let b = (*s).p[1].w;
     if ((*s).count == 2u) {
-        segment(s, 0u, 1u);
+        let t = shareAlong(a, b);
+        keepSpot(s, vec3<u32>(0u, 1u, 1u), Spot(vec3<f32>(1.0 - t, t, 0.0), a + t * (b - a)));
     } else if ((*s).count == 3u) {
-        triangle(s, 0u, 1u, 2u);
+        keepSpot(s, vec3<u32>(0u, 1u, 2u), triangleSpot(a, b, (*s).p[2].w));
     } else if ((*s).count == 4u) {
         apart = tetrahedron(s);
     }
-    *v = pointOf(*s);
+    *v = (*s).point;
     return apart;
 }
 

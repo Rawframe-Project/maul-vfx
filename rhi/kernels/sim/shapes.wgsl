@@ -295,8 +295,8 @@ fn meshVertex(element: u32, per: u32, i: u32) -> u32 {
 
 // A mesh's sample, as src/mesh.c's: a vertex; a point along an edge; a
 // triangle's point by Osada's two draws, its normal blended (the face's
-// where the blend is zero); a tetrahedron's point by Rocchini and
-// Cignoni's fold, a random normal.
+// where the blend is zero); a tetrahedron's corners weighed by the pieces
+// three draws cut a length into, a random normal.
 fn sampleMesh(words: vec4<u32>, normal: ptr<function, vec3<f32>>) -> vec3<f32> {
     let e = meshElement(words);
     let mode = params.shapeMesh.y;
@@ -322,25 +322,16 @@ fn sampleMesh(words: vec4<u32>, normal: ptr<function, vec3<f32>>) -> vec3<f32> {
         }
     } else if (mode == MESH_VOLUME) {
         let more = pcg4dMix(words);
-        var s = unitFloat(words.z);
-        var u = unitFloat(words.w);
-        var w = unitFloat(more.x);
-        if (s + u > 1.0) {
-            s = 1.0 - s;
-            u = 1.0 - u;
-        }
-        if (u + w > 1.0) {
-            let swap = w;
-            w = 1.0 - s - u;
-            u = 1.0 - swap;
-        } else if (s + u + w > 1.0) {
-            let swap = w;
-            w = s + u + w - 1.0;
-            s = 1.0 - u - swap;
-        }
-        place = (1.0 - s - u - w) * meshPlace(meshVertex(e, 4u, 0u)) +
-                s * meshPlace(meshVertex(e, 4u, 1u)) + u * meshPlace(meshVertex(e, 4u, 2u)) +
-                w * meshPlace(meshVertex(e, 4u, 3u));
+        let a = unitFloat(words.z);
+        let b = unitFloat(words.w);
+        let c = unitFloat(more.x);
+        let low = min(min(a, b), c);
+        let high = max(max(a, b), c);
+        let middle = max(min(a, b), min(max(a, b), c));
+        place = low * meshPlace(meshVertex(e, 4u, 0u)) +
+                (middle - low) * meshPlace(meshVertex(e, 4u, 1u)) +
+                (high - middle) * meshPlace(meshVertex(e, 4u, 2u)) +
+                (1.0 - high) * meshPlace(meshVertex(e, 4u, 3u));
         *normal = randomDirection(more.y, more.z);
         return place;
     } else {

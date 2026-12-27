@@ -53,73 +53,37 @@ static double Dot(const double a[3], const double b[3])
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-// The squared distance from p to triangle a b c, by its regions (Ericson
-// 5.1.5).
+// The squared distance from p to the segment from a along way.
+static double SegmentDistance(const double p[3], const double a[3], const double way[3])
+{
+    const double off[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+    double t = fmin(fmax(Dot(off, way) / Dot(way, way), 0.0), 1.0);
+    const double left[3] = {off[0] - t * way[0], off[1] - t * way[1], off[2] - t * way[2]};
+    return Dot(left, left);
+}
+
+// The squared distance from p to triangle a b c: the least to its edges, or
+// to a + u ab + w ac where the way there is square to both, if that is
+// within; the two equations solved for u and w.
 static double TriangleDistance(const double p[3], const double a[3], const double b[3],
                                const double c[3])
 {
-    double ab[3];
-    double ac[3];
-    double ap[3];
-    double bp[3];
-    double cp[3];
-    for (int32_t k = 0; k < 3; ++k)
+    const double ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const double ac[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    const double bc[3] = {c[0] - b[0], c[1] - b[1], c[2] - b[2]};
+    const double ap[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+    double least =
+        fmin(SegmentDistance(p, a, ab), fmin(SegmentDistance(p, a, ac), SegmentDistance(p, b, bc)));
+    double area = Dot(ab, ab) * Dot(ac, ac) - Dot(ab, ac) * Dot(ab, ac);
+    double u = (Dot(ap, ab) * Dot(ac, ac) - Dot(ap, ac) * Dot(ab, ac)) / area;
+    double w = (Dot(ap, ac) * Dot(ab, ab) - Dot(ap, ab) * Dot(ab, ac)) / area;
+    if (u >= 0.0 && w >= 0.0 && u + w <= 1.0)
     {
-        ab[k] = b[k] - a[k];
-        ac[k] = c[k] - a[k];
-        ap[k] = p[k] - a[k];
-        bp[k] = p[k] - b[k];
-        cp[k] = p[k] - c[k];
+        const double off[3] = {ap[0] - u * ab[0] - w * ac[0], ap[1] - u * ab[1] - w * ac[1],
+                               ap[2] - u * ab[2] - w * ac[2]};
+        least = fmin(least, Dot(off, off));
     }
-    double d1 = Dot(ab, ap);
-    double d2 = Dot(ac, ap);
-    double d3 = Dot(ab, bp);
-    double d4 = Dot(ac, bp);
-    double d5 = Dot(ab, cp);
-    double d6 = Dot(ac, cp);
-    double vc = d1 * d4 - d3 * d2;
-    double vb = d5 * d2 - d1 * d6;
-    double va = d3 * d6 - d5 * d4;
-    // The nearest point, a + u ab + w ac.
-    double u = 0.0;
-    double w = 0.0;
-    if (d1 <= 0.0 && d2 <= 0.0)
-    {
-        u = 0.0;
-    }
-    else if (d3 >= 0.0 && d4 <= d3)
-    {
-        u = 1.0;
-    }
-    else if (d6 >= 0.0 && d5 <= d6)
-    {
-        w = 1.0;
-    }
-    else if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0)
-    {
-        u = d1 / (d1 - d3);
-    }
-    else if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0)
-    {
-        w = d2 / (d2 - d6);
-    }
-    else if (va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0)
-    {
-        w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        u = 1.0 - w;
-    }
-    else
-    {
-        double sum = va + vb + vc;
-        u = vb / sum;
-        w = vc / sum;
-    }
-    double off[3];
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        off[k] = a[k] + u * ab[k] + w * ac[k] - p[k];
-    }
-    return Dot(off, off);
+    return least;
 }
 
 // v turned by quaternion q (x, y, z, w).
