@@ -2,7 +2,7 @@
 # release whose tools cooked these containers, the flags its DXC
 # compiles passed, the pass run on naga's SPIR-V and each
 # container's SHA-256.
-maul-rhi 0.49.1
+maul-rhi 0.51.1
 dxc-flags -Gis -Qstrip_reflect -Qstrip_debug
 spirv-pass no-contraction,exact:8c48972ce2bb5496,layouts,inline
 container contacts 54f8031dbff3114c039565b49e906a9169973aa8b9d551fd6d4d6f34116a803e
@@ -21,7 +21,7 @@ container plexus 4114a6b4ad9d033593559905be978bf4c0a657d09d23b0f5f53055a40eb6fcb
 container records a231dabc13c88b6da00c4501f7c600a7de07faab75fd5321518cd8a37c6c908c
 container ribbon_records 73572478a97bcb7bc54aebc808dd1e945f56fa519a008911dec251c70a7eb5a8
 container self fc760a8189378e28351667a24e4ca70bc2152ed004652c26b830fbff18e3afab
-container sim 8e9b044b4b701bf2944e2da83ba901156d2875754dc645a36f1e8a08bc654fc4
+container sim 104cecbfc216f1e0a5adfafa781452dc0ac51f40120129eb40754ce97c98c416
 container sort 7c07d2cfc56b64634cffc8cd2b0765d3befedb80657d5b8c1925a607e14dd1ac
 container splat 97a08bd99ef02696969cd3457293450536ba1e8b02a82a09d4967e5fdeb176da
 container surface_gas 056631d34c31edec0f04e4a3c16f23d19d181ab7254c660a911c156a79bbc64f

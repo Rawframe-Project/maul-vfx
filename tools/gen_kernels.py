@@ -328,15 +328,10 @@ def build(work, tools, name):
     run(sys.executable, os.path.join(tools, "mrhi_msl.py"), module, reflection, msl)
     entries = inlined_entries(name, text)
     if entries:
-        mended, linked = vulkan, os.path.join(work, f"{name}.linked.spv")
-        vulkan = os.path.join(work, f"{name}.inline.spv")
+        mended, vulkan = vulkan, os.path.join(work, f"{name}.inline.spv")
         run(sys.executable, os.path.join(tools, "mrhi_inline.py"),
             *(word for entry in entries for word in ("--entry", entry)),
-            "--drop-loop-counters", mended, linked)
-        # The inlining leaves thousands of blocks one after another; joined,
-        # and with the counters gone, NVIDIA's driver takes cloth 2.7 ms a
-        # frame where either alone leaves it at 4.6.
-        run("spirv-opt", "--target-env=vulkan1.3", "--merge-blocks", linked, "-o", vulkan)
+            "--drop-loop-counters", mended, vulkan)
         run("spirv-val", "--target-env", "vulkan1.3", vulkan)
     container = os.path.join(work, f"{name}.mrsc")
     run(sys.executable, os.path.join(tools, "mrhi_container.py"), "--dxil", dxil, "--msl", msl,
