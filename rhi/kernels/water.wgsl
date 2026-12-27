@@ -21,6 +21,10 @@
 // current. A surface has at most 1,048,576 cells, 16,384 workgroups of
 // 64: a dispatch's one row.
 
+// Which cells a push, a sinking body and a pour reach: NVIDIA's own division
+// took a pour to another cell than the core's.
+// exact: sunk, sankBy, covers, shallowSpill, spillCrossing, pourAt
+
 const STILL: f32 = 1e-6;
 // MVFX_MAX_WATER_DEPTH: a wave's height from the rest level and shallow
 // water's depth are held within it after the step's pushes, crossings,
