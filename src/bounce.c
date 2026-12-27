@@ -55,7 +55,7 @@ static float TouchTime(float d, float w, float a, float left, float chord)
 
 // Whether a leg lies on the surface of its hit from the start: held there by
 // its acceleration, and no higher above it, nor rising or sinking faster,
-// than a few hairs' fall.
+// than a few hairs' fall. One that starts behind it counts as on it.
 MVFX_NODISCARD static bool LiesFrom(const Leg* leg, const mvfxContact* hit, const float a[3])
 {
     const float* n = hit->normal;
@@ -64,7 +64,7 @@ MVFX_NODISCARD static bool LiesFrom(const Leg* leg, const mvfxContact* hit, cons
     float share = leg->left > 0.0f ? 1.0f / leg->left : 0.0f;
     float into = Dot(leg->velocity, n) + Dot(leg->moved, n) * share;
     float pull = -Dot(a, n);
-    float fallen = into * into + 2.0f * pull * Dot(off, n);
+    float fallen = into * into + 2.0f * pull * fmaxf(Dot(off, n), 0.0f);
     return pull > 0.0f && fallen <= 8.0f * pull * HairAt(leg->from);
 }
 
@@ -216,6 +216,19 @@ MVFX_NODISCARD static bool BounceOff(const mvfxSurface* surface, const float n[3
     return into < 0.0f && Settles(restitution, away, pull, leg->left);
 }
 
+// Whether a velocity on a surface is below the rest speed, with what the pull
+// along the surface adds to it in SLIDE_SECONDS: so what has stopped goes
+// again when it is pushed.
+MVFX_NODISCARD static bool Rests(const mvfxSurface* surface, const float n[3], const float v[3],
+                                 const float a[3])
+{
+    float along[3] = {a[0], a[1], a[2]};
+    Flatten(n, along);
+    const float w[3] = {v[0] + along[0] * SLIDE_SECONDS, v[1] + along[1] * SLIDE_SECONDS,
+                        v[2] + along[2] * SLIDE_SECONDS};
+    return Dot(w, w) < surface->restSpeed * surface->restSpeed;
+}
+
 // Takes a leg, whose velocity at the span's end is velocity, through its
 // touch of hit and on to the span's end: its place and velocity there. False
 // when it stops at the surface.
@@ -235,7 +248,7 @@ MVFX_NODISCARD static bool PassTouch(const mvfxSurface* surface, const mvfxFligh
                            .normal = {hit->normal[0], hit->normal[1], hit->normal[2]}};
     PutOn(leg, hit);
     lies = lies || BounceOff(surface, hit->normal, a, leg);
-    if (Dot(leg->velocity, leg->velocity) < surface->restSpeed * surface->restSpeed)
+    if (Rests(surface, hit->normal, leg->velocity, a))
     {
         for (int32_t k = 0; k < 3; ++k)
         {
@@ -315,12 +328,11 @@ void mvfxLieOnPlane(const mvfxResolvedCollider* plane, const mvfxSurface* surfac
     // One that a friction of 1 holds is moved by none of its speed or pull.
     bool held = isinf(surface->slideDrag);
     float pull = -Dot(acceleration, n);
-    float a[3] = {0.0f, 0.0f, 0.0f};
-    if (!held)
-    {
-        memcpy(a, acceleration, sizeof a);
-        Flatten(n, a);
-    }
+    float along[3] = {acceleration[0], acceleration[1], acceleration[2]};
+    Flatten(n, along);
+    const float soon[3] = {along[0] * SLIDE_SECONDS, along[1] * SLIDE_SECONDS,
+                           along[2] * SLIDE_SECONDS};
+    const float a[3] = {held ? 0.0f : along[0], held ? 0.0f : along[1], held ? 0.0f : along[2]};
     float rest = surface->restSpeed * surface->restSpeed;
     const mvfxDragFactors f = held ? (mvfxDragFactors){0} : surface->lying;
     const float push[3] = {a[0] * f.push, a[1] * f.push, a[2] * f.push};
@@ -359,11 +371,12 @@ void mvfxLieOnPlane(const mvfxResolvedCollider* plane, const mvfxSurface* surfac
         const float off[3] = {s[0] - at[0], s[1] - at[1], s[2] - at[2]};
         float into = Dot(v, n);
         float above = Dot(off, n);
-        float fallen = into * into + 2.0f * pull * above;
+        float fallen = into * into + 2.0f * pull * Either(above > 0.0f, above, 0.0f);
         float up = HairAt(at) - above;
         const float on[3] = {s[0] + up * n[0], s[1] + up * n[1], s[2] + up * n[2]};
         const float w[3] = {v[0] - into * n[0], v[1] - into * n[1], v[2] - into * n[2]};
-        bool stops = Dot(v, v) < rest;
+        const float next[3] = {v[0] + soon[0], v[1] + soon[1], v[2] + soon[2]};
+        bool stops = Dot(next, next) < rest;
         const float gone[3] = {on[0] + (w[0] * f.carry + push[0]),
                                on[1] + (w[1] * f.carry + push[1]),
                                on[2] + (w[2] * f.carry + push[2])};

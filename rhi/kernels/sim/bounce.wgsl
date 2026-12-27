@@ -57,11 +57,11 @@ fn touchTime(d: f32, w: f32, a: f32, left: f32, chord: f32) -> f32 {
 
 // Whether a leg lies on the surface of its hit from the start: held there by
 // its acceleration, and no higher above it, nor rising or sinking faster,
-// than a few hairs' fall.
+// than a few hairs' fall. One that starts behind it counts as on it.
 fn liesFrom(leg: Leg, hit: Hit, a: vec3<f32>) -> bool {
     let into = dot3(speedOf(leg), hit.normal);
     let pull = -dot3(a, hit.normal);
-    let fallen = into * into + 2.0 * pull * dot3(leg.start - hit.point, hit.normal);
+    let fallen = into * into + 2.0 * pull * max(dot3(leg.start - hit.point, hit.normal), 0.0);
     return pull > 0.0 && fallen <= 8.0 * pull * hairAt(leg.start);
 }
 
@@ -155,7 +155,10 @@ fn followFlight(flight: Flight, start: vec3<f32>, place: ptr<function, vec3<f32>
             *first = Hit(share, leg.start, hit.normal);
         }
         let lies = bounceOff(&leg, hit, a, lay);
-        if (dot3(leg.velocity, leg.velocity) < params.response.w * params.response.w) {
+        // Below the rest speed with what the pull along the surface adds in a
+        // moment, so what has stopped goes again when it is pushed.
+        let soon = leg.velocity + (a - dot3(a, hit.normal) * hit.normal) * SLIDE_SECONDS;
+        if (dot3(soon, soon) < params.response.w * params.response.w) {
             *velocity = vec3<f32>(0.0);
             *place = leg.start;
             return contacts + 1u;

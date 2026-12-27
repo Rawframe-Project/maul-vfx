@@ -141,6 +141,7 @@ static void TestLying(void)
     // -60 ln(0.9) a second.
     static const mvfxCollider slope = {.kind = mvfx_colliderPlane, .normal = {0.6f, 0.8f, 0}};
     static const double above[3] = {0, 0.5, 0};
+    static const double on[3] = {0, 0, 0};
     static const float still[3] = {0, 0, 0};
     const double steady = (double)GRAVITY * 0.6 / (-60.0 * log(0.9));
     for (int32_t r = 0; r < 3; ++r)
@@ -156,6 +157,34 @@ static void TestLying(void)
         double speed = hypot((double)p.velocity[0], (double)p.velocity[1]);
         printf("%d steps a second: slides at %.5f (%.5f)\n", s_rates[r], speed, steady);
         CHECK(fabs(speed - steady) <= 0.01 * steady, "a steady slide");
+        // A rest speed below what the pull along the slope gives in 1/60 s
+        // does not hold it, though it starts from rest.
+        mvfxCollision slow = grippy;
+        slow.restSpeed = 0.05f;
+        p = After(&slope, 1, slow, on, still, s_rates[r], 4);
+        speed = hypot((double)p.velocity[0], (double)p.velocity[1]);
+        CHECK(fabs(speed - steady) <= 0.01 * steady, "pushed from its rest");
+    }
+}
+
+static void TestInside(void)
+{
+    // Born a radius deep in a floor, rising slower than it would fall that
+    // far: it rises from the surface, as far in a tenth of a second at every
+    // rate.
+    static const double inside[3] = {0, 0, 0};
+    static const float up[3] = {0, 1.5f, 0};
+    const double height = 0.2 + 0.15 - 0.005 * (double)GRAVITY;
+    for (int32_t r = 0; r < 3; ++r)
+    {
+        Scene scene = Drop(&s_floor, 1, (mvfxCollision){.radius = 0.2f}, inside, up);
+        TestParticle p = {0};
+        for (int32_t s = 0; s < s_rates[r] / 10; ++s)
+        {
+            p = Step(&scene, s_rates[r], s);
+        }
+        mvfxDestroyContext(scene.context);
+        CHECK(fabs((double)p.position[1] - height) <= 1e-4, "rises from inside a floor");
     }
 }
 
@@ -190,10 +219,11 @@ static void TestTogether(void)
              .normal = {tilted != 0 ? 0.1f : 0.0f, 1, 0}}};
         for (int32_t both = 0; both < 2; ++both)
         {
-            Scene scene = DropMany(
-                planes, 1 + both,
-                (mvfxCollision){.restitution = 0.4f, .friction = tilted != 2 ? 0.2f : 1.0f}, COUNT,
-                places, velocities);
+            Scene scene = DropMany(planes, 1 + both,
+                                   (mvfxCollision){.restitution = 0.4f,
+                                                   .friction = tilted != 2 ? 0.2f : 1.0f,
+                                                   .restSpeed = tilted == 1 ? 0.03f : 0.0f},
+                                   COUNT, places, velocities);
             for (int32_t s = 0; s < 90; ++s)
             {
                 CHECK(mvfxContext_StepTicks(scene.context, MVFX_TICKS_PER_SECOND / 60) ==
@@ -253,6 +283,7 @@ int main(void)
 {
     TestHeights();
     TestLying();
+    TestInside();
     TestTogether();
     TestCorner();
     return s_failures == 0 ? 0 : 1;

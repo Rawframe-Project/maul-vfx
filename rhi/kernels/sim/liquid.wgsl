@@ -23,12 +23,14 @@ fn liquidMove(@builtin(global_invocation_id) id: vec3<u32>) {
             startSpan(i, since, span);
         }
     }
+    storageBarrier();
     if (params.collisionHead.z != 0u) {
         for (var i = id.x; i < live; i += params.modes.z * 64u) {
             if (!liquidEnded(i)) {
                 meetSpan(i, since, span);
             }
         }
+        storageBarrier();
     }
     for (var i = id.x; i < live; i += params.modes.z * 64u) {
         if (!liquidEnded(i)) {

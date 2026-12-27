@@ -578,7 +578,7 @@ extern "C"
         // friction's share each 1/60 s, whatever the steps, and a bounce no
         // more than lying as long would: under a pull along a slope it
         // slides at a steady speed, and rests with a friction of 1 or a
-        // restSpeed.
+        // restSpeed over what the pull gives it.
         float restitution;
         float friction;
         // The share of its life left a collision takes, 0 to 1 (1 kills).
@@ -586,8 +586,10 @@ extern "C"
         // Whether a collision kills it.
         bool killOnCollision;
         // Below this speed after a collision it stops where it hit, from 0 to
-        // MVFX_MAX_EXTENT. On level ground none is needed: bounces that end
-        // within a step leave it lying.
+        // MVFX_MAX_EXTENT; what the pull along the surface adds in 1/60 s
+        // counts with it, so a slope or a wind strong enough moves it again.
+        // On level ground none is needed: bounces that end within a step
+        // leave it lying.
         float restSpeed;
         // Its radius, from 0 to MVFX_MAX_EXTENT: colliders grow by it (a
         // box's corners stay square).

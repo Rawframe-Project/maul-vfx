@@ -16,7 +16,7 @@ A collider (`mvfxCollider`) is a plane, a sphere, a box, a heightfield or a sign
 - **The emitter's colliders** (`mvfxEmitterDef.colliders`) are part of the effect: the floor a fountain falls on.
 - **The instance's colliders** (`mvfxInstance_SetColliders`, with `hostColliders` set) are the program's and change between steps: a character, a moving door.
 
-A collision bounces by `restitution` and slows along the surface by `friction`: a particle that lies on it loses that share each 1/60 s, so on a slope it slides at a steady speed, and rests with a `friction` of 1 or a `restSpeed`. It may take a share of the particle's life or kill it, stops a particle slower than `restSpeed` where it hit, and writes a collision event. A particle `radius` grows every collider by it, so particles of a size rest on a surface rather than in it.
+A collision bounces by `restitution` and slows along the surface by `friction`: a particle that lies on it loses that share each 1/60 s, so on a slope it slides at a steady speed, and rests with a `friction` of 1, or with a `restSpeed` above what the pull along the slope gives it in 1/60 s. It may take a share of the particle's life or kill it, stops a particle slower than `restSpeed` where it hit until something pushes it along harder than that, and writes a collision event. A particle `radius` grows every collider by it, so particles of a size rest on a surface rather than in it.
 
 ## The program's scene
 

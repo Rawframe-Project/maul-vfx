@@ -208,7 +208,9 @@ fn moveState(m: ptr<function, Moving>, since: u32, ticks: u32) {
 // contacts need of a flight goes from pass to pass through the other
 // buffer, free until the scatter, and not through registers: with the
 // contacts among the rest of a move, NVIDIA's compiler takes 173 of them for
-// the units and not 128, and cloth 1.7 times as long, colliders or none.
+// the units and not 128, and cloth 1.7 times as long, colliders or none. A
+// barrier lies between two passes: the same driver has given a load the value
+// from before a store of the same invocation.
 
 fn wordPair(buffer: u32, first: u32, i: u32) -> vec2<u32> {
     let c = params.counts.x;
@@ -778,10 +780,12 @@ fn substepMove(first: u32, local: u32, s: u32, scale: f32) {
     for (var q = local; q < unitPoints(); q += CHUNK) {
         startSpan(first + q, span.x, span.y);
     }
+    storageBarrier();
     if (params.collisionHead.z != 0u) {
         for (var q = local; q < unitPoints(); q += CHUNK) {
             meetSpan(first + q, span.x, span.y);
         }
+        storageBarrier();
     }
     for (var q = local; q < unitPoints(); q += CHUNK) {
         endSpan(first + q, span.x, span.y);
