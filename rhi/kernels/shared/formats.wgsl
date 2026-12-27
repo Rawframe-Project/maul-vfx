@@ -20,20 +20,17 @@ fn halfOf(value: f32) -> u32 {
     if (magnitude >= 0x477FF000u) {
         return sign | 0x7C00u;
     }
-    if (magnitude >= 0x38800000u) {
-        let rebased = magnitude - 0x38000000u;
-        let odd = (rebased >> 13u) & 1u;
-        return sign | ((rebased + 0x0FFFu + odd) >> 13u);
-    }
     if (magnitude < 0x33000000u) {
         return sign;
     }
-    let exponent = magnitude >> 23u;
-    let mantissa = (magnitude & 0x007FFFFFu) | 0x00800000u;
-    let shift = 126u - exponent;
-    let kept = mantissa >> shift;
-    let rest = mantissa & ((1u << shift) - 1u);
-    let half = 1u << (shift - 1u);
+    // A normal half, its exponent's bias moved from 127 to 15, or a
+    // subnormal one, its mantissa with the implicit bit.
+    let normal = magnitude >= 0x38800000u;
+    let whole = select((magnitude & 0x007FFFFFu) | 0x00800000u, magnitude - (112u << 23u), normal);
+    let shift = select(126u - (magnitude >> 23u), 13u, normal);
+    let kept = whole >> (shift & 31u);
+    let rest = whole & ((1u << (shift & 31u)) - 1u);
+    let half = 1u << ((shift - 1u) & 31u);
     let up = rest > half || (rest == half && (kept & 1u) == 1u);
     return sign | (kept + select(0u, 1u, up));
 }

@@ -11,42 +11,40 @@ fn nearestShare(p0: vec3<f32>, p1: vec3<f32>, q: vec3<f32>) -> f32 {
     return select(0.0, min(max(dot3(q - p0, d) / square, 0.0), 1.0), square > 0.0);
 }
 
-// The shares of two segments' nearest points, as the core's
-// NearestShares (Ericson, "Real-Time Collision Detection", 2005, 5.1.9).
-fn nearestShares(a0: vec3<f32>, a1: vec3<f32>, b0: vec3<f32>, b1: vec3<f32>) -> vec2<f32> {
-    let d1 = a1 - a0;
-    let d2 = b1 - b0;
-    let r = a0 - b0;
-    let e1 = dot3(d1, d1);
-    let e2 = dot3(d2, d2);
-    let f = dot3(d2, r);
-    let c = dot3(d1, r);
-    let m = dot3(d1, d2);
-    let denominator = e1 * e2 - m * m;
-    var s = select(0.0, min(max((m * f - c * e2) / denominator, 0.0), 1.0), denominator > 0.0);
-    var t = select(0.0, (m * s + f) / e2, e2 > 0.0);
-    if (t < 0.0 || t > 1.0) {
-        t = min(max(t, 0.0), 1.0);
-        s = select(0.0, min(max((m * t - c) / e1, 0.0), 1.0), e1 > 0.0);
-    }
-    return vec2<f32>(s, t);
+// Where two segments pass each other nearest within both, not at an end of
+// either, as the core's Passing: the shares; below 0 when there is none.
+fn passing(a0: vec3<f32>, a1: vec3<f32>, b0: vec3<f32>, b1: vec3<f32>) -> vec2<f32> {
+    let alongA = a1 - a0;
+    let alongB = b1 - b0;
+    let between = b0 - a0;
+    // b's direction and the way to it with their parts along a taken out:
+    // seen down a, a is a point and b a line, passing it nearest at t.
+    let square = dot3(alongA, alongA);
+    let turn = select(0.0, dot3(alongB, alongA) / square, square > 0.0);
+    let offset = select(0.0, dot3(between, alongA) / square, square > 0.0);
+    let across = alongB - turn * alongA;
+    let wide = dot3(across, across);
+    let t = select(0.0, -dot3(between - offset * alongA, across) / wide, wide > 0.0);
+    let s = offset + t * turn;
+    let within = s > 0.0 && s < 1.0 && t > 0.0 && t < 1.0;
+    return select(vec2<f32>(-1.0), vec2<f32>(s, t), within);
 }
 
-// Two capsules, as the core's CapsulePair: their cores' nearest points,
-// and each core's ends with the other's nearest, each pair of shares once
-// (CoreToCore each).
+// Two capsules, as the core's CapsulePair: where their cores pass each
+// other, and each core's ends with the other's nearest, each pair of shares
+// once (CoreToCore each).
 fn capsulePair(x: vec3<f32>, q: vec4<f32>, sa: Shape, xb: vec3<f32>, qb: vec4<f32>, sb: Shape) {
     let a0 = x + rotate(q, coreAt(sa, 0.0));
     let a1 = x + rotate(q, coreAt(sa, 1.0));
     let b0 = xb + rotate(qb, coreAt(sb, 0.0));
     let b1 = xb + rotate(qb, coreAt(sb, 1.0));
-    var shares = array<vec2<f32>, 5>(nearestShares(a0, a1, b0, b1),
+    var shares = array<vec2<f32>, 5>(passing(a0, a1, b0, b1),
                                      vec2<f32>(0.0, nearestShare(b0, b1, a0)),
                                      vec2<f32>(1.0, nearestShare(b0, b1, a1)),
                                      vec2<f32>(nearestShare(a0, a1, b0), 0.0),
                                      vec2<f32>(nearestShare(a0, a1, b1), 1.0));
     for (var i = 0u; i < 5u; i++) {
-        var fresh = true;
+        var fresh = shares[i].x >= 0.0;
         for (var j = 0u; fresh && j < i; j++) {
             fresh = abs(shares[i].x - shares[j].x) > 1e-4 || abs(shares[i].y - shares[j].y) > 1e-4;
         }
