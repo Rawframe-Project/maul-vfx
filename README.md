@@ -74,9 +74,15 @@ The same effects run in compute kernels on Vulkan, Direct3D 12, Metal and WebGPU
 
 ## How fast is it?
 
-<img src="docs/media/benchmark.svg" width="100%" alt="Nanoseconds per particle and step on the processor. Moving particles and writing them out: Maul VFX 20.9, Effekseer 299, a plain loop 12.5. The same with a floor to hit: 30.9, 313 and 15.">
+<img src="docs/media/benchmark.svg" width="100%" alt="Maul VFX against Effekseer 1808, 100,000 particles, 1 thread: move them, write them out 20.9 to 299 ns, the same, with a ground 30.9 to 312 ns. Maul VFX against a plain C loop, 100,000 particles, 1 thread: move them 5.7 to 2.3 ns, move them, write them out 20.9 to 12.5 ns, the same, with a ground 30.9 to 15 ns.">
 
-The same emitter with about 100,000 particles alive, against [Effekseer 1808](https://github.com/effekseer/Effekseer/tree/1808) and against a bare loop a program might write for itself. All three move the particles and write the same 24 bytes for each. Measured by the project on a Ryzen 9 9950X, on Linux. The loop is up to about twice as fast: that is the price of exact results, checks and features. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
+Each heading is one match. The bar runs to the side of the winner, orange for Maul VFX and grey for the rival, and the two times stand on the right. The bars are on a logarithmic scale: read the factors, not the lengths. The same emitter with about 100,000 particles alive, and the processor's time for one particle in one step.
+
+- **Ahead:** [Effekseer 1808](https://github.com/effekseer/Effekseer/tree/1808) on the processor.
+- **Behind:** Effekseer on the graphics card, at 1,000 particles and still at 100,000: 0.31 against 0.23 ms for a frame, though Maul VFX's draws nothing yet. At a million Maul VFX is ahead, with 1.64 against 2.20 ms. These frames are measured with 0.16.1 on an RTX 5080 under Windows.
+- **Behind:** a bare loop that a program might write for itself. That is the price of exact results, checks and features.
+
+The chart is measured by the project on Linux under WSL 2, while other jobs ran. The [performance page](docs/internals/performance.md) has the method, every number and the targets that are not met yet.
 
 ## Maul VFX or Effekseer?
 
