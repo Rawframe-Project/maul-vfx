@@ -6,6 +6,35 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.27.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.26.0...v0.27.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part builds with Maul RHI 0.51.2. A program that brings Maul RHI itself installs 0.51.2 and compiles against it again; containers it cooked load as they are. On Direct3D 12 a host that holds the device's queue with a fence of its own signals it before its next submission or from another thread, since a submission may now wait for the frames before it.
+* **gpu:** the GPU part builds with Maul RHI 0.51.1, where 0.26.0 took 0.49.1. A program that brings Maul RHI itself installs 0.51.1, compiles against it again and hands the GPU part devices of it. Containers it cooked for 0.49.1 load as they are; drivers of Maul RHI built outside its tree are built again for version 34 of the driver interface. On Metal, positions that a vertex shader marks `invariant` can move in their last bits. On Direct3D 12 a device now opens where the card's driver refuses one of Maul RHI's own small programs, and the first compute pipeline of a device takes some 16 to 143 ms longer at the first start on a computer.
+* **math:** where a particle is born in a mesh's volume changes, and the last bits of bodies that are hulls or touch one and of capsules that meet each other, on the CPU path and the GPU part. Half floats keep every bit. Recorded states and hashes of such effects are taken anew, and a program that steps them on two machines needs the same version on both.
+* **kernels:** on the GPU part, with Vulkan and Direct3D 12, last bits change on drivers that do not round a division and a square root correctly: those of births, of particles that turn or that orbit and move by velocity modules, of units and bodies with such modules, of balls and cubes that turn, of bodies that meet each other, and of pushes, pours and sinking bodies in water. They are the CPU path's more often now. The CPU path, Metal and browsers keep their results. Hashes a program recorded from the GPU part are taken anew.
+* **collide:** particles that collide move otherwise. A bounce is worked out at the time of its touch, so it no longer gains height at long steps, and a particle that lies on a surface loses its friction's share each 1/60 s instead of each step. `restSpeed` is held against the speed with what the pull along the surface adds in 1/60 s. An effect tuned at 60 steps a second to bounce as high as it did may need a higher restitution. A host that simulates from the plan builds again and reads `mvfxEmitterPlan.slideDrag`, the drag of a particle that lies on a surface: `friction` alone no longer gives the library's results.
+
+### Fixed
+
+* **collide:** bounce a particle at the time of its touch ([#495](https://github.com/Rawframe-Project/maul-vfx/issues/495)) ([7556401](https://github.com/Rawframe-Project/maul-vfx/commit/7556401557c2cc8b3481391842d68195bd1f3ce3)), refs [#488](https://github.com/Rawframe-Project/maul-vfx/issues/488)
+* **gpu:** run an effect of a gas or water alone ([#484](https://github.com/Rawframe-Project/maul-vfx/issues/484)) ([8b16e7c](https://github.com/Rawframe-Project/maul-vfx/commit/8b16e7c9391ad4b6215a0664b06055a0d159f5ab)), refs [#483](https://github.com/Rawframe-Project/maul-vfx/issues/483)
+* **gpu:** write the map of a cover no emitter is in ([#490](https://github.com/Rawframe-Project/maul-vfx/issues/490)) ([692d9f8](https://github.com/Rawframe-Project/maul-vfx/commit/692d9f8521b9d0a6e61c6688e6c3dd00ba14de55)), refs [#485](https://github.com/Rawframe-Project/maul-vfx/issues/485)
+* **kernels:** divide exactly where a birth or a pour hangs on it ([#440](https://github.com/Rawframe-Project/maul-vfx/issues/440)) ([c319c55](https://github.com/Rawframe-Project/maul-vfx/commit/c319c55ea94dd143cce0a1b01465fc7600594966)), refs [#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)
+
+
+### Changed
+
+* **math:** derive five borrowed pieces anew ([#498](https://github.com/Rawframe-Project/maul-vfx/issues/498)) ([4f0b2c5](https://github.com/Rawframe-Project/maul-vfx/commit/4f0b2c5206f8f376de5ceee2090bcd40a5836fa9)), refs [#496](https://github.com/Rawframe-Project/maul-vfx/issues/496)
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.51.1 ([#500](https://github.com/Rawframe-Project/maul-vfx/issues/500)) ([c06ed05](https://github.com/Rawframe-Project/maul-vfx/commit/c06ed05e6d23976ee61a03d29fe0a013068aef57))
+* **gpu:** take Maul RHI 0.51.2 ([#501](https://github.com/Rawframe-Project/maul-vfx/issues/501)) ([a00977b](https://github.com/Rawframe-Project/maul-vfx/commit/a00977b39db5e6f26fba3a279a142babdc84cbac))
+
 ## [0.26.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.1...v0.26.0) (2026-12-26)
 
 **Cloth takes Vulkan a twelfth of the time on an RTX 5080:** 256 sheets take
