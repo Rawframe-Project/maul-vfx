@@ -5,10 +5,12 @@
 // --write, on lavapipe): not edited by hand; run the command again.
 // rhi_pairs' bound on the bodies each scene parts: the most parted over
 // runs with the CPU path's adopted places moved by k 2^-20 of themselves, k
-// = 0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25, 1.5, -1.5,
-// 1.75, -1.75, 2, -2, times 1.5 plus 4 (the tool says why). A bound on
-// chaotic divergence under perturbation, not a correctness count. Each
-// scene's counts by k, in that order, come before it.
+// = 0, 0.125, -0.125, 0.25, -0.25, 0.375, -0.375, 0.5, -0.5, 0.625, -0.625,
+// 0.75, -0.75, 0.875, -0.875, 1, -1, 1.125, -1.125, 1.25, -1.25, 1.375,
+// -1.375, 1.5, -1.5, 1.625, -1.625, 1.75, -1.75, 1.875, -1.875, 2, -2,
+// times 1.5 plus 4 (the tool says why). A bound on chaotic divergence under
+// perturbation, not a correctness count. Each scene's counts by k, in that
+// order, come before it.
 
 #ifndef MAUL_VFX_TEST_RHI_PAIR_BUDGETS_H
 #define MAUL_VFX_TEST_RHI_PAIR_BUDGETS_H
@@ -22,34 +24,37 @@ typedef struct PairBudget
 } PairBudget;
 
 static const PairBudget s_pairBudgets[] = {
-    // 0 0 0 0 0 1 1 1 0 1 0 2 1 1 7 1 7
-    {"spheres meeting the floor and each other", 15},
-    // 8 9 27 42 13 43 35 63 33 45 37 45 38 50 39 49 43
-    {"boxes meeting the floor and each other", 99},
-    // 0 0 0 0 1 2 2 2 1 2 1 3 1 2 1 2 3
-    {"spheres meeting each other, some ending within the run", 9},
-    // 3 11 11 11 20 11 12 12 22 21 16 17 31 25 29 26 34
-    {"boxes of sizes apart meeting each other", 55},
-    // 25 20 21 25 35 25 44 28 47 32 40 31 43 36 38 34 41
-    {"capsules meeting the floor and each other", 75},
-    // 0 9 0 0 0 9 0 2 12 17 2 12 13 2 3 11 13
-    {"hulls meeting the floor and each other", 30},
-    // 2 4 1 6 3 3 3 5 5 8 6 6 5 6 7 7 10
-    {"boxes meeting each other, sleeping by islands and woken by touch", 19},
-    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1
-    {"boxes meeting each other, the pool's contacts dropped", 6},
-    // 0 1 0 1 1 1 1 3 1 2 2 2 5 7 4 3 3
-    {"spheres born at one place, each meeting the first of those within reach", 15},
-    // 1 0 0 1 1 2 4 2 2 3 1 3 2 4 2 3 4
-    {"more spheres than one dispatch finds the pairs of", 10},
-    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    // 3 0 0 0 0 0 3 0 3 3 0 0 0 3 3 0 3 0 0 0 0 0 0 3 0 0 3 0 0 0 0 0 3
+    {"spheres meeting the floor and each other", 9},
+    // 10 2 5 5 4 3 37 18 3 8 6 12 16 9 10 21 13 10 19 15 10 16 12 25 67 40 27 26 16 22 69 31 25
+    {"boxes meeting the floor and each other", 108},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"spheres meeting each other, some ending within the run", 4},
+    // 5 12 5 7 8 9 5 9 8 13 14 11 12 14 11 19 12 15 19 21 14 23 24 22 20 25 21 25 22 26 23 27 23
+    {"boxes of sizes apart meeting each other", 45},
+    // 10 18 14 24 13 28 14 21 16 20 12 22 12 21 21 24 24 25 26 30 36 32 39 33 19 33 41 34 38 35 40
+    // 33 44
+    {"capsules meeting the floor and each other", 70},
+    // 0 5 6 0 6 5 0 11 0 6 5 11 11 0 5 5 0 6 6 6 1 1 1 6 11 6 1 6 1 6 6 1 1
+    {"hulls meeting the floor and each other", 21},
+    // 3 3 3 2 2 3 2 4 4 5 3 5 4 5 4 5 5 5 5 5 5 6 6 6 5 6 5 6 6 6 7 6 6
+    {"boxes meeting each other, sleeping by islands and woken by touch", 15},
+    // 0 0 0 0 0 0 1 0 0 0 1 0 0 1 0 0 2 0 1 2 1 0 1 0 1 2 0 1 0 0 0 0 2
+    {"spheres born at one place, each meeting the first of those within reach", 7},
+    // 0 0 0 0 1 0 1 1 0 2 1 1 0 4 0 4 1 4 1 7 1 5 2 7 3 7 2 7 2 6 4 6 4
+    {"more spheres than one dispatch finds the pairs of", 15},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"spheres striking one that more touch than there are colours", 4},
-    // 1 2 1 1 2 2 1 3 1 2 1 3 8 2 8 3 8
-    {"spheres meeting each other at 2^-40", 16},
-    // 39 29 43 37 42 37 46 41 49 51 52 52 51 46 53 51 57
-    {"capsules meeting each other at 2^-40", 90},
-    // 10 9 7 14 10 10 16 14 13 52 11 53 18 53 23 53 27
-    {"boxes meeting each other at 2^-40", 84},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"boxes meeting each other, the pool's contacts dropped", 4},
+    // 0 0 0 0 0 0 0 0 0 0 3 0 0 0 0 0 0 3 0 0 0 3 0 0 0 0 0 3 3 0 0 0 0
+    {"spheres meeting each other at 2^-40", 9},
+    // 12 19 26 15 18 15 11 12 15 16 16 16 20 16 18 22 16 19 23 21 19 23 22 24 36 27 23 30 27 26 29
+    // 32 37
+    {"capsules meeting each other at 2^-40", 60},
+    // 27 2 29 29 29 29 28 5 29 4 31 39 30 40 30 40 30 39 31 18 30 18 30 40 31 20 32 21 32 22 31 36
+    // 33
+    {"boxes meeting each other at 2^-40", 64},
 };
 
 #endif

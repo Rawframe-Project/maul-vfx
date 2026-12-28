@@ -16,9 +16,9 @@
 #include "kernels/gas_read_container.h"
 #include "kernels/gas_sample_container.h"
 #include "kernels/grid_container.h"
+#include "kernels/hash_container.h"
 #include "kernels/liquid_container.h"
 #include "kernels/liquid_gas_container.h"
-#include "kernels/pcg4d_container.h"
 #include "kernels/plexus_container.h"
 #include "kernels/records_container.h"
 #include "kernels/ribbon_records_container.h"
@@ -51,7 +51,7 @@ typedef struct Container
 } Container;
 
 static const Container s_containers[MVFX_CONTAINER_COUNT] = {
-    {s_pcg4dContainer, sizeof s_pcg4dContainer},
+    {s_hashContainer, sizeof s_hashContainer},
     {s_simContainer, sizeof s_simContainer},
     {s_recordsContainer, sizeof s_recordsContainer},
     {s_sortContainer, sizeof s_sortContainer},
@@ -85,7 +85,7 @@ typedef struct Kernel
 } Kernel;
 
 static const Kernel s_kernels[MVFX_KERNEL_COUNT] = {
-    {mvfx_containerPcg4d, "pcg"},
+    {mvfx_containerHash, "hash"},
     {mvfx_containerSim, "update"},
     {mvfx_containerSim, "room"},
     {mvfx_containerSim, "reduce"},

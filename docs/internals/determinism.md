@@ -10,7 +10,25 @@ Each birth happens at its own tick, and an emitter's step brings exactly the bir
 
 ## Random numbers by coordinates
 
-Every random draw is pcg4d (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020) of four coordinates: the instance's seed, a salt naming the emitter and the purpose (a lifetime, a place on the shape, a velocity, a burst count), the particle's serial, and a counter ([src/random.h](../../src/random.h)). A value depends only on those, never on how many values were drawn before it or in what order. Parallel work can draw in any order, a module added to an emitter does not shift the draws of the others, and the GPU path, which runs pcg4d in 32-bit integer arithmetic, draws the same words. `tools/pcg4d_vectors.py` computes the reference values from the published listing in Python, and `test/test_random.c` checks the C against them.
+Every random draw is a hash of four coordinates: the instance's seed, a salt naming the emitter and the purpose (a lifetime, a place on the shape, a velocity, a burst count), the particle's serial, and a counter ([src/random.h](../../src/random.h)). A value depends only on those, never on how many values were drawn before it or in what order. Parallel work can draw in any order, a module added to an emitter does not shift the draws of the others, and the GPU path, which runs the hash in 32-bit integer arithmetic, draws the same words. `tools/hash_vectors.py` computes the reference values in Python, and `test/test_random.c` checks the C against them.
+
+The hash is the library's own. It adds a constant to each word and takes four rounds, or three for a place in a lattice (a noise's gradients, a neighbor grid's keys); a round folds each word's high half into its low half, multiplies it, and adds each word to the next around the ring. Its five constants are the first 160 bits after the point of the golden ratio, in order. Every step can be undone, so different coordinates never give the same four words. Two rounds fail widely and three pass; the fourth is there for the inputs nobody tested, where it costs nothing to feel. Turbulence hashes eight lattice points an octave for every particle, and there it was felt ([#497](https://github.com/Rawframe-Project/maul-vfx/issues/497)).
+
+[tools/hash_evenness.c](../../tools/hash_evenness.c) is that judgment. It takes the inputs the library gives, 4,194,304 draws a set, and asks chi-square whether the words, their low halves, two of them together, a word beside the next input's, and a word beside the same hashed again fall evenly. Then it flips each input bit and counts how often each output bit follows. It printed:
+
+| Inputs | Tests | Beyond 4 deviations: two, three, four rounds | Worst flip off a half: two, three, four rounds |
+|---|---|---|---|
+| One word counting by 1 to 1,024, the others still (all 0 and all bits set among them) | 4,480 | 1,165, 1, 1 | 0.0561, 0.0059, 0.0059 |
+| Seeds 0, 1, 2, ... with everything else the same | 128 | 29, 0, 0 | 0.0712, 0.0069, 0.0067 |
+| Serials of seed 0: from 0, across 2^32 and past it | 128 | 51, 0, 0 | 0.0538, 0.0077, 0.0063 |
+| 256 seeds by 16,384 serials | 64 | 19, 0, 0 | 0.0725, 0.0074, 0.0070 |
+| The same word twice, three and four times | 128 | 28, 0, 0 | 0.0529, 0.0054, 0.0056 |
+| A lattice's cells, a half of them negative, and its diagonals | 128 | 34, 0, 0 | 0.0294, 0.0058, 0.0061 |
+| Serials by steps, as a host's module draws | 64 | 10, 0, 0 | 0.0829, 0.0069, 0.0070 |
+| Pairs of bodies | 32 | 12, 0, 0 | 0.0704, 0.0064, 0.0076 |
+| A hash's own words | 128 | 0, 0, 0 | 0.0350, 0.0057, 0.0059 |
+
+By chance about one test in 16,000 lies beyond 4, and the worst of 16,384 flips about 0.006 off, or 0.008 where the flipped input is another of the set's, since each such pair is counted twice. The farthest any test of three or four rounds lay was 4.1.
 
 Serials are counted per emitter in birth order, and births on the same tick are ordered by a fixed rule: bursts first by index, then the rate, then distance. A particle's serial is therefore part of its identity across platforms and across the CPU and GPU paths.
 

@@ -243,8 +243,9 @@ typedef struct Run
     // as if the dropped frame never was.
     bool dropping;
     // For colliding particles, the most that may go apart over the run (no
-    // bound but the harness's for 0): rigid bodies' friction and strikes
-    // decided apart.
+    // bound but the harness's for 0, and none at all for 0 where a grid is
+    // among particles' colliders, which this alone tells from a kernel that
+    // misses it): rigid bodies' friction and strikes decided apart.
     int32_t mostApart;
     // Both instances' scale (1 for 0), for an instance that stands still,
     // and the one the last step takes them to (none for 0).

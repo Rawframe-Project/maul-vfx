@@ -26,17 +26,36 @@ static double DensityAt(const Kernel* kernel, int32_t i)
     return sum * kernel->restInverse;
 }
 
-// The column's top, and whether every particle is in the box 0.6 wide.
-static float Top(bool* inside)
+// The value that SPRAY of the liquid's particles are past, of places on an
+// axis, none below 0: where the liquid ends. A few drops fly on their own,
+// and a rounding decides where they are.
+#define SPRAY 8
+static float Edge(const float* places)
 {
-    float top = 0.0f;
+    float past[SPRAY + 1] = {0.0f};
     for (int32_t i = 0; i < Count(); ++i)
     {
-        top = fmaxf(top, Places(1)[i]);
-        *inside =
-            *inside && Places(0)[i] >= -1e-4f && Places(0)[i] <= 0.6001f && Places(1)[i] >= -1e-4f;
+        float place = places[i];
+        for (int32_t k = 0; k <= SPRAY; ++k)
+        {
+            float held = past[k];
+            past[k] = fmaxf(held, place);
+            place = fminf(held, place);
+        }
     }
-    return top;
+    return past[SPRAY];
+}
+
+// Whether every particle is in the box 0.6 wide.
+static bool InBox(void)
+{
+    bool inside = true;
+    for (int32_t i = 0; i < Count(); ++i)
+    {
+        inside =
+            inside && Places(0)[i] >= -1e-4f && Places(0)[i] <= 0.6001f && Places(1)[i] >= -1e-4f;
+    }
+    return inside;
 }
 
 // The mean speed of the emitter's particles.
@@ -56,7 +75,7 @@ static void TestColumn(void)
 {
     // A column 12 wide and 24 tall at spacing 0.05 in a box 0.6 wide kept
     // inside, gravity 9.81 down, the defaults: no particle ever leaves the
-    // box; settled after 2 s, its top moves by at most 3% over 2 s more and
+    // box; settled after 2 s, its top moves by at most 2% over 2 s more and
     // its mean speed is below 0.3; the inner particles' density (those a
     // kernel radius from the surface and the walls) is within 3% of 1; the
     // bottom third's is above the top third's.
@@ -78,11 +97,12 @@ static void TestColumn(void)
     emitter.colliders = &box;
     emitter.colliderCount = 1;
     Open(&emitter, places, 12 * 24);
-    bool inside = true;
     Steps(120);
-    float settled = Top(&inside);
+    bool inside = InBox();
+    float settled = Edge(Places(1));
     Steps(120);
-    float top = Top(&inside);
+    inside = inside && InBox();
+    float top = Edge(Places(1));
     float speed = MeanSpeed();
     Kernel kernel = KernelOf(&emitter.liquid, 1.0);
     float radius = (float)kernel.radius;
@@ -108,7 +128,7 @@ static void TestColumn(void)
     CHECK(Count() == 12 * 24 && inside, "a column stays in its box");
     CHECK(worst <= 0.03, "a column's density within its bound");
     CHECK(deeper, "a column compressed by its depth");
-    CHECK(fabsf(top - settled) <= 0.03f * settled && speed < 0.3f, "a column settles");
+    CHECK(fabsf(top - settled) <= 0.02f * settled && speed < 0.3f, "a column settles");
     mvfxDestroyContext(s_context);
 }
 
@@ -120,24 +140,10 @@ static const double s_damZ[] = {1.67, 1.89, 2.11, 2.33, 2.56, 2.78, 3.00, 3.22,
 static const double s_damT[] = {0.97, 1.14, 1.29, 1.45, 1.62, 1.76, 1.93, 2.07,
                                 2.24, 2.40, 2.54, 2.71, 2.87, 3.04, 3.21, 3.32};
 
-// The liquid's front over a: where DAM_AHEAD of its particles are farther
-// (some 1.4% of them, a tongue's tip and spray, whose place a rounding
-// decides), plus half a spacing.
-#define DAM_AHEAD 8
+// The liquid's front over a: its edge plus half a spacing.
 static double Front(double a, double spacing)
 {
-    float ahead[DAM_AHEAD + 1] = {0.0f};
-    for (int32_t i = 0; i < Count(); ++i)
-    {
-        float x = Places(0)[i];
-        for (int32_t k = 0; k <= DAM_AHEAD; ++k)
-        {
-            float held = ahead[k];
-            ahead[k] = fmaxf(held, x);
-            x = fminf(held, x);
-        }
-    }
-    return ((double)ahead[DAM_AHEAD] + 0.5 * spacing) / a;
+    return ((double)Edge(Places(0)) + 0.5 * spacing) / a;
 }
 
 // Z at time T on a stepped record, linear between steps; -1 outside it.

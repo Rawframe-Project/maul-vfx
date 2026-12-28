@@ -122,7 +122,7 @@ static void TestTriangles(void)
     bool same = true;
     for (uint32_t i = 0; i < 100000; ++i)
     {
-        same = same && SameTriangle(mesh, region, mvfxPcg4d((mvfxWords4){i, 77u, 5u, 1u}));
+        same = same && SameTriangle(mesh, region, mvfxHashWords((mvfxWords4){i, 77u, 5u, 1u}));
     }
     CHECK(same, "random draws choose the CPU path's triangle");
     // Every threshold and its neighbors, and the ends of the draws.
@@ -159,7 +159,7 @@ static void TestVerticesAndNone(void)
     bool same = region[0] == 7 && region[3] == region[2];
     for (uint32_t i = 0; i < 20000; ++i)
     {
-        mvfxWords4 words = mvfxPcg4d((mvfxWords4){i, 3u, 9u, 2u});
+        mvfxWords4 words = mvfxHashWords((mvfxWords4){i, 3u, 9u, 2u});
         if (i < 7 * 5)
         {
             uint64_t k = thresholds[2 * (i / 5)] | (uint64_t)thresholds[2 * (i / 5) + 1] << 32u;
@@ -179,7 +179,7 @@ static void TestVerticesAndNone(void)
     bool first = true;
     for (uint32_t i = 0; i < 1000; ++i)
     {
-        mvfxWords4 words = mvfxPcg4d((mvfxWords4){i, 8u, 8u, 8u});
+        mvfxWords4 words = mvfxHashWords((mvfxWords4){i, 8u, 8u, 8u});
         float p[3];
         float n[3];
         mvfxSampleMesh(mesh, mvfx_meshSurface, words, p, n);

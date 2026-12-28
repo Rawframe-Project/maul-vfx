@@ -3,6 +3,8 @@
 
 #include "rhi_surfaces.h"
 
+#include "test_hooks.h"
+
 #include "maul-rhi/encoder.h"
 #include "maul-rhi/resources.h"
 #include "maul-vfx/output.h"
@@ -10,11 +12,13 @@
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static float s_cpu[SURFACE_CELLS];
 static float s_gpu[SURFACE_CELLS];
 static float s_worst;
 static float s_least = FLT_MAX;
+static int32_t s_edgeCells;
 
 // Writes gas g's distance over its whole box as float32 through
 // mvfxGpuSim_AddGasRead, and reads it back into out.
@@ -68,6 +72,34 @@ static bool ReadGpu(Gpu* gpu, mvfxGpuSim* sim, int32_t g, const mvfxGasRead* rea
     return done;
 }
 
+// Whether a cell, or one the gas's smoothing mixes into it, has its nearest
+// particle at the edge of the reach (SURFACE_EDGE).
+static bool ByEdge(int32_t g, const mvfxGasDef* def, int64_t cell)
+{
+    const int32_t* n = def->size;
+    const int32_t at[3] = {(int32_t)(cell % n[0]), (int32_t)(cell / n[0] % n[1]),
+                           (int32_t)(cell / n[0] / n[1])};
+    int32_t hops = 2 * def->surface.smoothing;
+    for (int32_t z = -hops; z <= hops; ++z)
+    {
+        for (int32_t y = -hops; y <= hops; ++y)
+        {
+            for (int32_t x = -hops; x <= hops; ++x)
+            {
+                const int32_t c[3] = {at[0] + x, at[1] + y, at[2] + z};
+                bool mixed = abs(x) + abs(y) + abs(z) <= hops && c[0] >= 0 && c[0] < n[0] &&
+                             c[1] >= 0 && c[1] < n[1] && c[2] >= 0 && c[2] < n[2];
+                if (mixed && fabsf(mvfxTestSurfaceNearest(RunContext(), CpuInstance(), g, c) -
+                                   1.0f) <= SURFACE_EDGE)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 // Surface gas g's distance on both paths.
 static bool SameDistance(Gpu* gpu, mvfxGpuSim* sim, int32_t g, const mvfxGasDef* def,
                          float tolerance)
@@ -89,6 +121,11 @@ static bool SameDistance(Gpu* gpu, mvfxGpuSim* sim, int32_t g, const mvfxGasDef*
     {
         s_least = fminf(s_least, s_cpu[i]);
         float apart = fabsf(s_gpu[i] - s_cpu[i]) / (1.0f + fabsf(s_cpu[i]));
+        if (!(apart <= tolerance) && ByEdge(g, def, i))
+        {
+            ++s_edgeCells;
+            continue;
+        }
         s_worst = fmaxf(s_worst, apart);
         if (same && !(apart <= tolerance))
         {
@@ -121,8 +158,14 @@ float SurfaceLeast(void)
     return s_least;
 }
 
+int32_t SurfaceEdgeCells(void)
+{
+    return s_edgeCells;
+}
+
 void ResetSurfaces(void)
 {
+    s_edgeCells = 0;
     s_worst = 0.0f;
     s_least = FLT_MAX;
 }

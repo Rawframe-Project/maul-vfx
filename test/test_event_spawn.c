@@ -316,14 +316,17 @@ static void TestRoomAndStatus(void)
     // Room for one, lives of a quarter second: the earlier death's birth
     // dies before the later death, which then finds room (the earlier,
     // born and dead within the step, was never live and told of no birth).
-    mvfxEmitterDef full[2] = {Source(0.2f, 0.8f), Consumer(0, 1, 1)};
+    mvfxEmitterDef full[2] = {Source(0.5f, 0.5f), Consumer(0, 1, 1)};
     full[1].capacity = 1;
     full[1].lifetime = mvfxMakeRangeSource(0.25f, 0.25f);
     scene = NewScene(full, 2);
+    // Placed ones are born at their step's start: at 0 and at 3/8 s, so both
+    // die within the last step.
     Place(&scene, 0, 0, 0, 0, 0.0f);
+    Step(&scene, 3 * MVFX_TICKS_PER_SECOND / 8);
     Place(&scene, 0, 1, 0, 0, 0.0f);
     Step(&scene, 1);
-    Step(&scene, MVFX_TICKS_PER_SECOND - 1);
+    Step(&scene, 5 * MVFX_TICKS_PER_SECOND / 8 - 1);
     int64_t early = 0;
     int64_t late = 0;
     Ticks(&scene, 0, &early, &late);

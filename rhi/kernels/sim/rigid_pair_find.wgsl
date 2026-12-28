@@ -136,7 +136,7 @@ fn cellAt(x: vec3<f32>, inverse: f32) -> vec3<i32> {
 }
 
 fn levelKey(cell: vec3<i32>, level: u32) -> u32 {
-    return pcg4d(vec4<u32>(bitcast<vec3<u32>>(cell), PAIR_GRID_SALT + level)).x;
+    return hashPlace(vec4<u32>(bitcast<vec3<u32>>(cell), PAIR_GRID_SALT + level)).x;
 }
 
 fn isEnded(i: u32) -> bool {

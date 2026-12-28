@@ -129,7 +129,7 @@ fn spawnsFrom(e: u32, tick: ptr<function, u32>) -> bool {
 
 // The births an event gives, drawn from its serial and tick.
 fn spawnCountOf(e: u32) -> u32 {
-    let words = pcg4d(vec4<u32>(params.counts.w, params.start.z,
+    let words = hashWords(vec4<u32>(params.counts.w, params.start.z,
                                 EVENT_SALT ^ sourceEvent(e, 2u), sourceEvent(e, 1u)));
     return params.spawnRule[0].z + productHigh(words.x, params.spawnRule[0].w);
 }
@@ -352,7 +352,7 @@ fn eventBirthTick(j: u32) -> u32 {
 }
 
 // Event birth j's draw key, as the core's mvfxEventBirthKey: its event's
-// particle's serial, and the top bit with 31 bits of pcg4d of the event's
+// particle's serial, and the top bit with 31 bits of the hash of its event's
 // tick and the birth's index among the event's births.
 const KEY_SALT: u32 = 0x4B455953u;
 
@@ -360,7 +360,7 @@ fn eventBirthKey(j: u32) -> vec2<u32> {
     let r = rankOf(j);
     let e = events[spawnArray(ARRAY_EVENTS) + events[sortedSet() + params.spawnRule[1].w + r]];
     let index = j - events[spawnArray(ARRAY_FIRSTS) + r];
-    let words = pcg4d(vec4<u32>(sourceEvent(e, 2u), sourceEvent(e, 3u), index, KEY_SALT));
+    let words = hashWords(vec4<u32>(sourceEvent(e, 2u), sourceEvent(e, 3u), index, KEY_SALT));
     return vec2<u32>(sourceEvent(e, 1u), 0x80000000u | (words.x >> 1u));
 }
 

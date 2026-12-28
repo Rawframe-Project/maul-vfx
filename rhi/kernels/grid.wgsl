@@ -4,7 +4,7 @@
 // An emitter's neighbor grid, as the core's (src/neighbor.c), before its
 // step's update moves its particles:
 //  - gridKeys gives each particle alive at the step's start that outlives
-//    the step its cell's key (pcg4d of the binary64 floor of each
+//    the step its cell's key (the hash of the binary64 floor of each
 //    coordinate times the inverse cell, masked; the ended an all-ones key
 //    that sorts last and matches none), its index, and the blocks' counts
 //    of the lowest digit;

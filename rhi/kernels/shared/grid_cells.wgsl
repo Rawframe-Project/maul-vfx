@@ -2,7 +2,7 @@
 // the grid and contacts kernels share (tools/gen_kernels.py splices it
 // where a kernel names it).
 
-// include: shared/pcg4d_hash.wgsl
+// include: shared/hash_words.wgsl
 
 // include: shared/cell_floor.wgsl
 
@@ -11,5 +11,5 @@ const GRID_SALT: u32 = 0x4E474244u;
 
 fn keyOf(cell: vec3<i32>, mask: u32) -> u32 {
     let c = bitcast<vec3<u32>>(cell);
-    return pcg4d(vec4<u32>(c, GRID_SALT)).x & mask;
+    return hashPlace(vec4<u32>(c, GRID_SALT)).x & mask;
 }

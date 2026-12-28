@@ -321,7 +321,7 @@ fn sampleMesh(words: vec4<u32>, normal: ptr<function, vec3<f32>>) -> vec3<f32> {
             n = cross3(meshPlace(b) - meshPlace(a), meshPlace(c) - meshPlace(a));
         }
     } else if (mode == MESH_VOLUME) {
-        let more = pcg4dMix(words);
+        let more = mixWords(words);
         let a = unitFloat(words.z);
         let b = unitFloat(words.w);
         let c = unitFloat(more.x);
@@ -417,5 +417,5 @@ fn drawVelocity(words: vec4<u32>, age: f32, local: vec3<f32>, normal: vec3<f32>)
     }
     // The speed from words drawn afresh from the direction's, as the core
     // draws it.
-    return direction * drawVector(SOURCE_SPEED, age, pcg4d(words)).x;
+    return direction * drawVector(SOURCE_SPEED, age, hashWords(words)).x;
 }

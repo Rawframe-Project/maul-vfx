@@ -975,7 +975,8 @@ static bool SameAsCpu(int32_t e)
         printf("no plan, or births refused: %u\n", s_record[2]);
         return false;
     }
-    ApartTakeStep(e, serial, places, count, &plan, s_tolerance, s_bodyRadius[e], s_bodiesMeet[e]);
+    ApartTakeStep(s_context, e, serial, places, collisions, count, &plan, s_tolerance,
+                  s_bodyRadius[e], s_bodiesMeet[e]);
     int32_t held = (int32_t)s_record[0];
     bool same = true;
     int32_t g = 0;
@@ -3197,6 +3198,9 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
         printf("  surface: %g, the least distance %g\n", (double)SurfaceError(),
                (double)SurfaceLeast());
         CHECK(run->least < 0 || SurfaceLeast() < reach, "the surfaces wrapped particles");
+        printf("  cells by a particle at the reach's edge: %d (at most %d)\n", SurfaceEdgeCells(),
+               SURFACE_EDGE_CELLS);
+        CHECK(SurfaceEdgeCells() <= SURFACE_EDGE_CELLS, "few cells at the reach's edge");
     }
     bool eventful = false;
     for (int32_t e = 0; e < run->emitterCount; ++e)
@@ -3230,7 +3234,7 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
                (unsigned long long)s_contacts, ApartCount(), MostNear(), (double)LargestShare());
         CHECK(s_contacts > 0, "contacts");
     }
-    if (run->mostApart > 0)
+    if (run->mostApart > 0 || ApartMetGrid())
     {
         printf("  particles apart: %d (at most %d)\n", ApartCount(), run->mostApart);
         CHECK(ApartCount() <= run->mostApart, "particles apart");

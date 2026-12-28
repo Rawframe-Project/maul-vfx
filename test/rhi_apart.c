@@ -7,6 +7,8 @@
 
 #include "rhi_apart.h"
 
+#include "test_hooks.h"
+
 #include <math.h>
 #include <stdlib.h>
 
@@ -28,9 +30,15 @@ typedef struct Near
 // Each emitter's near particles at this step's end and the last.
 static Near s_near[2][2];
 static int32_t s_now[2];
+// Each emitter's particles at the last step's end, and how often each had
+// touched.
+static uint32_t s_held[2][MOST_HELD];
+static uint32_t s_touches[2][MOST_HELD];
+static int32_t s_heldCount[2];
 static uint32_t s_apart[2][MOST_APART];
 static int32_t s_apartCount[2];
 static int32_t s_mostNear;
+static bool s_metGrid;
 static float s_largestShare;
 static int64_t s_uncertain[MOST_UNCERTAIN];
 static int32_t s_uncertainCount;
@@ -42,8 +50,10 @@ void ApartReset(void)
         s_near[e][0].count = 0;
         s_near[e][1].count = 0;
         s_apartCount[e] = 0;
+        s_heldCount[e] = 0;
     }
     s_mostNear = 0;
+    s_metGrid = false;
     s_largestShare = 0.0f;
     s_uncertainCount = 0;
 }
@@ -80,9 +90,9 @@ static double BoxDistance(const float place[3], const mvfxPlannedCollider* colli
 
 // The distance from a place to a collider's surface, in the particles'
 // space; for a rigid body (bodies), a grid's box's as its surface's, which
-// lies anywhere within it; infinity for a grid's otherwise, which no
-// particle is near.
-static double Distance(const float place[3], const mvfxPlannedCollider* collider, bool bodies)
+// lies anywhere within it.
+static double Distance(const mvfxContext* context, const float place[3],
+                       const mvfxPlannedCollider* collider, bool bodies)
 {
     double d = 0.0;
     double length = 0.0;
@@ -102,7 +112,8 @@ static double Distance(const float place[3], const mvfxPlannedCollider* collider
     case mvfx_colliderBox:
         return BoxDistance(place, collider, false);
     default:
-        return bodies ? BoxDistance(place, collider, true) : (double)INFINITY;
+        return bodies ? BoxDistance(place, collider, true)
+                      : fabs((double)mvfxTestGridGap(context, collider, place));
     }
 }
 
@@ -124,10 +135,25 @@ static double BodyDistance(const float* const places[3], int32_t count, int32_t 
     return nearest;
 }
 
-void ApartTakeStep(int32_t emitter, const uint32_t* serials, const float* const places[3],
-                   int32_t count, const mvfxEmitterPlan* plan, float tolerance, float radius,
-                   bool meet)
+// Whether any of a plan's colliders is a grid's.
+static bool MeetsGrid(const mvfxEmitterPlan* plan)
 {
+    bool grid = false;
+    for (int32_t c = 0; c < plan->colliderCount; ++c)
+    {
+        grid = grid || plan->colliders[c].kind == mvfx_colliderHeightfield ||
+               plan->colliders[c].kind == mvfx_colliderDistance;
+    }
+    return grid;
+}
+
+void ApartTakeStep(const mvfxContext* context, int32_t emitter, const uint32_t* serials,
+                   const float* const places[3], const uint32_t* touches, int32_t count,
+                   const mvfxEmitterPlan* plan, float tolerance, float radius, bool meet)
+{
+    bool grid = touches != NULL && radius == 0.0f && MeetsGrid(plan);
+    s_metGrid = s_metGrid || grid;
+    int32_t before = 0;
     s_now[emitter] = 1 - s_now[emitter];
     Near* near = &s_near[emitter][s_now[emitter]];
     near->count = 0;
@@ -142,7 +168,7 @@ void ApartTakeStep(int32_t emitter, const uint32_t* serials, const float* const 
         double nearest = (double)INFINITY;
         for (int32_t c = 0; c < plan->colliderCount; ++c)
         {
-            nearest = fmin(nearest, Distance(place, &plan->colliders[c], radius > 0.0f));
+            nearest = fmin(nearest, Distance(context, place, &plan->colliders[c], radius > 0.0f));
         }
         nearest = meet ? fmin(nearest, BodyDistance(places, count, i, radius)) : nearest;
         // A body's surface may lie anywhere within its radius; a body may
@@ -150,6 +176,13 @@ void ApartTakeStep(int32_t emitter, const uint32_t* serials, const float* const 
         // how many go apart).
         nearest = fmax(nearest - (double)radius, 0.0);
         nearest = radius > 0.0f && plan->depth.enable ? 0.0 : nearest;
+        while (before < s_heldCount[emitter] && s_held[emitter][before] < serials[i])
+        {
+            ++before;
+        }
+        bool known = before < s_heldCount[emitter] && s_held[emitter][before] == serials[i];
+        uint32_t had = known ? s_touches[emitter][before] : 0u;
+        nearest = grid && touches[i] != had ? 0.0 : nearest;
         if (nearest <= reach)
         {
             near->shares[near->count] = (float)(nearest / reach);
@@ -157,6 +190,12 @@ void ApartTakeStep(int32_t emitter, const uint32_t* serials, const float* const 
         }
     }
     s_mostNear = near->count > s_mostNear ? near->count : s_mostNear;
+    s_heldCount[emitter] = grid ? count : 0;
+    for (int32_t i = 0; i < s_heldCount[emitter]; ++i)
+    {
+        s_held[emitter][i] = serials[i];
+        s_touches[emitter][i] = touches[i];
+    }
 }
 
 static int BySerial(const void* a, const void* b)
@@ -201,6 +240,11 @@ bool GoApart(int32_t emitter, uint32_t serial)
 int32_t ApartCount(void)
 {
     return s_apartCount[0] + s_apartCount[1];
+}
+
+bool ApartMetGrid(void)
+{
+    return s_metGrid;
 }
 
 int32_t MostNear(void)

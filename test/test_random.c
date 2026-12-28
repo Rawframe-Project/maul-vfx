@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // Random numbers where a host meets them: mvfxDrawModuleRandom's words
-// against pcg4d from Jarzynski and Olano's listing, which is itself
-// checked against the vectors tools/pcg4d_vectors.py prints, over many
+// against the hash written out again from its description, which is itself
+// checked against the vectors tools/hash_vectors.py prints, over many
 // serials, streams and steps; and the uniform values a range draws for
 // each particle, read from its record: multiples of 2^-24 below 1, with
 // the mean, the variance and the bins of a uniform distribution.
@@ -16,76 +16,74 @@
 #include "maul-vfx/instance.h"
 
 #include <math.h>
+#include <string.h>
 
 typedef struct Words
 {
-    uint32_t x;
-    uint32_t y;
-    uint32_t z;
-    uint32_t w;
+    uint32_t of[4];
 } Words;
 
-// pcg4d as the listing gives it: a linear congruential step on each word,
-// a round in which each word gains the product of two others (reading the
-// words already updated), a xor of each word's high half into its low
-// half, and a second round.
-static Words Round(Words v)
+// The hash as docs/internals/determinism.md describes it: a constant added
+// to each word, four rounds (the high half folded into the low, a multiply,
+// and each word added to the next around the ring) and a last fold.
+static Words HashAgain(Words v)
 {
-    v.x += v.y * v.w;
-    v.y += v.z * v.x;
-    v.z += v.x * v.y;
-    v.w += v.y * v.z;
+    static const uint32_t added[4] = {0x9E3779B9u, 0x7F4A7C15u, 0xF39CC060u, 0x5CEDC834u};
+    for (int32_t i = 0; i < 4; ++i)
+    {
+        v.of[i] += added[i];
+    }
+    for (int32_t step = 0; step < 16; ++step)
+    {
+        if (step % 4 == 0)
+        {
+            for (int32_t i = 0; i < 4; ++i)
+            {
+                v.of[i] = (v.of[i] ^ v.of[i] >> 16u) * 0x1082276Bu;
+            }
+        }
+        v.of[step % 4] += v.of[(step + 3) % 4];
+    }
+    for (int32_t i = 0; i < 4; ++i)
+    {
+        v.of[i] ^= v.of[i] >> 15u;
+    }
     return v;
 }
 
-static Words Pcg4d(Words v)
-{
-    v.x = v.x * 1664525u + 1013904223u;
-    v.y = v.y * 1664525u + 1013904223u;
-    v.z = v.z * 1664525u + 1013904223u;
-    v.w = v.w * 1664525u + 1013904223u;
-    v = Round(v);
-    v.x ^= v.x >> 16u;
-    v.y ^= v.y >> 16u;
-    v.z ^= v.z >> 16u;
-    v.w ^= v.w >> 16u;
-    return Round(v);
-}
-
-// Inputs and outputs printed by tools/pcg4d_vectors.py.
+// Inputs and outputs printed by tools/hash_vectors.py.
 static const struct
 {
     Words input;
     Words output;
 } s_vectors[] = {
-    {{0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u},
-     {0x0F02F829u, 0x2D568769u, 0x32B0C43Bu, 0xD32548EAu}},
-    {{0x00000001u, 0x00000002u, 0x00000003u, 0x00000004u},
-     {0x3622CD16u, 0xF11471D8u, 0xE1109B3Fu, 0x02B94C2Fu}},
-    {{0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu},
-     {0x974ED892u, 0xC015DC67u, 0x9F955760u, 0xA1BBA208u}},
-    {{0x12345678u, 0x9ABCDEF0u, 0x0F1E2D3Cu, 0x4B5A6978u},
-     {0xE6333C67u, 0x765CF160u, 0x941B5A18u, 0xC1785759u}},
-    {{0x0000002Au, 0x00000007u, 0x000F4240u, 0x00000003u},
-     {0x169B6C0Bu, 0xBB313A1Au, 0x8CB5317Cu, 0x81B62DCBu}},
-    {{0x80000000u, 0x00000001u, 0x7FFFFFFFu, 0xDEADBEEFu},
-     {0xAF8ED48Fu, 0x32614288u, 0x065A27FDu, 0x47B54EF9u}},
+    {{{0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u}},
+     {{0x9EB557D6u, 0x379BC92Au, 0xA8DDB50Du, 0x581638F8u}}},
+    {{{0x00000001u, 0x00000002u, 0x00000003u, 0x00000004u}},
+     {{0xDE7299D8u, 0x6420E79Cu, 0x16FC9EC8u, 0x102302FBu}}},
+    {{{0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu}},
+     {{0xE9AD4A4Au, 0x2C4BA458u, 0x82A90EACu, 0x74CA973Au}}},
+    {{{0x12345678u, 0x9ABCDEF0u, 0x0F1E2D3Cu, 0x4B5A6978u}},
+     {{0xCF551AF7u, 0xD3B47203u, 0xE8D0654Bu, 0xB81B2633u}}},
+    {{{0x0000002Au, 0x00000007u, 0x000F4240u, 0x00000003u}},
+     {{0x259E69A8u, 0x0D5B69A5u, 0x230FD035u, 0x79E04D11u}}},
+    {{{0x80000000u, 0x00000001u, 0x7FFFFFFFu, 0xDEADBEEFu}},
+     {{0x34A90E07u, 0xBBEF8119u, 0x5D135E1Au, 0xE1BBF8A0u}}},
 };
 
-static void TestTheListingMatchesTheVectors(void)
+static void TestTheHashGivesTheVectors(void)
 {
     bool same = true;
     for (size_t i = 0; i < sizeof s_vectors / sizeof s_vectors[0]; ++i)
     {
-        Words out = Pcg4d(s_vectors[i].input);
-        same = same && out.x == s_vectors[i].output.x && out.y == s_vectors[i].output.y &&
-               out.z == s_vectors[i].output.z && out.w == s_vectors[i].output.w;
+        Words out = HashAgain(s_vectors[i].input);
+        same = same && memcmp(&out, &s_vectors[i].output, sizeof out) == 0;
     }
-    CHECK(same, "the listing gives the vectors");
+    CHECK(same, "the hash gives the vectors");
 }
 
 // What the module saw: its calls, the words that differed from the
-// listing's, the seeds it was given and whether every input bit reached
+// hash's, the seeds it was given and whether every input bit reached
 // every output word.
 typedef struct Seen
 {
@@ -96,7 +94,7 @@ typedef struct Seen
 } Seen;
 
 // Draws for serials and streams whose bits span every position, at this
-// step's end tick, and compares each with the listing's words of the
+// step's end tick, and compares each with the hash of the
 // module's seed, the serial, the stream and the tick.
 static void Draw(const mvfxModuleCall* call, void* user)
 {
@@ -109,9 +107,8 @@ static void Draw(const mvfxModuleCall* call, void* user)
         uint32_t stream = k < 32 ? ~(1u << k) : k;
         uint32_t out[4] = {0};
         mvfxDrawModuleRandom(call, serial, stream, out);
-        Words want = Pcg4d((Words){call->seed, serial, stream, (uint32_t)call->endTick});
-        seen->differing +=
-            out[0] != want.x || out[1] != want.y || out[2] != want.z || out[3] != want.w ? 1 : 0;
+        Words want = HashAgain((Words){{call->seed, serial, stream, (uint32_t)call->endTick}});
+        seen->differing += memcmp(out, want.of, sizeof out) != 0 ? 1 : 0;
         // One bit of the serial, then of the stream, changes every word.
         uint32_t moved[4] = {0};
         mvfxDrawModuleRandom(call, serial ^ 1u, stream, moved);
@@ -165,7 +162,7 @@ static void TestModuleWords(void)
     }
     mvfxDestroyContext(context);
     CHECK(seen[0].calls == steps && seen[1].calls == steps, "the module ran each step");
-    CHECK(seen[0].differing == 0 && seen[1].differing == 0, "the listing's words");
+    CHECK(seen[0].differing == 0 && seen[1].differing == 0, "the hash's words");
     CHECK(seen[0].unmoved == 0 && seen[1].unmoved == 0, "every coordinate reaches every word");
     CHECK(seen[0].seeds[0] == seen[0].seeds[1] && seen[0].seeds[0] != seen[1].seeds[0],
           "a seed for each module, the same each step");
@@ -251,7 +248,7 @@ static void TestUniformDraws(void)
 
 int main(void)
 {
-    TestTheListingMatchesTheVectors();
+    TestTheHashGivesTheVectors();
     TestModuleWords();
     TestUniformDraws();
     return s_failures == 0 ? 0 : 1;

@@ -14,7 +14,7 @@
 // The containers, a shader each.
 typedef enum mvfxContainer
 {
-    mvfx_containerPcg4d = 0,
+    mvfx_containerHash = 0,
     mvfx_containerSim = 1,
     mvfx_containerRecords = 2,
     mvfx_containerSort = 3,
@@ -44,8 +44,8 @@ typedef enum mvfxContainer
 // The kernels, a pipeline each.
 typedef enum mvfxKernel
 {
-    // pcg4d of each index, the words the CPU's must equal.
-    mvfx_kernelPcg4d = 0,
+    // The hash of each index, the words the CPU's must equal.
+    mvfx_kernelHash = 0,
     // An emitter's step (sim.wgsl): its live particles moved; which of
     // the plan's births have room, as the CPU path's full step decides;
     // the survivors and the births kept in order by a scan in three

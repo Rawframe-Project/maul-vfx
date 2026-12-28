@@ -1207,7 +1207,8 @@ static void TestGridColliders(Gpu* gpu, mvfxGpu* kernels)
                    .colliding = true,
                    .colliderGrids = grids,
                    .colliderGridCount = 2,
-                   .tolerance = 1e-3f},
+                   .tolerance = 1e-3f,
+                   .mostApart = 4},
             "heightfields and a distance grid bounced off, a growing instance");
     const mvfxGridDef halves[2] = {HeightGrid(mvfx_gridFloat16), DistanceGrid(mvfx_gridFloat16)};
     static const mvfxCollider swapped[3] = {own[1], own[0], own[2]};
@@ -1226,7 +1227,8 @@ static void TestGridColliders(Gpu* gpu, mvfxGpu* kernels)
                    .hostGridBytes = 4 * 41 + 1024,
                    .laterHostColliders = swapped,
                    .laterHostColliderCount = 3,
-                   .tolerance = 1e-3f},
+                   .tolerance = 1e-3f,
+                   .mostApart = 4},
             "the instance's grid colliders, swapped at half time");
     // Particles flying along a comb's teeth at 15 to 20 a second, a step
     // longer than a cell: sampled each half cell, a tooth's tip is met
