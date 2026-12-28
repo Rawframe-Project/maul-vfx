@@ -6,6 +6,169 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.27.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.26.0...v0.27.0) (2026-12-28)
+
+**A bounce reaches the same height at every frame rate.** Dropped from 1 m at
+a restitution of 1, a particle came back to 1.14 m at 30 steps a second and
+climbed with every further bounce. Now it keeps its height, and one that lies
+on a floor or a slope moves the same at 30, 60 and 240.
+
+Two things to know before you take it:
+
+- **Every effect whose particles collide moves otherwise,** on the CPU path and
+  on the GPU. Births in a mesh's volume lie elsewhere, and some last bits
+  change (see Results).
+- **The GPU part needs Maul RHI 0.51.2,** where it took 0.49.1.
+
+### Added
+
+- **`mvfxEffect_GetCoverCount`** says how many covers an effect has, whether or
+  not an emitter is in them
+  ([#490](https://github.com/Rawframe-Project/maul-vfx/pull/490)).
+- **An install carries the license,** in `share/licenses/maul-vfx`
+  ([#498](https://github.com/Rawframe-Project/maul-vfx/pull/498)).
+
+### Fixed
+
+- **Bounces that gained height at long steps**
+  ([#495](https://github.com/Rawframe-Project/maul-vfx/pull/495), closes
+  [#488](https://github.com/Rawframe-Project/maul-vfx/issues/488)). A bounce
+  is worked out at the time of its touch. Before, the velocity it turned had
+  already taken the whole step's gravity.
+- **An effect of a gas or a water alone** plays on the GPU
+  ([#484](https://github.com/Rawframe-Project/maul-vfx/pull/484), closes
+  [#483](https://github.com/Rawframe-Project/maul-vfx/issues/483)). It took an
+  emitter beside it before.
+- **The map of a cover no emitter is in** is written, and holds no body
+  ([#490](https://github.com/Rawframe-Project/maul-vfx/pull/490), closes
+  [#485](https://github.com/Rawframe-Project/maul-vfx/issues/485)). Before, the
+  frame failed.
+- **Births, turns, orbits and pours on drivers that round a division loosely,**
+  as NVIDIA's and AMD's do with Vulkan
+  ([#440](https://github.com/Rawframe-Project/maul-vfx/pull/440)). The GPU part
+  now divides exactly there, with Vulkan and Direct3D 12, so particles that
+  orbit or turn far in a step stay by the CPU path. On Metal and in browsers
+  nothing changes.
+- **A build tree that is kept** builds Maul RHI again when an update moves its
+  version ([#500](https://github.com/Rawframe-Project/maul-vfx/pull/500)).
+  Before, the old release's objects could stay, and every instance was refused
+  with `mrhi_errorVersion`.
+
+### Origins
+
+**Five short pieces are written anew**
+([#498](https://github.com/Rawframe-Project/maul-vfx/pull/498), closes
+[#496](https://github.com/Rawframe-Project/maul-vfx/issues/496)): a hull's
+mass, the nearest points of simplices and of two segments, a random point in a
+tetrahedron, and the rounding to a half float. They followed published code of
+David Eberly, Christer Ericson, C. Rocchini and P. Cignoni, and Microsoft step
+by step. The issue names each file and its source.
+
+**If you ship 0.26.0 or an earlier release,** know that it carries code after
+two libraries without their notices: a hull's mass after Geometric Tools
+(Boost Software License 1.0) and the rounding to a half float after DirectXMath
+(MIT). Pass those two license texts on with it, or move to this release.
+
+**If you ship the GPU part, of this release or any before,** pass on two texts
+of Maul RHI: its `LICENSE` and `LICENSES/BSD-3-Clause-tlsf.txt`. Its allocator
+follows Matt Conte's TLSF, and no release before this one said so.
+[The page of the GPU part](https://github.com/Rawframe-Project/maul-vfx/blob/v0.27.0/docs/user/gpu.md#license-texts-to-pass-on)
+says where both lie; Maul RHI carries the second since 0.51.2
+([#501](https://github.com/Rawframe-Project/maul-vfx/pull/501)).
+
+**One question is open: the random numbers.** The core and the GPU part still
+draw them with pcg4d, after a listing in a paper of Mark Jarzynski and Marc
+Olano, and we found no license for that code
+([#497](https://github.com/Rawframe-Project/maul-vfx/issues/497)). A function
+of our own takes its place in one of the next releases. Every random draw
+then changes, on both paths.
+
+### Results
+
+**Particles that collide.** What changes and what stays:
+
+- **At 60 steps a second** friction takes what it took. A bounce is somewhat
+  lower than before, since it no longer gains the step's gravity. Raise
+  `restitution` where an effect was tuned to bounce as high as it did.
+- **A particle comes to rest by itself.** `restSpeed` is needed on level ground
+  no more. On a slope a particle slides at a steady speed, and rests with a
+  `friction` of 1, or with a `restSpeed` above what the slope's pull gives it
+  in 1/60 s. A wind that starts later moves it again when it is that strong.
+- **Off a flat surface the frame rate no longer matters:** ten seconds of
+  bounces stay within 1.2e-5 of their height at 30, 60 and 240 steps a second.
+- **Off a curved one a little is left.** Of sparks on a ball and a floor, 32
+  against 256 steps a second, 381 of 29,209 records are more than 1 mm apart
+  and the farthest 13 mm. In 0.26.0 it was 19,412, the farthest 0.52 m.
+
+What is asked once a step still depends on the step's length: turbulence,
+fields, a speed limit, flocks, and the solvers of cloth, bodies and fluids.
+[What a step's length changes](https://github.com/Rawframe-Project/maul-vfx/blob/v0.27.0/docs/internals/determinism.md#what-a-steps-length-changes)
+lists it. Machines that must show the same thing take the same steps.
+
+**Births in a mesh's volume** lie elsewhere, as evenly as before.
+
+**Last bits alone** change for bodies that are hulls or touch one, and for
+capsules that meet each other. On the GPU part, with Vulkan and Direct3D 12,
+they also change for births, for particles that turn or orbit, for balls and
+cubes that turn, for bodies that meet, and for what is pushed or poured into
+water.
+
+Take recorded states and hashes of such effects anew. A program that steps them
+on two machines needs the same version on both. The effect files and the
+tolerances stay.
+
+### What it costs
+
+Measured on a GeForce RTX 5080 and a Ryzen 9 9950X against 0.26.0's kernels or
+the step before.
+
+- **A frame on the GPU** takes what it took: sparks, cloth, gases, water, bodies
+  and births. The largest difference that held in most rounds is 3 % on
+  balls with Direct3D 12, 0.04 ms for 65,536 of them.
+- **Particles that turn and orbit** take less with Vulkan on the RTX 5080: 262,144
+  of them 0.40 ms a frame instead of 0.50, the middle of six rounds and less in
+  each of them ([#500](https://github.com/Rawframe-Project/maul-vfx/pull/500)). The
+  kernels are cooked otherwise; what they compute is the same.
+- **The first compile of the birth kernels** takes longer. Drivers keep the
+  result, so a player waits for it once.
+
+  | Seconds, before → now | RTX 5080, Vulkan | RTX 5080, Direct3D 12 | Radeon of the Ryzen, Vulkan |
+  |---|---|---|---|
+  | births | 2.5 → 3.5 | 1.6 → 1.9 | 3.2 → 3.7 |
+  | births among colliders | 5.6 → 8.2 | 3.8 → 4.6 | 7.1 → 7.5 |
+
+- **On the CPU path** a particle that lies on a floor takes 12 ns a step where it
+  took 24, and one that bounces now and then 11 where it took 7. A particle
+  that meets nothing takes the same.
+
+### Update
+
+- **If your program brings Maul RHI itself,** install 0.51.2, compile against
+  it again and hand the GPU part devices of it. Read its notes of
+  [0.50.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.50.0) to
+  [0.51.2](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.51.2).
+  Containers your program cooked load as they are; a driver of your own is
+  built again. On Direct3D 12 a device now opens on cards whose driver
+  refuses one of Maul RHI's own programs, and what the card still uses is no
+  longer released after a wait that ran out of time. A program can also ask why
+  a card was left out.
+- **The first pipelines on Direct3D 12 take longer,** once for a device: its
+  first compute pipeline, and your own first graphics pipeline whose vertex
+  shader reads the vertex or instance number, each 16 to 143 ms at the first
+  start on a computer. `mrhiDevice_PrepareIndirect` takes both while the
+  program loads.
+- **If your program holds the Direct3D 12 queue with a fence of its own,**
+  signal it before the next submission, or from another thread:
+  `mrhiDevice_SubmitFrame` may now wait for earlier frames.
+- **A driver of Maul RHI outside its tree** has three more conformance cases to
+  pass: `binding.free_math`, `api.queries_dropped` and
+  `binding.sampler_tables_turn`.
+- **A pipeline cache that a program kept** no longer holds the kernels that
+  changed, those of the simulation above all: the first start after the update
+  compiles them once more.
+- **`mvfxEmitterPlan` has a new field, `slideDrag`,** for a simulation of your
+  own that runs the plans.
+
 ## [0.26.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.25.1...v0.26.0) (2026-12-26)
 
 **Cloth takes Vulkan a twelfth of the time on an RTX 5080:** 256 sheets take
