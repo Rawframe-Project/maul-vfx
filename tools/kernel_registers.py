@@ -84,6 +84,9 @@ Statistic = record("Statistic", ("name", c_char * 256), ("description", c_char *
 # The features a device is made with, all it has: each struct's type and
 # how many flags it holds, for 1.1, 1.2, 1.3 and the extension's.
 FEATURES = [(1000059000, 55), (49, 12), (51, 47), (53, 15), (1000269000, 1)]
+# Those whose first flag is a robust access, of buffers and of images. Maul
+# RHI leaves both off, and a driver compiles other code with them.
+ROBUST = (1000059000, 53)
 
 
 def spirv_of(path):
@@ -174,6 +177,9 @@ class Vulkan:
             following = ctypes.addressof(features)
             chain.append(features)
         self.library.vkGetPhysicalDeviceFeatures2(physical, byref(chain[-1]))
+        for features in chain:
+            if features.sType in ROBUST:
+                features.flags[0] = 0
         if not chain[0].flags[0]:
             sys.exit(f"{self.name}: its driver says nothing of its pipelines")
         one = ctypes.c_float(1.0)
