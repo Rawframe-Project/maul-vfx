@@ -54,6 +54,16 @@ The Vulkan drivers of NVIDIA and AMD run a kernel's function calls as calls, whe
 - **Keep a loop's bound still.** Its counter goes only where the bound cannot change in the loop: a constant, a `let` from before the loop, a member of a uniform. `i <= n` keeps it, since `n` might be the largest number.
 - **Run the suites on the card again,** since the driver compiles other code. With the calls in place it gave a load the value from before a store of the same invocation to the same word, so a kernel named here keeps what it stores in a variable and does not read it back before a barrier, as `frameTarget` in `sim/units.wgsl` and `solvePair` in `sim/rigid_pair_solve.wgsl` do.
 
+## Registers
+
+NVIDIA's Vulkan driver gives every thread of a pipeline the registers of its dearest place, and the more a thread holds the fewer run at once. So a kernel slows down by code that never runs: a longer bounce took `units` from 128 registers to 173, and cloth 1.7 times as long with no collider in reach ([#495](https://github.com/Rawframe-Project/maul-vfx/pull/495)). The driver tells the number, with the size of the code and the seconds of the compile, and nothing runs on the device:
+
+```sh
+python3 tools/kernel_registers.py 5080 sim units liquidMove    # DEVICE KERNEL [ENTRY ...]
+```
+
+Compare an entry point's count before and after a change to it or to what it calls; a rise is a reason to time its frames, not a verdict. Code that is needed by few and holds much goes into a loop or an entry point of its own.
+
 ## Large arrays and pointers
 
 HLSL has no pointers: a `ptr<function, T>` parameter becomes `inout`, which is a copy in and a copy out at every call. DXC removes the copies it can show to be needless, and with a large array whose places are chosen by a variable it did not. The depth search of two hulls took Direct3D 12 six times as long for a polytope of 950 words handed around so ([#474](https://github.com/Rawframe-Project/maul-vfx/issues/474)). So such an array is one of these:
