@@ -10,6 +10,7 @@
 - [Budgets](#budgets)
 - [Shade on the GPU](#shade-on-the-gpu)
 - [Depth and meshes](#depth-and-meshes)
+- [License texts to pass on](#license-texts-to-pass-on)
 
 ## How it fits
 
@@ -211,3 +212,12 @@ A light that turns works in a step of no length too, for a world that stands sti
 ## Depth and meshes
 
 An emitter that collides with the depth image reads the depth texture the program rendered, given each frame with `mvfxGpuSim_SetDepthTextures`; the planned instance's depth image then needs no pixels. A mesh shape's mesh is uploaded with the simulation and replaced with `mvfxGpuSim_SetEmitterMesh`.
+
+## License texts to pass on
+
+A program with the GPU part holds Maul RHI too, and in it the allocator that follows Matt Conte's TLSF, under the BSD 3-Clause license. Pass on with the program, beside this library's `LICENSE`:
+
+- Maul RHI's `LICENSE`,
+- `LICENSES/BSD-3-Clause-tlsf.txt` of Maul RHI.
+
+A build that fetches Maul RHI has both in `_deps/maul-rhi-src/` under the build directory; an installed Maul RHI has them in `share/licenses/maul-rhi/`. A program that links the core alone passes on this library's `LICENSE` only.
