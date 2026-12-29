@@ -360,12 +360,32 @@ static void KillAll(const mvfxModuleCall* call, void* user)
     }
 }
 
+// The sources' first serial, and the one killed among them at a moment.
+#define FIRST_SOURCE 0xFFFFFFF6u
+#define ENDED_SOURCE 0xFFFFFFFFu
+#define ENDED_AT     (MVFX_TICKS_PER_SECOND * 2 / 5)
+
+// Kills one particle, younger ones and older ones living on.
+static void EndOne(const mvfxModuleCall* call, void* user)
+{
+    (void)user;
+    for (int64_t i = 0; i < call->particles.count; ++i)
+    {
+        if (call->endTick >= ENDED_AT && call->particles.serial[i] == ENDED_SOURCE)
+        {
+            call->particles.kill[i] = 1;
+        }
+    }
+}
+
 static void TestSources(void)
 {
-    // Sources born at a rate and in bursts, their serials crossing 2^32,
-    // flying apart, some dying: each live one's chain is by it, the others'
-    // let go. A unit the host spawns is born of no event and stays where it
-    // is. A source killed in its birth's step lets its chain go at once.
+    // Sources born at a rate and in a burst, their serials crossing 2^32,
+    // all flying up: the oldest die of age, and one among the living is
+    // killed, so their serials have a gap. Each live one's chain is by it,
+    // the others' are let go and fall. A unit the host spawns is born of no
+    // event and stays where it is. A source killed in its birth's step lets
+    // its chain go at once.
     mvfxEmitterDef emitters[3] = {mvfxDefaultEmitterDef(), Chain(mvfx_attachParticles),
                                   mvfxDefaultEmitterDef()};
     emitters[0].rate = 20.0f;
@@ -374,10 +394,15 @@ static void TestSources(void)
     emitters[0].bursts = &burst;
     emitters[0].burstCount = 1;
     emitters[0].capacity = 16;
-    emitters[0].lifetime = mvfxMakeRangeSource(0.3f, 1.2f);
+    emitters[0].lifetime = mvfxMakeRangeSource(0.4f, 0.4f);
     emitters[0].shape.kind = mvfx_shapeSphere;
-    emitters[0].shape.radius = 0.1f;
-    emitters[0].velocity.speed = mvfxMakeRangeSource(3.0f, 3.0f);
+    emitters[0].shape.radius = 0.5f;
+    emitters[0].velocity = (mvfxVelocity){.mode = mvfx_directionFixed,
+                                          .direction = {0, 1, 0},
+                                          .speed = mvfxMakeRangeSource(3.0f, 3.0f)};
+    static const mvfxHostModule ender = {.stage = mvfx_stageAfterMotion, .function = EndOne};
+    emitters[0].hostModules = &ender;
+    emitters[0].hostModuleCount = 1;
     emitters[0].events = mvfx_eventMaskBirth;
     emitters[0].eventCapacity = 16;
     static const mvfxEventSpawn fromZero = {.enable = true,
@@ -387,7 +412,7 @@ static void TestSources(void)
                                             .maxCount = 1,
                                             .capacity = 16};
     emitters[1].eventSpawn = fromZero;
-    emitters[1].capacity = 3 * 16;
+    emitters[1].capacity = 3 * 20;
     emitters[1].motion.gravity[1] = -20.0f;
     static const mvfxHostModule killer = {.stage = mvfx_stageAfterMotion, .function = KillAll};
     emitters[2].rate = 0.0f;
@@ -402,7 +427,7 @@ static void TestSources(void)
     chains[3].eventSpawn.source = 2;
     chains[3].eventSpawn.capacity = 1;
     Open(chains, 4);
-    CHECK(mvfxTestSetOwed(s_scene.context, s_scene.instance, 0, 0xFFFFFFFAu), "near the wrap");
+    CHECK(mvfxTestSetOwed(s_scene.context, s_scene.instance, 0, FIRST_SOURCE), "near the wrap");
     static const double root[3] = {0, 50, 0};
     mvfxSpawnRequest request = {.count = 1, .positions = root};
     CHECK(mvfxInstance_Spawn(s_scene.context, s_scene.instance, 1, &request) == mvfx_success &&
@@ -413,29 +438,33 @@ static void TestSources(void)
     static Record sources[MOST];
     int64_t sourceCount = s_scene.count;
     memcpy(sources, s_scene.records, sizeof sources);
-    bool wrapped =
-        sourceCount >= 4 && sources[0].serial > 0xF0000000u && sources[sourceCount - 1].serial < 16;
+    CHECK(sourceCount >= 4 && sources[0].serial > 0xF0000000u &&
+              sources[sourceCount - 1].serial < 16,
+          "serials across the wrap");
+    // The chains after the host's unit, one a source in the order of their
+    // births.
     Read(1);
     int64_t units = s_scene.count / 3;
-    int64_t near = 0;
-    for (int64_t u = 1; u < units; ++u)
+    bool held = units == (int64_t)(sources[sourceCount - 1].serial - FIRST_SOURCE) + 2;
+    bool gap = false;
+    int64_t next = 0;
+    for (int64_t u = 1; held && u < units; ++u)
     {
-        double best = 1e9;
-        for (int64_t i = 0; i < sourceCount; ++i)
+        const Record* top = &s_scene.records[3 * u];
+        uint32_t serial = FIRST_SOURCE + (uint32_t)(u - 1);
+        if (next < sourceCount && sources[next].serial == serial)
         {
-            double d = 0.0;
-            for (int32_t k = 0; k < 3; ++k)
-            {
-                double e =
-                    (double)s_scene.records[3 * u].position[k] - (double)sources[i].position[k];
-                d += e * e;
-            }
-            best = d < best ? d : best;
+            const float* at = sources[next++].position;
+            held = Near(top->position, (double)at[0], (double)at[1], (double)at[2], 0.06);
         }
-        near += sqrt(best) <= 0.06 ? 1 : 0;
+        else
+        {
+            gap = gap || (next > 0 && serial == ENDED_SOURCE);
+            held = top->velocity[1] < 2.0f;
+        }
     }
-    CHECK(wrapped, "serials across the wrap");
-    CHECK(units > sourceCount + 1 && near == sourceCount, "each live source's chain by it");
+    CHECK(held && next == sourceCount, "each live source's chain by it, the others let go");
+    CHECK(gap, "one gone from among the living");
     CHECK(Near(s_scene.records[0].position, 0, 50, 0, 0), "a host's unit stays");
     Read(3);
     CHECK(s_scene.count == 3 && s_scene.records[0].position[1] < 49.0f, "let go at once");

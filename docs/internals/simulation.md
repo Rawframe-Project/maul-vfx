@@ -37,7 +37,7 @@ Other kinds of particles move in their own solvers, called from the same place i
 
 ## Values a particle carries
 
-An emitter stores only the attributes its def uses: its attribute plan, made when the effect is compiled, lists them, and each is an array of its own ([memory.md](memory.md)). Initial values are drawn at birth from pcg4d at the particle's serial ([src/birth.c](../../src/birth.c)). Values over life (colour, size, frame, rotation speed) are never stored: [src/appearance.c](../../src/appearance.c) computes them where they are read, from the initial values, the age and the speed. The step stays cheaper for it, and output, events and ribbons agree on what a particle shows.
+An emitter stores only the attributes its def uses: its attribute plan, made when the effect is compiled, lists them, and each is an array of its own ([memory.md](memory.md)). Initial values are drawn at birth from the hash at the particle's serial ([src/birth.c](../../src/birth.c)). Values over life (colour, size, frame, rotation speed) are never stored: [src/appearance.c](../../src/appearance.c) computes them where they are read, from the initial values, the age and the speed. The step stays cheaper for it, and output, events and ribbons agree on what a particle shows.
 
 ## Prewarm, restart and planned instances
 

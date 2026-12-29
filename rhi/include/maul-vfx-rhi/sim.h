@@ -144,6 +144,11 @@ extern "C"
     // read), in the order the CPU path's links take. Links
     // are decided on places too: a pair that close to the distance may link
     // on one path only; from the same places the links are the CPU path's.
+    // So are the cells a liquid gas fills and those a surface gas finds a
+    // particle in reach of: one that close to a cell's edge may fill the
+    // cell beside it on one path, and with it part the pressure and the
+    // velocities about it, and one that close to the reach may count for a
+    // cell on one path only.
     typedef struct mvfxGpuParticles
     {
         mrhiBufferId particles;

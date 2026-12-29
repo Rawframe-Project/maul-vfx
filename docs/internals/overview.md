@@ -34,7 +34,7 @@ The **core** is plain C with no dependency beyond the C library. Everything it d
 
 | Topic | Page |
 |---|---|
-| Same bits everywhere: ticks, pcg4d, floating point, threads | [determinism.md](determinism.md) |
+| Same bits everywhere: ticks, the hash, floating point, threads | [determinism.md](determinism.md) |
 | The context's step, an emitter's step, the integrator | [simulation.md](simulation.md) |
 | Owner objects, blocks, particle storage, the budget | [memory.md](memory.md) |
 | The effect file's layout, codec and checks | [effect-file.md](effect-file.md) |

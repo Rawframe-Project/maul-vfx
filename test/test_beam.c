@@ -185,6 +185,22 @@ static void TestCurves(void)
     mvfxDestroyContext(scene.context);
 }
 
+// How far the points between two writings' ends lie apart across the beam,
+// together (from the line itself without a second). One point alone may lie
+// where a noise is 0, as it is at each lattice point and often halfway.
+static float Across(const Written* a, const Written* b)
+{
+    float sum = 0.0f;
+    for (int32_t i = 1; i < 4; ++i)
+    {
+        for (int32_t k = 1; k < 3; ++k)
+        {
+            sum += fabsf(a->points[i].position[k] - (b != NULL ? b->points[i].position[k] : 0.0f));
+        }
+    }
+    return sum;
+}
+
 static void TestNoise(void)
 {
     // Across the beam only, none at the ends; still without speed, moving
@@ -195,8 +211,8 @@ static void TestNoise(void)
     Scene scene = NewScene(&emitter);
     Step(&scene, 1);
     Written first = Write(&scene);
-    float off = fabsf(first.points[2].position[1]) + fabsf(first.points[2].position[2]);
-    CHECK(first.points[2].position[0] == 2.0f && off > 0.0f && off <= 2.0f &&
+    float off = Across(&first, NULL);
+    CHECK(first.points[2].position[0] == 2.0f && off > 0.0f && off <= 6.0f &&
               first.points[0].position[1] == 0.0f && fabsf(first.points[4].position[1]) <= 1e-6f,
           "across the beam, faded at its ends");
     Step(&scene, MVFX_TICKS_PER_SECOND / 10);
@@ -209,7 +225,7 @@ static void TestNoise(void)
     first = Write(&scene);
     Step(&scene, MVFX_TICKS_PER_SECOND / 10);
     Written moved = Write(&scene);
-    CHECK(moved.points[2].position[1] != first.points[2].position[1], "moving with speed");
+    CHECK(Across(&moved, &first) > 0.0f, "moving with speed");
     mvfxDestroyContext(scene.context);
 }
 
@@ -234,7 +250,7 @@ static void TestStrikes(void)
     Written a = Write(&once);
     Written b = Write(&tenths);
     CHECK(a.count == 5 && a.points[0].serial == 5 && a.points[4].serial == 9 &&
-              a.points[2].position[1] != early.points[2].position[1],
+              Across(&a, &early) > 0.0f,
           "struck again, new noise");
     CHECK(memcmp(&a, &b, sizeof a) == 0, "at once as in tenths");
     mvfxDestroyContext(once.context);

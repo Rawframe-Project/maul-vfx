@@ -28,14 +28,17 @@ void ApartReset(void);
 
 // Takes the CPU path's particles of an emitter at a step's end, in serial
 // order: their serials and places (offsets in the particles' space), and
-// the plan whose colliders they end near or not (a body is near a depth
+// the plan whose colliders (their grids the context's) they end near or not (a body is near a depth
 // image wherever), within the relative tolerance places are compared to
 // and the radius a rigid body's surface reaches at most from its center
 // (0 for particles); bodies that meet each other are near one another
-// within twice that radius.
-void ApartTakeStep(int32_t emitter, const uint32_t* serials, const float* const places[3],
-                   int32_t count, const mvfxEmitterPlan* plan, float tolerance, float radius,
-                   bool meet);
+// within twice that radius. A particle that touched within the step, where
+// a grid is among the colliders, is near too: along a grid's facets it
+// touches again and again, and is off before the step's end (touches, how
+// often each has touched so far, NULL where that is not kept).
+void ApartTakeStep(const mvfxContext* context, int32_t emitter, const uint32_t* serials,
+                   const float* const places[3], const uint32_t* touches, int32_t count,
+                   const mvfxEmitterPlan* plan, float tolerance, float radius, bool meet);
 
 // Whether a particle of the emitter is apart already; whether it may go
 // apart now (near at this step's end or the last), making it so.
@@ -60,6 +63,8 @@ int32_t UncertainCount(void);
 // the largest distance from a collider one gone apart lay at, a share of
 // the reach (at most 1).
 int32_t ApartCount(void);
+// Whether a grid was among the colliders of the run's particles.
+bool ApartMetGrid(void);
 int32_t MostNear(void);
 float LargestShare(void);
 

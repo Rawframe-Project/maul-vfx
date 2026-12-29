@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // The GPU part's kernels on a real device (lavapipe on CI): the object
-// made and its pipelines built, then pcg4d of 4,096 indices dispatched in
+// made and its pipelines built, then the hash of 4,096 indices dispatched in
 // one frame and read back, every word the CPU's (src/random.h) bit for
 // bit, and every byte the object took returned; the kernels' exact
 // arithmetic (rhi/kernels/shared/exact.wgsl, through a test kernel) against
@@ -118,7 +118,7 @@ static bool AwaitReady(Gpu* gpu, mvfxGpu* kernels)
     return mvfxGpu_GetReadiness(kernels, NULL) == mvfx_gpuReady;
 }
 
-// Records the frame: a pass dispatching pcg4d into the buffer, a pass
+// Records the frame: a pass dispatching the hash into the buffer, a pass
 // reading it back.
 static bool Record(Gpu* gpu, mvfxGpu* kernels, mrhiResourceId words, mrhiRequestId* readback)
 {
@@ -140,8 +140,8 @@ static bool Record(Gpu* gpu, mvfxGpu* kernels, mrhiResourceId words, mrhiRequest
            mrhiAddPass(gpu->device, &readDef, &reading) == mrhi_success &&
            mrhiDevice_CompileFrame(gpu->device) == mrhi_success &&
            mrhiPass_Begin(gpu->device, hashing) == mrhi_success &&
-           mrhiPass_SetComputePipeline(
-               gpu->device, hashing, mvfxGpuPipeline(kernels, mvfx_kernelPcg4d)) == mrhi_success &&
+           mrhiPass_SetComputePipeline(gpu->device, hashing,
+                                       mvfxGpuPipeline(kernels, mvfx_kernelHash)) == mrhi_success &&
            mrhiPass_SetBindings(gpu->device, hashing, 0, &binding, 1) == mrhi_success &&
            mrhiPass_Dispatch(gpu->device, hashing, WORDS / 64, 1, 1) == mrhi_success &&
            mrhiPass_End(gpu->device, hashing) == mrhi_success &&
@@ -151,7 +151,7 @@ static bool Record(Gpu* gpu, mvfxGpu* kernels, mrhiResourceId words, mrhiRequest
            mrhiPass_End(gpu->device, reading) == mrhi_success;
 }
 
-// Runs pcg4d on the device and reads its words.
+// Runs the hash on the device and reads its words.
 static bool Hash(Gpu* gpu, mvfxGpu* kernels, uint32_t* out)
 {
     mrhiBufferDef def = mrhiDefaultBufferDef();
@@ -228,7 +228,7 @@ static void Free(void* memory, size_t size, size_t alignment, void* context)
     free(memory);
 }
 
-static void TestPcg4d(Gpu* gpu)
+static void TestHash(Gpu* gpu)
 {
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu->device;
@@ -242,11 +242,12 @@ static void TestPcg4d(Gpu* gpu)
     }
     CHECK(AwaitReady(gpu, kernels), "its pipelines built");
     uint32_t* words = calloc(WORDS * 4, sizeof *words);
-    CHECK(words != NULL && Hash(gpu, kernels, words), "pcg4d dispatched and read back");
+    CHECK(words != NULL && Hash(gpu, kernels, words), "the hash dispatched and read back");
     int32_t same = 0;
     for (uint32_t i = 0; words != NULL && i < WORDS; ++i)
     {
-        mvfxWords4 h = mvfxPcg4d((mvfxWords4){i, i * 3u, i * 7u, 0x9E3779B9u});
+        const mvfxWords4 v = {i, i * 3u, i * 7u, 0x9E3779B9u};
+        mvfxWords4 h = i < WORDS / 2 ? mvfxHashWords(v) : mvfxHashPlace(v);
         same += words[4 * i] == h.x && words[4 * i + 1] == h.y && words[4 * i + 2] == h.z &&
                 words[4 * i + 3] == h.w;
     }
@@ -1564,7 +1565,7 @@ int main(void)
         Close(&gpu);
         return s_failures == 0 ? opened : 1;
     }
-    TestPcg4d(&gpu);
+    TestHash(&gpu);
     TestExact(&gpu);
     Close(&gpu);
 #ifdef MVFX_RHI_D3D12_DEBUG

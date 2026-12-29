@@ -165,7 +165,7 @@ fn pairRunStarts(t: u32, pool: u32) -> u32 {
     return runs;
 }
 
-// The runs' ranks by priority (pcg4d of their bodies' ranks, the higher
+// The runs' ranks by priority (the hash of their bodies' ranks, higher
 // first and the lower index on a tie, as the core's keys), then each body's
 // runs by rank and its turns.
 fn pairTurns(t: u32, live: u32, runs: u32) {
@@ -173,7 +173,7 @@ fn pairTurns(t: u32, live: u32, runs: u32) {
         let at = poolAt(blocks[runStartAt(r)]);
         blocks[runColourAt(r)] = NONE;
         blocks[colourRunsAt() + 2u * r] =
-            ~pcg4d(vec4<u32>(blocks[infoAt(blocks[at]) + 2u], blocks[infoAt(blocks[at + 1u]) + 2u],
+            ~hashWords(vec4<u32>(blocks[infoAt(blocks[at]) + 2u], blocks[infoAt(blocks[at + 1u]) + 2u],
                              PAIR_SALT, 0u)).x;
         blocks[colourRunsAt() + 2u * r + 1u] = r;
     }

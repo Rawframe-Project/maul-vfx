@@ -1056,8 +1056,10 @@ static void TestBeams(void)
         // Ticks one at a time, frames, and steps longer than a life.
         steps[s] = s < 8 ? 1 : (s % 5 == 0 ? MVFX_TICKS_PER_SECOND / 2 : STEP_TICKS);
     }
+    // Each of the 11 long steps plans a strike, and so do the 45 frames
+    // between them, 0.75 s in all, at least once in the longest life.
     int32_t births = CompareBeam(&emitter, steps, 64, -1);
-    CHECK(births > 6 * 20, "a planned beam's strikes are the stepped one's");
+    CHECK(births >= 6 * (11 + 3), "a planned beam's strikes are the stepped one's");
     // Lives far shorter than a step: past 64 strikes the next is struck at
     // the step's end.
     emitter.lifetime = mvfxMakeRangeSource(0.001f, 0.004f);

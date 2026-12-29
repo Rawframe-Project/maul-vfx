@@ -16,13 +16,15 @@
 # The perturbations lie within 2 2^-20, 16 to 32 units in a place's
 # last place. The counts grow with their size (the boxes on the floor part
 # 63 bodies at k = 1 and 90 at k = 8), so a larger k is a harder shake and
-# no further sample: more runs are taken between, a quarter apart.
+# no further sample: more runs are taken between, an eighth apart.
 #
 # The margin, FACTOR and SLACK, is how far past the ensemble's largest
 # count a new run may go. What it rests on is checked, not told: the count
 # of every run must lie within the bound that the other runs alone give, for
 # every scene, or nothing is written and more perturbations are asked for.
-# With the five whole k alone that failed for three scenes. A run that
+# With the five whole k alone that failed for three scenes, and with the
+# quarters, since the draws are the library's own hash's, for one: the boxes
+# on the floor parted 67 bodies at k = -1.5 and at most 31 elsewhere. A run that
 # still exceeds a bound calls for more runs or a wider margin here, not an
 # edit of the header. A scene that parts the same many bodies at every k
 # is no chaos but a difference between the paths: 96 of the 100 spheres born
@@ -171,7 +173,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preset", default="linux-rhi-lavapipe")
     parser.add_argument("--perturb", type=float, nargs="+",
-                        default=[0] + [s * k / 4 for k in range(1, 9) for s in (1, -1)])
+                        default=[0] + [s * k / 8 for k in range(1, 17) for s in (1, -1)])
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--rewrite", action="store_true")

@@ -1,8 +1,8 @@
 // The sim kernel's draws and forces (spliced into sim.wgsl): the draws at
-// a serial (shared/pcg4d_hash.wgsl), the modules' forces and fields, the
+// a serial (shared/hash_words.wgsl), the modules' forces and fields, the
 // kill rules.
 
-// include: shared/pcg4d_hash.wgsl
+// include: shared/hash_words.wgsl
 
 const SOURCE_SIZE: u32 = 0u;
 const SOURCE_COLOR: u32 = 1u;
@@ -69,7 +69,7 @@ fn drawVector(s: u32, age: f32, words: vec4<u32>) -> vec4<f32> {
             base = params.parameters[source.modes.w];
         }
         case SOURCE_GRADIENT: {
-            base = gradientTableAt(source.tables.y, unitFloat(pcg4dMix(words).x));
+            base = gradientTableAt(source.tables.y, unitFloat(mixWords(words).x));
         }
         case SOURCE_GRADIENT_OVER_AGE: {
             base = gradientTableAt(source.tables.y, age);
@@ -119,7 +119,7 @@ fn birthKey(j: u32) -> vec2<u32> {
 
 // The words of a purpose at a serial, as the core draws them.
 fn draw(salt: u32, serialLow: u32, serialHigh: u32) -> vec4<u32> {
-    return pcg4d(vec4<u32>(params.counts.w, (params.start.z * 0x9E3779B9u) ^ salt, serialLow,
+    return hashWords(vec4<u32>(params.counts.w, (params.start.z * 0x9E3779B9u) ^ salt, serialLow,
                            serialHigh));
 }
 

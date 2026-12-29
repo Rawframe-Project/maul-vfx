@@ -156,16 +156,6 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         &(Run){
             .steps = 120, .least = 45, .emitters = &emitter, .leastAsleep = 10, .leastWoken = 20},
         "boxes meeting each other, sleeping by islands and woken by touch");
-    // Two contacts a body, born close enough for more: the pool drops those
-    // past its room, the last by the bodies' order, and counts them. Over
-    // the first 12 steps rounding parts hardly a body, so the bound sees
-    // which are dropped: with the first dropped instead 54 part.
-    emitter = Thrown(mvfx_rigidBox, &s_floor, 2);
-    emitter.events = 0;
-    emitter.rate = 300.0f;
-    Met(gpu, kernels,
-        &(Run){.steps = 12, .least = 50, .emitters = &emitter, .leastRigidCapped = 1000},
-        "boxes meeting each other, the pool's contacts dropped");
     // A burst of 100 spheres born overlapping at one place: a body meets
     // at most MVFX_MAX_BODY_CANDIDATES of the bodies after it, the first,
     // and one with more is counted (35 a substep while all overlap).
@@ -232,6 +222,56 @@ static void TestCrowd(Gpu* gpu, mvfxGpu* kernels)
         "spheres striking one that more touch than there are colours");
 }
 
+// Nine rows of nine boxes, each sunk a tenth into the next and driven
+// together, two contacts a body in the pool: it drops those past its room,
+// the last by the bodies' order, and counts them, 126 of 288 at first. Every
+// two boxes meet clearly or not at all: where two only just touch, a
+// rounding shifts which contacts are dropped after theirs and parts the
+// bodies of them all. So the bound sees which are dropped: with the first
+// dropped instead 72 boxes part, with a single one dropped wrongly 24.
+// By the third step the boxes come apart, and some do just touch.
+static void TestDropped(Gpu* gpu, mvfxGpu* kernels)
+{
+    enum
+    {
+        ROW = 9,
+        BOXES = ROW * ROW
+    };
+    static double places[3 * BOXES];
+    static float velocities[3 * BOXES];
+    static float sizes[3 * BOXES];
+    for (int32_t i = 0; i < BOXES; ++i)
+    {
+        int32_t along = i % ROW - ROW / 2;
+        int32_t row = i / ROW;
+        places[3 * i] = 0.18 * along;
+        places[3 * i + 1] = 0.5 * (row % 3);
+        places[3 * i + 2] = 0.5 * (row / 3 - 1);
+        velocities[3 * i] = -0.72f * (float)along;
+        sizes[3 * i] = 0.2f;
+        sizes[3 * i + 1] = i % 2 != 0 ? 0.3f : 0.2f;
+        sizes[3 * i + 2] = sizes[3 * i + 1];
+    }
+    const mvfxSpawnRequest request = {
+        .count = BOXES, .positions = places, .velocities = velocities, .sizes = sizes};
+    mvfxEmitterDef emitter = Thrown(mvfx_rigidBox, &s_floor, 2);
+    emitter.rate = 0.0f;
+    emitter.capacity = BOXES;
+    emitter.hostSpawnCapacity = BOXES;
+    emitter.orientationMode = mvfx_orientationNone;
+    emitter.angularVelocity = (mvfxVectorSource){0};
+    emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
+    emitter.events = 0;
+    Met(gpu, kernels,
+        &(Run){.steps = 2,
+               .least = BOXES,
+               .emitters = &emitter,
+               .spawn = &request,
+               .spawnsOnce = true,
+               .leastRigidCapped = 126},
+        "boxes meeting each other, the pool's contacts dropped");
+}
+
 // More bodies than one dispatch finds the pairs of (MVFX_RIGID_PART_BODIES,
 // 4,096): 5,000 spheres born in a box, about one in two within another's
 // reach, meeting each other in one substep a step.
@@ -288,6 +328,7 @@ static void Suite(Gpu* gpu, mvfxGpu* kernels)
     TestMeeting(gpu, kernels);
     TestMany(gpu, kernels);
     TestCrowd(gpu, kernels);
+    TestDropped(gpu, kernels);
     TestUnits(gpu, kernels);
 }
 

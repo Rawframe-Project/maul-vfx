@@ -61,7 +61,7 @@ fn heldFace(v: f32) -> f32 {
 
 // include: shared/gas_lattice.wgsl
 
-// include: shared/pcg4d_hash.wgsl
+// include: shared/hash_words.wgsl
 
 // include: shared/finite.wgsl
 

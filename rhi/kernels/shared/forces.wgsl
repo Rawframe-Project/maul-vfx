@@ -1,6 +1,6 @@
 // Forces as the core resolves them (src/force.c's mvfxForcesAt, each
 // force's acceleration and drag at a place): spliced where a kernel names
-// it, after shared/pcg4d_hash.wgsl, shared/force_numbers.wgsl and the
+// it, after shared/hash_words.wgsl, shared/force_numbers.wgsl and the
 // kernel's fieldOf(n), a force's field among its own numbers, beside a
 // storage buffer of words named grids that vector fields and gases read
 // (shared/grid_sample.wgsl).
@@ -120,7 +120,7 @@ fn curlOctave(cell: vec3<u32>, f: vec3<f32>, seed: u32) -> vec3<f32> {
         let i = corner & 1u;
         let j = (corner >> 1u) & 1u;
         let k = (corner >> 2u) & 1u;
-        let h = pcg4d(vec4<u32>(cell.x + i, cell.y + j, cell.z + k, seed));
+        let h = hashPlace(vec4<u32>(cell.x + i, cell.y + j, cell.z + k, seed));
         let d = f - vec3<f32>(f32(i), f32(j), f32(k));
         let wx = select(1.0 - w1.x, w1.x, i != 0u);
         let wy = select(1.0 - w1.y, w1.y, j != 0u);

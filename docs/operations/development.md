@@ -90,7 +90,7 @@ Every suite that compares the two paths prints its longest frame, from the submi
 | `test/rhi_pair_budgets.h` | `python3 tools/pair_budgets.py --write`, after building `linux-rhi-lavapipe`, through the heavy-job limiter | `rhi_pairs` run as it is and with the CPU path's adopted places moved by k 2^-20 (`MVFX_RHI_PERTURB`) | committed; run again when the kernels' or the core's arithmetic changes, since rigid bodies meeting each other part chaotically |
 | `test/corpus/*.tar.gz` | minimized from local fuzzing runs | | seeds only |
 
-`tools/math_constants.py` derives the constants of `src/elementary.c`, and `tools/pcg4d_vectors.py` the reference values `test/test_random.c` checks; both print what the source holds, for review.
+`tools/math_constants.py` derives the constants of `src/elementary.c`, and `tools/hash_vectors.py` the reference values `test/test_random.c` checks; both print what the source holds, for review. `hash_evenness`, built with the tests from `tools/hash_evenness.c`, holds the hash to the inputs the library gives it; run it by hand after any change to `src/random.h`, about two minutes, and put what it prints into [determinism.md](../internals/determinism.md).
 
 Run a generator again whenever its inputs change, and commit what it writes. [kernels.md](kernels.md) covers the kernel containers, which need tools CI does not have.
 
