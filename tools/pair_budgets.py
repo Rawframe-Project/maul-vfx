@@ -13,23 +13,29 @@
 # themselves (MVFX_RHI_PERTURB, rhi_harness.c). Each scene's bound is the
 # most any run parted, times FACTOR, plus SLACK.
 #
-# The perturbations lie within 2 2^-20, 16 to 32 units in a place's
-# last place. The counts grow with their size (the boxes on the floor part
-# 63 bodies at k = 1 and 90 at k = 8), so a larger k is a harder shake and
-# no further sample: more runs are taken between, an eighth apart.
+# The perturbations lie within 2 2^-20, 16 to 32 units in a place's last
+# place. The counts grow with their size (the boxes on the floor, over 40
+# steps, parted 63 bodies at k = 1 and 90 at k = 8), so a larger k is a
+# harder shake and no further sample: more runs are taken between, an
+# eighth apart.
+#
+# A bound that is a large share of a scene's bodies tells nothing: end the
+# scene's run sooner, before its bodies part by chance, and put a fault into
+# the solver to see that it parts more than the bound (test_rhi_pairs.c).
 #
 # The margin, FACTOR and SLACK, is how far past the ensemble's largest
 # count a new run may go. What it rests on is checked, not told: the count
-# of every run must lie within the bound that the other runs alone give, for
-# every scene, or nothing is written and more perturbations are asked for.
-# With the five whole k alone that failed for three scenes, and with the
-# quarters, since the draws are the library's own hash's, for one: the boxes
-# on the floor parted 67 bodies at k = -1.5 and at most 31 elsewhere. A run that
-# still exceeds a bound calls for more runs or a wider margin here, not an
-# edit of the header. A scene that parts the same many bodies at every k
-# is no chaos but a difference between the paths: 96 of the 100 spheres born
-# at one place did, until the CPU path marked as touched the bodies whose
-# contacts the pool dropped, as the kernel does.
+# of every run must lie within the bound that the other runs alone give,
+# for every scene, or nothing is written and more perturbations are asked
+# for. With the five whole k alone that failed for three scenes, and with
+# the quarters, since the draws are the library's own hash's, for one: the
+# boxes on the floor, over 40 steps still, parted 67 bodies at k = -1.5
+# and at most 31 elsewhere. A run that still exceeds a bound calls for
+# more runs or a wider margin here, not an edit of the header. A scene
+# that parts the same many bodies at every k is no chaos but a difference
+# between the paths: 96 of the 100 spheres born at one place did, until
+# the CPU path marked as touched the bodies whose contacts the pool
+# dropped, as the kernel does.
 #
 # Run it again whenever the kernels' or the core's arithmetic changes, on a
 # machine with lavapipe, through the shared machine's heavy-job limiter:

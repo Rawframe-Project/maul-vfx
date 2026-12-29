@@ -24,6 +24,15 @@
 #include <math.h>
 #include <string.h>
 
+// Boxes and capsules part by chance all the same once they lie on each
+// other: over 40 steps a run with its places shaken (tools/pair_budgets.py)
+// parts up to 69 of 120. So they run PILE_STEPS, where the most is 1, or 7
+// with sizes far apart. Four faults put into the CPU path on purpose show
+// what the bounds tell there: a contact left out each substep, one pair in 16
+// not found, the pairs' dynamic friction a twentieth low and the passes in
+// the wrong order part 31 bodies at least in each of these scenes.
+#define PILE_STEPS 15
+
 // Sprites as rigid bodies of a shape thrown down on a floor, sizes
 // unequal along the axes it sets, random orientations and angular velocities,
 // four substeps, meeting each other with body contacts a body each. A
@@ -31,7 +40,7 @@
 // within the tolerance parts the bodies about it: the CPU path against
 // itself, places moved by 2e-6 of themselves each step, parts 183 of 420
 // boxes in 40 steps where the GPU parts 204. Fewer bodies (150 a second)
-// keep the piles small and the bounds tight.
+// keep the piles small, and spheres' bounds tight.
 static mvfxEmitterDef Thrown(mvfxRigidShape shape, const mvfxCollider* floor,
                              int32_t maxBodyContacts)
 {
@@ -116,7 +125,8 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
     mvfxEmitterDef emitter = Thrown(mvfx_rigidSphere, &s_floor, 8);
     Met(gpu, kernels, &(Run){.emitters = &emitter}, "spheres meeting the floor and each other");
     emitter = Thrown(mvfx_rigidBox, &s_floor, 8);
-    Met(gpu, kernels, &(Run){.emitters = &emitter}, "boxes meeting the floor and each other");
+    Met(gpu, kernels, &(Run){.steps = PILE_STEPS, .least = 50, .emitters = &emitter},
+        "boxes meeting the floor and each other");
     // Living a third to two thirds of a second, bodies end within the run:
     // a pair's priority is of the bodies' ranks among those the step moves.
     emitter = Thrown(mvfx_rigidSphere, &s_floor, 8);
@@ -129,17 +139,18 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
     emitter = Thrown(mvfx_rigidBox, &s_floor, 8);
     emitter.size = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0.1f, 0.1f, 0.1f}, .max = {1.0f, 0.6f, 0.8f}};
-    Met(gpu, kernels, &(Run){.emitters = &emitter}, "boxes of sizes apart meeting each other");
+    Met(gpu, kernels, &(Run){.steps = PILE_STEPS, .least = 50, .emitters = &emitter},
+        "boxes of sizes apart meeting each other");
     // Capsules by their cores (the CPU path against itself, sizes moved
     // by a binary32 unit each step, parts 17).
     emitter = Thrown(mvfx_rigidCapsule, &s_floor, 8);
-    Met(gpu, kernels, &(Run){.emitters = &emitter}, "capsules meeting the floor and each other");
-    // Hulls as polytopes, over the first 15 steps: a hull's face against
-    // another's turns on rounding (a cube's hull parts 99 of 119 over 40
-    // steps on the CPU path against itself, places moved by 2e-6, where
-    // boxes part 10; 7 over 15).
+    Met(gpu, kernels, &(Run){.steps = PILE_STEPS, .least = 50, .emitters = &emitter},
+        "capsules meeting the floor and each other");
+    // Hulls as polytopes, over the first 8 steps: a hull's face against
+    // another's turns on rounding, so shaken runs part 11 over 15 steps and
+    // none over 8, where the least of the four faults parts 10.
     emitter = Thrown(mvfx_rigidHull, &s_floor, 8);
-    Met(gpu, kernels, &(Run){.steps = 15, .least = 30, .emitters = &emitter, .mesh = &s_hull},
+    Met(gpu, kernels, &(Run){.steps = 8, .least = 30, .emitters = &emitter, .mesh = &s_hull},
         "hulls meeting the floor and each other");
     // Sleeping, over two seconds on a level floor: 15 boxes a second,
     // spread over 3 and living 3 seconds, sleep by islands once still a
@@ -319,7 +330,10 @@ static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
         emitter.velocity.speed.range.min *= 0x1p-40f;
         emitter.velocity.speed.range.max *= 0x1p-40f;
         emitter.motion.gravity[1] *= 0x1p-40f;
-        Met(gpu, kernels, &(Run){.emitters = &emitter}, names[shape]);
+        bool pile = shape != mvfx_rigidSphere;
+        Met(gpu, kernels,
+            &(Run){.steps = pile ? PILE_STEPS : 0, .least = pile ? 50 : 0, .emitters = &emitter},
+            names[shape]);
     }
 }
 
