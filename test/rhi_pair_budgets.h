@@ -26,17 +26,16 @@ typedef struct PairBudget
 static const PairBudget s_pairBudgets[] = {
     // 3 0 0 0 0 0 3 0 3 3 0 0 0 3 3 0 3 0 0 0 0 0 0 3 0 0 3 0 0 0 0 0 3
     {"spheres meeting the floor and each other", 9},
-    // 10 2 5 5 4 3 37 18 3 8 6 12 16 9 10 21 13 10 19 15 10 16 12 25 67 40 27 26 16 22 69 31 25
-    {"boxes meeting the floor and each other", 108},
+    // 1 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0 0 1 0 0 0 0 0 1 1 0 0 0 0 1 0 1
+    {"boxes meeting the floor and each other", 6},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"spheres meeting each other, some ending within the run", 4},
-    // 5 12 5 7 8 9 5 9 8 13 14 11 12 14 11 19 12 15 19 21 14 23 24 22 20 25 21 25 22 26 23 27 23
-    {"boxes of sizes apart meeting each other", 45},
-    // 10 18 14 24 13 28 14 21 16 20 12 22 12 21 21 24 24 25 26 30 36 32 39 33 19 33 41 34 38 35 40
-    // 33 44
-    {"capsules meeting the floor and each other", 70},
-    // 0 5 6 0 6 5 0 11 0 6 5 11 11 0 5 5 0 6 6 6 1 1 1 6 11 6 1 6 1 6 6 1 1
-    {"hulls meeting the floor and each other", 21},
+    // 0 1 1 0 1 1 3 1 2 1 3 0 1 1 1 1 2 2 2 5 0 6 5 6 1 4 3 5 5 4 3 7 5
+    {"boxes of sizes apart meeting each other", 15},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 0 0 0 1 0 1 1
+    {"capsules meeting the floor and each other", 6},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"hulls meeting the floor and each other", 4},
     // 3 3 3 2 2 3 2 4 4 5 3 5 4 5 4 5 5 5 5 5 5 6 6 6 5 6 5 6 6 6 7 6 6
     {"boxes meeting each other, sleeping by islands and woken by touch", 15},
     // 0 0 0 0 0 0 1 0 0 0 1 0 0 1 0 0 2 0 1 2 1 0 1 0 1 2 0 1 0 0 0 0 2
@@ -49,12 +48,10 @@ static const PairBudget s_pairBudgets[] = {
     {"boxes meeting each other, the pool's contacts dropped", 4},
     // 0 0 0 0 0 0 0 0 0 0 3 0 0 0 0 0 0 3 0 0 0 3 0 0 0 0 0 3 3 0 0 0 0
     {"spheres meeting each other at 2^-40", 9},
-    // 12 19 26 15 18 15 11 12 15 16 16 16 20 16 18 22 16 19 23 21 19 23 22 24 36 27 23 30 27 26 29
-    // 32 37
-    {"capsules meeting each other at 2^-40", 60},
-    // 27 2 29 29 29 29 28 5 29 4 31 39 30 40 30 40 30 39 31 18 30 18 30 40 31 20 32 21 32 22 31 36
-    // 33
-    {"boxes meeting each other at 2^-40", 64},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 0 0 0 0
+    {"capsules meeting each other at 2^-40", 6},
+    // 0 0 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 1 0 0 0
+    {"boxes meeting each other at 2^-40", 6},
 };
 
 #endif
