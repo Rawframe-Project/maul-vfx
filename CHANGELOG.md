@@ -6,6 +6,61 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.28.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.27.0...v0.28.0) (2026-12-29)
+
+**Every random number comes from a hash of the library's own.** Before, they
+came from a published function that we found no license for.
+
+Two things to know before you take it:
+
+- **The same seed gives another effect.** Its places, speeds, colors and noise
+  are drawn anew, on the CPU path and on the GPU. On the whole an effect looks
+  as it did. Choose a seed again if you picked it by eye.
+- **The GPU part needs Maul RHI 0.52.0,** which refuses every shader container
+  cooked before it.
+
+### Changed
+
+- **Random numbers**
+  ([#505](https://github.com/Rawframe-Project/maul-vfx/pull/505), closes
+  [#497](https://github.com/Rawframe-Project/maul-vfx/issues/497)). All bits of
+  a word from `mvfxDrawModuleRandom` can be used now; before, the low ones were
+  far from even.
+- **Turbulence takes a little longer with Vulkan:** 262,144 particles took
+  about 0.02 ms more a frame at 3 octaves on an RTX 5080, and 0.07 ms at 8.
+  Direct3D 12 showed no difference.
+
+### Taking this release
+
+- **Cook your own shader containers again** with the tools of Maul RHI 0.52.0,
+  if your program uses the GPU part. That includes a cache on a player's disk.
+  An older container is refused with `mrhi_errorVersion`. This library's
+  kernels come cooked
+  ([#507](https://github.com/Rawframe-Project/maul-vfx/pull/507)).
+- **A program that brings Maul RHI itself** installs 0.52.0 and compiles against
+  it again.
+- **Read the notes of Maul RHI**
+  [0.51.3](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.51.3)
+  and
+  [0.52.0](https://github.com/Rawframe-Project/maul-rhi/releases/tag/v0.52.0).
+  A shader that samples a texture in a way a browser would refuse is now
+  refused everywhere, with `mrhi_errorFormat`. A driver built outside its tree
+  has to be built again.
+- **Take the same version on every machine** that steps an effect for the same
+  result, and take recorded states and hashes anew.
+
+### Origins
+
+**If you ship 0.27.0 or an earlier release,** know that its random numbers are
+pcg4d, written after the listing in a paper by Mark Jarzynski and Marc Olano
+([#497](https://github.com/Rawframe-Project/maul-vfx/issues/497)). We found no
+license for that code. This release has none of it.
+
+### Results
+
+- Every random value changes, on both paths, and so does every golden hash.
+- The effect file format and the GPU part's tolerances stay as they were.
+
 ## [0.27.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.26.0...v0.27.0) (2026-12-28)
 
 **A bounce reaches the same height at every frame rate.** Dropped from 1 m at
