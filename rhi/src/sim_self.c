@@ -8,6 +8,7 @@
 // commit when the substep has ticks, and the unit pass's rest
 // (UNITS_REST), as the core's mvfxStepUnits.
 
+#include "kernel_needs.h"
 #include "kernels.h"
 #include "numbers.h"
 #include "sim_state.h"
@@ -242,14 +243,15 @@ MVFX_NODISCARD static bool RecordSubstep(mvfxGpuSim* sim, const Emitter* emitter
     const uint32_t rest[4] = {UNITS_REST, (uint32_t)s, 0, 0};
     const uint32_t root[4] = {(uint32_t)s, 0, 0, 0};
     bool ticks = HasTicks(emitter, s);
-    return mvfxRecordSimDispatch(sim, emitter, passes[SUBSTEP_MOVE], mvfx_kernelUnits,
-                                 emitter->unitGroups, move) &&
+    mvfxKernel units = mvfxFormOf(&sim->views[emitter - sim->emitters], mvfx_kernelUnits);
+    return mvfxRecordSimDispatch(sim, emitter, passes[SUBSTEP_MOVE], units, emitter->unitGroups,
+                                 move) &&
            (!ticks || (RecordKernel(sim, passes[SUBSTEP_PART], mvfx_kernelSelfPart, bound,
                                     SELF_BINDINGS, root, groups) &&
                        RecordKernel(sim, passes[SUBSTEP_COMMIT], mvfx_kernelSelfCommit, bound,
                                     SELF_BINDINGS, root, groups))) &&
-           mvfxRecordSimDispatch(sim, emitter, passes[SUBSTEP_REST], mvfx_kernelUnits,
-                                 emitter->unitGroups, rest);
+           mvfxRecordSimDispatch(sim, emitter, passes[SUBSTEP_REST], units, emitter->unitGroups,
+                                 rest);
 }
 
 bool mvfxRecordSimSelf(mvfxGpuSim* sim, Emitter* emitter)

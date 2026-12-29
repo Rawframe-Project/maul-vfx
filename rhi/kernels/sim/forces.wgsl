@@ -164,14 +164,19 @@ fn fieldOf(n: u32) -> Field {
 
 // include: shared/forces.wgsl
 
-// The forces at x, seconds after the plan's start: gravity and their
-// accelerations in order, and the drag the winds and velocity fields add
-// (the emitter's own added after, as the core sums them).
-fn forcesAt(x: vec3<f32>, seconds: f32, a: ptr<function, vec3<f32>>, drag: ptr<function, f32>) {
-    *a = params.gravity.xyz;
+// The pull at x, seconds after the plan's start, and the drag the winds and
+// velocity fields add (the emitter's own added after, as the core sums
+// them): gravity and the forces' accelerations in order; or, for the air's
+// velocity (air), of the forces that drag alone.
+fn pullAt(x: vec3<f32>, seconds: f32, air: bool, a: ptr<function, vec3<f32>>,
+          drag: ptr<function, f32>) {
+    *a = select(params.gravity.xyz, vec3<f32>(0.0), air);
     *drag = 0.0;
     for (var n = 0u; n < params.forceHead.x; n++) {
         let f = params.forces[n];
+        if (air && !forceDrags(f)) {
+            continue;
+        }
         let weight = falloffAt(f, x);
         if (weight > 0.0) {
             forceAt(n, f, x, seconds, weight, a, drag);
@@ -179,22 +184,13 @@ fn forcesAt(x: vec3<f32>, seconds: f32, a: ptr<function, vec3<f32>>, drag: ptr<f
     }
 }
 
-// The air's velocity at x, seconds after the plan's start, as the core's
-// AirAt: the pull of the forces that drag over their drag, 0 where none
-// reaches.
-fn airAt(x: vec3<f32>, seconds: f32) -> vec3<f32> {
-    var pull = vec3<f32>(0.0);
-    var drag = 0.0;
-    for (var n = 0u; n < params.forceHead.x; n++) {
-        let f = params.forces[n];
-        if (!forceDrags(f)) {
-            continue;
-        }
-        let weight = falloffAt(f, x);
-        if (weight > 0.0) {
-            forceAt(n, f, x, seconds, weight, &pull, &drag);
-        }
-    }
+fn forcesAt(x: vec3<f32>, seconds: f32, a: ptr<function, vec3<f32>>, drag: ptr<function, f32>) {
+    pullAt(x, seconds, false, a, drag);
+}
+
+// The air's velocity by its pull and drag, as the core's AirAt: 0 where no
+// force reaches.
+fn airOf(pull: vec3<f32>, drag: f32) -> vec3<f32> {
     var out = vec3<f32>(0.0);
     for (var k = 0u; drag > 0.0 && k < 3u; k++) {
         out[k] = quotient(pull[k], drag);

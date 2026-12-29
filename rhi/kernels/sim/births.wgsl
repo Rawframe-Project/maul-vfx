@@ -113,10 +113,10 @@ fn bornPlace(j: u32, withVelocity: bool, place: ptr<function, vec3<f32>>,
 }
 
 // Birth j of a rigid emitter, moved by the rest of its step's substeps, its
-// velocity held, as the core's. killRigidBirths alone calls it and keeps
-// what the later passes need (storeNewborn): a driver compiles a call in
-// its place, and a rigid substep is by far the most of a birth.
-fn bornRigid(j: u32) -> Birth {
+// velocity held, as the core's. killRigidBirths and killHullBirths alone call
+// it and keep what the later passes need (storeNewborn): a driver compiles a
+// call in its place, and a rigid substep is by far the most of a birth.
+fn bornRigid(j: u32, hulls: bool) -> Birth {
     var out = Birth();
     var p = vec3<f32>(0.0);
     var v = vec3<f32>(0.0);
@@ -124,7 +124,7 @@ fn bornRigid(j: u32) -> Birth {
     out.born = p;
     out.bornVelocity = v;
     var b = Body();
-    out.fate = rigidNewborn(j, p, v, &b);
+    out.fate = rigidNewborn(j, p, v, hulls, &b);
     out.place = b.moving.place;
     out.velocity = holdSpeed(b.moving.velocity);
     out.turning = b.moving.turning;
@@ -789,9 +789,19 @@ fn killCollidingBirths(@builtin(global_invocation_id) id: vec3<u32>) {
 // always runs (mvfxBirthsMayDie), and keeps each for the passes after it.
 @compute @workgroup_size(64, 1, 1)
 fn killRigidBirths(@builtin(global_invocation_id) id: vec3<u32>) {
-    for (var j = id.x; j < birthCount(); j += params.modes.z * 64u) {
+    killBodies(id.x, false);
+}
+
+// Kill births for bodies of a hull, as rigidHulls.
+@compute @workgroup_size(64, 1, 1)
+fn killHullBirths(@builtin(global_invocation_id) id: vec3<u32>) {
+    killBodies(id.x, true);
+}
+
+fn killBodies(first: u32, hulls: bool) {
+    for (var j = first; j < birthCount(); j += params.modes.z * 64u) {
         if (accepted[j] == 1u) {
-            let made = bornRigid(j);
+            let made = bornRigid(j, hulls);
             storeNewborn(j, made);
             markBirth(j, made);
         }

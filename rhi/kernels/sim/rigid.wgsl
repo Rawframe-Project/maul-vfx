@@ -416,7 +416,7 @@ fn rigidSpan(s: u32) -> vec2<u32> {
 // Substep: its start pose kept, it moved as a particle and an awake body
 // turned by its free flow, a sleeping one held, an awake one meeting the
 // world; its strike's fate.
-fn rigidSubstep(b: ptr<function, Body>, since: u32, ticks: u32) -> Fate {
+fn rigidSubstep(b: ptr<function, Body>, since: u32, ticks: u32, hulls: bool) -> Fate {
     let h = secondsOf(vec2<u32>(ticks, 0u));
     let x0 = (*b).moving.place;
     let q0 = (*b).moving.turning.orientation;
@@ -428,7 +428,7 @@ fn rigidSubstep(b: ptr<function, Body>, since: u32, ticks: u32) -> Fate {
     if (params.collisionHead.z == 0u) {
         return Fate();
     }
-    return meetWorld(b, x0, q0, h, since + ticks);
+    return meetWorld(b, x0, q0, h, since + ticks, hulls);
 }
 
 // A body that struck the world at a tick of the plan, as the core's
@@ -462,10 +462,11 @@ fn strikeBody(b: ptr<function, Body>, c: Contact, tick: u32) -> Fate {
 // symplectic Euler's, then the stabilizing, pressing, its velocities from
 // its pose's change, restitution and its strike, its first contact struck
 // faster than twice gravity's speed over the substep.
-fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick: u32) -> Fate {
+fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick: u32,
+             hulls: bool) -> Fate {
     let size = rigidSizeOf(*b);
     let m = (*b).moving;
-    gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size));
+    gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size), hulls);
     var fate = Fate();
     fate.capped = touching.capped;
     fate.searches = touching.searches;
@@ -530,9 +531,20 @@ fn rigidCounts(fate: Fate) -> u32 {
 // which offsets sums (MVFX_GPU_RIGID_CONTACTS_DROPPED).
 @compute @workgroup_size(64, 1, 1)
 fn rigid(@builtin(global_invocation_id) id: vec3<u32>) {
+    moveBodies(id.x, false);
+}
+
+// Rigid for bodies of a hull: its search and its faces are half of what a
+// driver compiles for them.
+@compute @workgroup_size(64, 1, 1)
+fn rigidHulls(@builtin(global_invocation_id) id: vec3<u32>) {
+    moveBodies(id.x, true);
+}
+
+fn moveBodies(first: u32, hulls: bool) {
     let c = params.counts.x;
     let live = counts[0];
-    for (var i = id.x; i < live; i += params.modes.z * 64u) {
+    for (var i = first; i < live; i += params.modes.z * 64u) {
         moved[params.words.alive * c + i] = 0u;
         if (source[params.words.alive * c + i] == LIVE_ENDED) {
             continue;
@@ -544,7 +556,7 @@ fn rigid(@builtin(global_invocation_id) id: vec3<u32>) {
         for (var s = 0u; s < params.rigid.y; s++) {
             let span = rigidSpan(s);
             if (span.y > 0u) {
-                joinFates(&fate, rigidSubstep(&b, span.x, span.y));
+                joinFates(&fate, rigidSubstep(&b, span.x, span.y, hulls));
             }
         }
         if (params.rigid.z != NONE) {
@@ -578,7 +590,8 @@ fn pastReach(size: vec3<f32>) -> bool {
     return !(rigidReach(size) * most <= MOST_HULL_REACH);
 }
 
-fn rigidNewborn(j: u32, place: vec3<f32>, velocity: vec3<f32>, b: ptr<function, Body>) -> Fate {
+fn rigidNewborn(j: u32, place: vec3<f32>, velocity: vec3<f32>, hulls: bool,
+                b: ptr<function, Body>) -> Fate {
     let b0 = birthWord(j, 0u);
     let b1 = birthWord(j, 1u);
     (*b).moving.place = place;
@@ -606,7 +619,7 @@ fn rigidNewborn(j: u32, place: vec3<f32>, velocity: vec3<f32>, b: ptr<function, 
         let since = max(span.x, b0.z);
         let to = span.x + span.y;
         if (to > since) {
-            joinFates(&fate, rigidSubstep(b, since, to - since));
+            joinFates(&fate, rigidSubstep(b, since, to - since, hulls));
         }
     }
     fate.killed = (*b).moving.killed;

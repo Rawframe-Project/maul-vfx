@@ -225,6 +225,10 @@ static const Kernel s_kernels[MVFX_KERNEL_COUNT] = {
     {mvfx_containerCoverCells, "coverSum"},
     {mvfx_containerCoverRead, "coverRead"},
     {mvfx_containerCoverMap, "coverMap"},
+    {mvfx_containerSim, "unitsColliding"},
+    {mvfx_containerSim, "rigidHulls"},
+    {mvfx_containerSim, "rigidPairStartHulls"},
+    {mvfx_containerSim, "killHullBirths"},
 };
 
 // How far a kernel's pipeline is: nobody asked for it, it waits for room

@@ -21,7 +21,7 @@
 // point's death.
 // The square root, the divisions in the projections and the damping's
 // exponential differ from the core's within their rounding.
-// inline: units
+// inline: units, unitsColliding
 
 // A family of constraints: from the point at (c + c0, r + r0) to that at
 // (c + c1, r + r1), in sets of the place's (byColumn) or the row's
@@ -223,10 +223,10 @@ fn setWordPair(buffer: u32, first: u32, i: u32, value: vec2<u32>) {
     setWordIn(buffer, (first + 1u) * c + i, value.y);
 }
 
-// Moves particle i over the substep as if it met nothing, and keeps its
-// flight in the other buffer: its start and velocity in their own words, its
+// Moves particle i over the substep by the pull at its start and the drag
+// its winds add as if it met nothing, and keeps its flight in the other buffer: its start and velocity in their own words, its
 // acceleration and drag in those of its birth and death.
-fn startSpan(i: u32, since: u32, ticks: u32) {
+fn startSpan(i: u32, since: u32, ticks: u32, a: vec3<f32>, wind: f32) {
     let c = params.counts.x;
     let w = params.words;
     let start = readVector(0u, i, w.place);
@@ -237,16 +237,17 @@ fn startSpan(i: u32, since: u32, ticks: u32) {
     if (w.drag != NONE) {
         scale = bitcast<f32>(wordIn(0u, w.drag * c + i));
     }
-    let flight = flightOf(start, readVector(0u, i, w.velocity), age, scale, since, seconds);
-    let a = flight.acceleration;
-    let f = factorsFor(flight.drag, seconds, false);
-    setVectorIn(0u, w.place, i, moveByModules(start, start + flight.velocity * f.y + a * f.z, age,
+    let velocity = limitSpeed(readVector(0u, i, w.velocity), age,
+                              factors(bitcast<f32>(params.turns.w), seconds).x);
+    let drag = dragOf(wind, scale);
+    let f = factorsFor(drag, seconds, false);
+    setVectorIn(0u, w.place, i, moveByModules(start, start + velocity * f.y + a * f.z, age,
                                               seconds));
-    setVectorIn(0u, w.velocity, i, flight.velocity * f.x + a * f.y);
+    setVectorIn(0u, w.velocity, i, velocity * f.x + a * f.y);
     setVectorIn(1u, w.place, i, start);
-    setVectorIn(1u, w.velocity, i, flight.velocity);
+    setVectorIn(1u, w.velocity, i, velocity);
     setWordPair(1u, w.birth, i, bitcast<vec2<u32>>(a.xy));
-    setWordPair(1u, w.death, i, vec2<u32>(bitcast<u32>(a.z), bitcast<u32>(flight.drag)));
+    setWordPair(1u, w.death, i, vec2<u32>(bitcast<u32>(a.z), bitcast<u32>(drag)));
 }
 
 // Meets particle i's way over the substep with the colliders: the life its
@@ -363,157 +364,6 @@ fn isHeld(q: u32) -> bool {
 
 fn pointWeight(i: u32, first: u32) -> f32 {
     return select(1.0, 0.0, isHeld(i - first));
-}
-
-// Whether the units are held to frames (the host's or a source's
-// particles'), each unit keeping one.
-fn isFramed() -> bool {
-    return params.unitPins.y >= ATTACH_HOST;
-}
-
-// Unit point i's stored frame (at its unit's first point): its origin and
-// its rotation.
-fn storedFrame(first: u32) -> array<vec4<f32>, 2> {
-    let c = params.counts.x;
-    var q = vec4<f32>(0.0);
-    for (var k = 0u; k < 4u; k++) {
-        q[k] = bitcast<f32>(source[(params.unitArrays.z + k) * c + first]);
-    }
-    return array<vec4<f32>, 2>(vec4<f32>(readVector(0u, first, params.unitArrays.y), 0.0), q);
-}
-
-// The host's frame f at the plan's end in the particles' space.
-fn hostFrame(f: u32) -> array<vec4<f32>, 2> {
-    let at = params.unitFrames.x + 2u * f;
-    return array<vec4<f32>, 2>(bitcast<vec4<f32>>(births[at]), bitcast<vec4<f32>>(births[at + 1u]));
-}
-
-// Word w of the source's particles copied after its step: its live
-// count, then its serials, places and orientations, an array of its
-// capacity each.
-fn copiedWord(w: u32) -> u32 {
-    let at = 4u * params.unitFrames.x + w;
-    return births[at >> 2u][at & 3u];
-}
-
-// The source's particle with a serial, or NONE, as the core's FindSource:
-// its live particles are in the order of their births, so their serials
-// ascend modulo 2^32 from the oldest's.
-fn findSource(serial: u32) -> u32 {
-    let count = copiedWord(0u);
-    if (count == 0u) {
-        return NONE;
-    }
-    let base = copiedWord(SOURCE_HEAD);
-    let wanted = serial - base;
-    var low = 0u;
-    var high = count;
-    while (low < high) {
-        let middle = low + (high - low) / 2u;
-        if (copiedWord(SOURCE_HEAD + middle) - base < wanted) {
-            low = middle + 1u;
-        } else {
-            high = middle;
-        }
-    }
-    return select(NONE, low, low < count && copiedWord(SOURCE_HEAD + low) == serial);
-}
-
-// The frame of the source's particle i, as the core's SourceFrame: its
-// place and, where its emitter stores one, its orientation. Each is made
-// apart and stored whole: NVIDIA's Vulkan driver drops the last two of
-// four components written in a loop into a vector of an array.
-fn sourceFrame(i: u32) -> array<vec4<f32>, 2> {
-    let c = params.unitFrames.y;
-    var place = vec4<f32>(0.0);
-    for (var k = 0u; k < 3u; k++) {
-        place[k] = bitcast<f32>(copiedWord(SOURCE_HEAD + (1u + k) * c + i));
-    }
-    var turn = vec4<f32>(0.0, 0.0, 0.0, 1.0);
-    for (var k = 0u; params.unitFrames.z != 0u && k < 4u; k++) {
-        turn[k] = bitcast<f32>(copiedWord(SOURCE_HEAD + (4u + k) * c + i));
-    }
-    return array<vec4<f32>, 2>(place, turn);
-}
-
-// A unit's frame's target at the plan's end, as the core's TargetOf: its
-// stored frame when held or let go; for the host's frames the one it
-// names, its stored frame when that is not set; for a source's particles
-// the frame of the one it names, and a unit whose particle is gone let go
-// (its flags marked), as the core's BeginAttachments. unitLetGo is set
-// here and not read back from the flags: with the calls in place NVIDIA's
-// Vulkan driver (617.14) gave that read the value from before the store.
-fn frameTarget(first: u32, stored: array<vec4<f32>, 2>) -> array<vec4<f32>, 2> {
-    let c = params.counts.x;
-    let flags = source[params.unitArrays.w * c + first];
-    let f = source[params.unitPins.z * c + first];
-    unitLetGo = flags & UNIT_LET_GO;
-    if ((flags & (UNIT_HELD | UNIT_LET_GO)) != 0u) {
-        return stored;
-    }
-    if (params.unitPins.y == ATTACH_PARTICLES) {
-        let i = findSource(f);
-        if (i == NONE) {
-            source[params.unitArrays.w * c + first] = flags | UNIT_LET_GO;
-            unitLetGo = UNIT_LET_GO;
-            return stored;
-        }
-        return sourceFrame(i);
-    }
-    if (f >= params.unitFrames.y) {
-        return stored;
-    }
-    return hostFrame(f);
-}
-
-// The unit's frame a share f of the way to its target, as the core's
-// EasedFrame: its origin linearly, its rotation by a normalized blend
-// along the shorter way. Each stored whole, as sourceFrame's.
-fn easedFrame(f: f32) -> array<vec4<f32>, 2> {
-    let start = unitFrom[1];
-    let to = unitTo[1];
-    let place = unitFrom[0] + (unitTo[0] - unitFrom[0]) * f;
-    let sign = select(1.0, -1.0, dot4(start, to) < 0.0);
-    var turn = start + (sign * to - start) * f;
-    let length = sqrt(dot4(turn, turn));
-    if (length > 0.0) {
-        turn = vec4<f32>(quotient(turn.x, length), quotient(turn.y, length),
-                         quotient(turn.z, length), quotient(turn.w, length));
-    }
-    return array<vec4<f32>, 2>(place, turn);
-}
-
-// A pinned point's place at a tick of the plan, as the core's
-// mvfxPinPlace: its anchor, held in the particles' space; for units held
-// to the instance, in its space mapped by the instance then; for units
-// held to frames, in the unit's frame eased that far.
-fn pinPlace(i: u32, tick: u32) -> vec3<f32> {
-    let anchor = readVector(0u, i, params.unitArrays.x);
-    if (isFramed()) {
-        let frame = easedFrame(planShare(tick));
-        return rotate(frame[1], anchor) + frame[0].xyz;
-    }
-    if (params.unitPins.y != ATTACH_INSTANCE) {
-        return anchor;
-    }
-    var origin = vec3<f32>(0.0);
-    var rotation = vec4<f32>(0.0, 0.0, 0.0, 1.0);
-    let scale = placeAt(tick, &origin, &rotation);
-    return origin + rotate(rotation, anchor * scale);
-}
-
-// Pins point i over a substep from a tick of the plan to another of h
-// seconds, as the core's Pin: at its place at the end, moving from its
-// place at the start.
-fn pinPoint(i: u32, since: u32, to: u32, h: f32) {
-    let before = pinPlace(i, since);
-    let after = pinPlace(i, to);
-    var v = vec3<f32>(0.0);
-    for (var k = 0u; k < 3u; k++) {
-        v[k] = quotient(after[k] - before[k], h);
-    }
-    setVector(params.words.place, i, after);
-    setVector(params.words.velocity, i, v);
 }
 
 // Point i's torn edges (1 across, 2 down), 0 for units that do not tear.
@@ -771,17 +621,43 @@ fn substepSpan(s: u32) -> vec2<u32> {
 
 // Substep s's first part over a unit from its first point: the air, each
 // point's move and its pin, the constraints.
-fn substepMove(first: u32, local: u32, s: u32, scale: f32) {
+fn substepMove(first: u32, local: u32, s: u32, scale: f32, collides: bool) {
     let span = substepSpan(s);
     let h = secondsOf(vec2<u32>(span.y, 0u));
-    if (params.unitAero.x != 0.0 || params.unitAero.y != 0.0) {
-        blowSheet(first, local, secondsOf(vec2<u32>(span.x, 0u)), h);
-    }
-    for (var q = local; q < unitPoints(); q += CHUNK) {
-        startSpan(first + q, span.x, span.y);
+    // The air on a sheet's triangles, then each point's move, in one loop, so
+    // that a driver compiles the forces once: they are the most of it.
+    let blown = params.unitAero.x != 0.0 || params.unitAero.y != 0.0;
+    let seconds = secondsOf(vec2<u32>(span.x, 0u));
+    for (var part = select(1u, 0u, blown); part < 2u; part++) {
+        let air = part == 0u;
+        for (var q = local; q < unitPoints(); q += CHUNK) {
+            let i = first + q;
+            var change = vec3<f32>(0.0);
+            for (var n = 0u; n < select(1u, 6u, air); n++) {
+                var triangle = Triangle();
+                if (air && !triangleAbout(first, q, n, &triangle)) {
+                    continue;
+                }
+                var pull = vec3<f32>(0.0);
+                var drag = 0.0;
+                pullAt(select(readVector(0u, i, params.words.place), triangle.middle, air), seconds,
+                       air, &pull, &drag);
+                if (air) {
+                    change += triangleChange(triangle, airOf(pull, drag), h);
+                } else {
+                    startSpan(i, span.x, span.y, pull, drag);
+                }
+            }
+            if (air) {
+                setVectorIn(1u, params.words.place, i, change);
+            }
+        }
+        if (air) {
+            takeAir(first, local);
+        }
     }
     storageBarrier();
-    if (params.collisionHead.z != 0u) {
+    if (collides && params.collisionHead.z != 0u) {
         for (var q = local; q < unitPoints(); q += CHUNK) {
             meetSpan(first + q, span.x, span.y);
         }
@@ -864,6 +740,18 @@ fn unitEnd(first: u32, local: u32) {
 @compute @workgroup_size(256, 1, 1)
 fn units(@builtin(local_invocation_index) local: u32,
          @builtin(workgroup_id) group: vec3<u32>) {
+    stepUnits(local, group.x, false);
+}
+
+// Units for an emitter whose points collide: what they may meet is half of
+// what a driver compiles for them.
+@compute @workgroup_size(256, 1, 1)
+fn unitsColliding(@builtin(local_invocation_index) local: u32,
+                  @builtin(workgroup_id) group: vec3<u32>) {
+    stepUnits(local, group.x, true);
+}
+
+fn stepUnits(local: u32, group: u32, collides: bool) {
     let c = params.counts.x;
     let points = unitPoints();
     if (local == 0u) {
@@ -882,7 +770,7 @@ fn units(@builtin(local_invocation_index) local: u32,
     // Rest lengths in the particles' space: a world-space emitter's scale
     // with its instance at the plan's end.
     let scale = select(1.0, params.toOrigin.w, params.start.w == 0u);
-    for (var u = group.x; u < live; u += params.units.w) {
+    for (var u = group; u < live; u += params.units.w) {
         let first = u * points;
         unitBegin(first, local);
         if (local == 0u && params.unitTears.x != NONE && phase != UNITS_REST && s == 0u) {
@@ -896,7 +784,7 @@ fn units(@builtin(local_invocation_index) local: u32,
                 continue;
             }
             if (phase != UNITS_REST) {
-                substepMove(first, local, k, scale);
+                substepMove(first, local, k, scale, collides);
             }
             if (phase != UNITS_MOVE) {
                 substepRest(first, local, k, scale);
@@ -907,18 +795,7 @@ fn units(@builtin(local_invocation_index) local: u32,
         }
     }
     if (ends) {
-        wholeBirths(group.x, local);
-    }
-}
-
-// Stores a unit's frame at its first point.
-fn storeFrame(first: u32, frame: array<vec4<f32>, 2>) {
-    let c = params.counts.x;
-    for (var k = 0u; k < 3u; k++) {
-        source[(params.unitArrays.y + k) * c + first] = bitcast<u32>(frame[0][k]);
-    }
-    for (var k = 0u; k < 4u; k++) {
-        source[(params.unitArrays.z + k) * c + first] = bitcast<u32>(frame[1][k]);
+        wholeBirths(group, local);
     }
 }
 

@@ -6,6 +6,7 @@
 // (rigid_pairs.wgsl), since a dispatch that holds a device for long resets
 // its driver.
 
+#include "kernel_needs.h"
 #include "kernels.h"
 #include "sim_state.h"
 
@@ -55,7 +56,8 @@ MVFX_NODISCARD static bool RecordPairs(mvfxGpuSim* sim, const Emitter* emitter, 
     uint32_t capacity = (uint32_t)emitter->capacity;
     const uint32_t root[4] = {0, substep, 0, 0};
     const uint32_t places[4] = {MVFX_RIGID_PLACES, substep, 0, 0};
-    return SetPart(sim, pass, mvfx_kernelRigidPairStart) && mvfxDispatchSim(sim, pass, 1, root) &&
+    mvfxKernel start = mvfxFormOf(&sim->views[emitter - sim->emitters], mvfx_kernelRigidPairStart);
+    return SetPart(sim, pass, start) && mvfxDispatchSim(sim, pass, 1, root) &&
            SetPart(sim, pass, mvfx_kernelRigidPairFind) &&
            DispatchBodies(sim, pass, MVFX_RIGID_COUNT, substep, capacity) &&
            mvfxDispatchSim(sim, pass, 1, places) &&
@@ -88,7 +90,9 @@ MVFX_NODISCARD static bool RecordCrowdPart(mvfxGpuSim* sim, const Emitter* emitt
                      : part == mvfx_kernelRigidPairPass ? MVFX_RIGID_PASS_ALL
                                                         : 0u;
     const uint32_t root[4] = {phase, (uint32_t)substep, 0u, (uint32_t)emitter->capacity};
-    return mvfxSetSimKernel(sim, emitter, pass, part) && mvfxDispatchSim(sim, pass, 1, root);
+    return mvfxSetSimKernel(sim, emitter, pass,
+                            mvfxFormOf(&sim->views[emitter - sim->emitters], part)) &&
+           mvfxDispatchSim(sim, pass, 1, root);
 }
 
 bool mvfxRecordSimCrowds(mvfxGpuSim* const* sims, Emitter* const* emitters, int32_t count,
@@ -122,7 +126,9 @@ bool mvfxRecordSimRigid(mvfxGpuSim* sim, const Emitter* emitter, uint32_t groups
         return mrhiPass_End(sim->device, pass) == mrhi_success && few;
     }
     bool recorded = mrhiPass_Begin(sim->device, pass) == mrhi_success &&
-                    mvfxSetSimKernel(sim, emitter, pass, mvfx_kernelRigidPairStart);
+                    mvfxSetSimKernel(sim, emitter, pass,
+                                     mvfxFormOf(&sim->views[emitter - sim->emitters],
+                                                mvfx_kernelRigidPairStart));
     uint32_t substeps = (uint32_t)sim->views[emitter - sim->emitters].rigid.substeps;
     for (uint32_t s = 0; recorded && s < substeps; ++s)
     {

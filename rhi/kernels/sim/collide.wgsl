@@ -423,27 +423,37 @@ const DEPTH_HALVINGS: u32 = 10u;
 fn firstMeeting(s: vec3<f32>, e: vec3<f32>, radius: f32, p: ptr<function, Projected>,
                 surface: ptr<function, vec3<f32>>) -> f32 {
     let n = depthSamples(s, e);
-    for (var i = 0u; i <= n; i++) {
-        var hi = f32(i) / f32(n);
-        if (!meetsDepth(s + hi * (e - s), radius, p, surface)) {
+    // The samples to the first that meets, then the halvings between it and
+    // the one before, in one loop, so that a driver compiles the test once.
+    var i = 0u;
+    var halvings = 0u;
+    var found = false;
+    var lo = 0.0;
+    var hi = 0.0;
+    while (i <= n && halvings <= DEPTH_HALVINGS) {
+        let at = select(f32(i) / f32(n), 0.5 * (lo + hi), found);
+        var q: Projected;
+        var place = vec3<f32>(0.0);
+        let meets = meetsDepth(s + at * (e - s), radius, &q, &place);
+        if (meets) {
+            hi = at;
+            *p = q;
+            *surface = place;
+        }
+        if (found) {
+            lo = select(at, lo, meets);
+        } else if (!meets) {
+            i += 1u;
             continue;
+        } else if (i == 0u) {
+            return hi;
+        } else {
+            lo = f32(i - 1u) / f32(n);
+            found = true;
         }
-        var lo = select(hi, f32(i - 1u) / f32(n), i > 0u);
-        for (var halving = 0u; halving < DEPTH_HALVINGS && i > 0u; halving++) {
-            let middle = 0.5 * (lo + hi);
-            var q: Projected;
-            var at = vec3<f32>(0.0);
-            if (meetsDepth(s + middle * (e - s), radius, &q, &at)) {
-                hi = middle;
-                *p = q;
-                *surface = at;
-            } else {
-                lo = middle;
-            }
-        }
-        return hi;
+        halvings += 1u;
     }
-    return -1.0;
+    return select(-1.0, hi, found);
 }
 
 // The segment's first meeting with the depth image: the surface grown by
