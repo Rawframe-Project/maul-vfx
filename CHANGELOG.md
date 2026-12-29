@@ -6,6 +6,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.28.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.0...v0.28.1) (2026-12-29)
+
+
+### Changed
+
+* **gpu:** compile colliding cloth and hulls apart from the rest ([#511](https://github.com/Rawframe-Project/maul-vfx/issues/511)) ([bf19c1c](https://github.com/Rawframe-Project/maul-vfx/commit/bf19c1c4a240bf767b6d88f307a75a14c5a3872f)), refs [#486](https://github.com/Rawframe-Project/maul-vfx/issues/486)
+
 ## [0.28.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.27.0...v0.28.0) (2026-12-29)
 
 **Every random number comes from a hash of the library's own.** Before, they
