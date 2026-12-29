@@ -70,7 +70,7 @@ The one internal header a public suite may include is `src/test_hooks.h`. Its fu
 | `changes` | Whether anything changed beyond documentation and, in a release pull request, the version lines; the build jobs skip when nothing did. | always |
 | `docs`, `zizmor` | The organization's documentation check, from the commit the workflow pins (its `docs-check` action), and zizmor over the workflows. | always |
 | `checks` | clang-format, the rules above (test hygiene over the library's build and the GPU part's), the generated files' checks, the documentation site's build, clang-tidy in a Release and a Debug tree, and both parts built at `-O0`, where no function may take a stack frame over 64 KB. | always |
-| `build` | One cell per CMake preset through the organization's `cpp.yml`, in its CI image on Linux: `linux-gcc-14`, `linux-arm64-gcc-14`, `linux-clang-20`, `linux-clang-20-asan` (each test up to three times on a pull request), `linux-clang-20-tsan`, `linux-shared`, `linux-rhi`, `macos-clang` and `windows-clang-cl`. | code changes |
+| `build` | One cell per CMake preset through the organization's `cpp.yml`, in its CI image on Linux: `linux-gcc-14`, `linux-arm64-gcc-14`, `linux-clang-20`, `linux-clang-20-asan` (each test up to three times on a pull request), `linux-clang-20-tsan`, `linux-shared`, `linux-rhi`, `macos-clang` and `windows-ninja`. | code changes |
 | `package` | The installed shared library used by `samples/minimal`, and the static library's size. | code changes |
 | `gcc-rhi` | The `linux-gcc-14-rhi` preset built, not run: the GPU part and its tests under GCC 14 with warnings as errors, since every cell that runs the GPU part is Clang and GCC warns where Clang does not. | code changes |
 | `msvc-headers` | The public headers under MSVC's `cl` as C17 and C++17 (`cmake/HeaderCheck`). | code changes |
@@ -79,6 +79,7 @@ The one internal header a public suite may include is `src/test_hooks.h`. Its fu
 | `fuzz` | Both fuzz targets, 30 seconds each on a pull request and 300 elsewhere; the fixtures written again by the library. | code changes |
 | `extended` | The GPU part's suites on lavapipe, `linux-rhi-lavapipe` and `linux-rhi-lavapipe-asan`, up to two hours. | nightly and by hand |
 | `windows-d3d12` | `rhi_kernels` on D3D12 (WARP), `windows-rhi-d3d12`, under the Agility SDK's debug layer. | nightly and by hand |
+| `windows-generator` | `windows-clang-cl`: the Windows cell through Visual Studio's generator, as users build, where `build` takes Ninja and the compiler cache. | nightly and by hand |
 
 `cpp.yml` restores ccache and the Mesa shader cache on every run and saves them only from `main`, so a pull request starts from `main`'s latest build. Each save on `main` is keyed by its commit, so main's last job, `prune-caches` (the organization's `cache-prune.yml`), deletes every entry a newer save of the same cache replaced; the 10 GB the repository has keep one entry per cache, and GitHub never evicts the fuzz corpus to make room for old builds. The shader cache is kept per CPU model, feature set and core count, since lavapipe keys its cache on them. A cell fails when a test is skipped or not run, and uploads its test logs when it fails.
 

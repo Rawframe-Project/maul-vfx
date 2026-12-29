@@ -116,8 +116,20 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "windows-ninja",
+      "displayName": "The clang-cl on PATH through Ninja, Release",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
       "name": "windows-clang-cl",
-      "displayName": "clang-cl, Release",
+      "displayName": "clang-cl through Visual Studio's generator, Release",
       "inherits": "base",
       "toolset": { "value": "ClangCL", "strategy": "set" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
@@ -146,6 +158,7 @@
     { "name": "linux-rhi-lavapipe-asan", "configurePreset": "linux-rhi-lavapipe-asan" },
     { "name": "web-emscripten", "configurePreset": "web-emscripten" },
     { "name": "macos-clang", "configurePreset": "macos-clang" },
+    { "name": "windows-ninja", "configurePreset": "windows-ninja" },
     { "name": "windows-clang-cl", "configurePreset": "windows-clang-cl", "configuration": "Release" },
     { "name": "windows-rhi-d3d12", "configurePreset": "windows-rhi-d3d12", "configuration": "Debug" }
   ],
@@ -210,6 +223,7 @@
       "description": "The registered tests under Node, the toolchain's emulator; the manual sweeps are built but not registered."
     },
     { "name": "macos-clang", "inherits": "base", "configurePreset": "macos-clang" },
+    { "name": "windows-ninja", "inherits": "base", "configurePreset": "windows-ninja" },
     {
       "name": "windows-clang-cl",
       "inherits": "base",

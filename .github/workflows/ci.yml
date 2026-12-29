@@ -167,7 +167,7 @@ jobs:
           - { preset: linux-shared }
           - { preset: linux-rhi }
           - { preset: macos-clang, runner: macos-15 }
-          - { preset: windows-clang-cl, runner: windows-2025 }
+          - { preset: windows-ninja, runner: windows-2025 }
     uses: Rawframe-Project/.github/.github/workflows/cpp.yml@00f704173ae565f693f25f7c7fcdf646c75d0cc4 # v0.0.81
     permissions:
       contents: read
@@ -443,11 +443,22 @@ jobs:
       setup: tools/ci_agility.sh
       timeout: 30
 
+  # The build job's Windows cell goes through Ninja and the compiler cache;
+  # this one through Visual Studio's generator, as users build.
+  windows-generator:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@00f704173ae565f693f25f7c7fcdf646c75d0cc4 # v0.0.81
+    permissions:
+      contents: read
+    with:
+      preset: windows-clang-cl
+      runner: windows-2025
+
   # Main's last job: deletes the cache entries of main a newer save
   # replaced (keys ending in a commit or a run id), so the 10 GB keep one
   # entry per cache and GitHub never evicts the fuzz corpus for old ccache.
   prune-caches:
-    needs: [build, fuzz, extended, windows-d3d12]
+    needs: [build, fuzz, extended, windows-d3d12, windows-generator]
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     uses: Rawframe-Project/.github/.github/workflows/cache-prune.yml@00f704173ae565f693f25f7c7fcdf646c75d0cc4 # v0.0.81
     permissions:
@@ -461,7 +472,7 @@ jobs:
   required:
     if: always()
     needs: [changes, docs, zizmor, checks, build, package, gcc-rhi, msvc-headers, msl, web-emscripten,
-            fuzz, extended, windows-d3d12, prune-caches]
+            fuzz, extended, windows-d3d12, windows-generator, prune-caches]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
