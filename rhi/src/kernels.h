@@ -270,6 +270,13 @@ typedef enum mvfxKernel
     mvfx_kernelCoverSum = 137,
     mvfx_kernelCoverRead = 138,
     mvfx_kernelCoverMap = 139,
+    // Units for an emitter whose points collide (sim.wgsl).
+    mvfx_kernelUnitsColliding = 140,
+    // Rigid, the start of bodies that meet and kill births, for bodies of a
+    // hull (sim.wgsl).
+    mvfx_kernelRigidHulls = 141,
+    mvfx_kernelRigidPairStartHulls = 142,
+    mvfx_kernelKillHullBirths = 143,
     MVFX_KERNEL_COUNT
 } mvfxKernel;
 

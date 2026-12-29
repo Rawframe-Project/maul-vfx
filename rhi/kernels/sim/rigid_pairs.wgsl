@@ -196,7 +196,7 @@ fn pairWait() {
 // pose kept, a body moved and an awake one turned, a sleeping one held, then
 // prepared (pairPrepare); again, a body woken by touch prepared anew at
 // the pose it was held at, as the core prepares the woken.
-fn pairStart(i: u32, since: u32, ticks: u32, again: bool) {
+fn pairStart(i: u32, since: u32, ticks: u32, again: bool, hulls: bool) {
     var b = loadBody(i);
     if (again && (blocks[infoAt(i) + 1u] & FLAG_WOKEN) == 0u) {
         return;
@@ -212,7 +212,7 @@ fn pairStart(i: u32, since: u32, ticks: u32, again: bool) {
     if (asleep) {
         holdSleeping(&b, x0, q0, h);
     }
-    pairPrepare(i, b, x0, q0, &fate);
+    pairPrepare(i, b, x0, q0, hulls, &fate);
     storeFate(i, fate);
     storeBody(i, b);
 }
@@ -221,13 +221,15 @@ fn pairStart(i: u32, since: u32, ticks: u32, again: bool) {
 // Prepare: an awake one meeting the world gathers its contacts; its solve
 // stored (a sleeping body immovable), with its reach and whether it
 // sleeps.
-fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, fate: ptr<function, Fate>) {
+fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, hulls: bool,
+               fate: ptr<function, Fate>) {
     let asleep = isAsleep(b);
     let size = rigidSizeOf(b);
     let m = b.moving;
     clearContacts();
     if (!asleep && params.collisionHead.z != 0u) {
-        gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size));
+        gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size),
+                       hulls);
         (*fate).capped += touching.capped;
         (*fate).searches += touching.searches;
     }
@@ -436,6 +438,16 @@ fn pairSeconds(span: vec2<u32>) -> vec2<f32> {
 // touch, and the grid of their predicted places.
 @compute @workgroup_size(256, 1, 1)
 fn rigidPairStart(@builtin(local_invocation_index) t: u32) {
+    startBodies(t, false);
+}
+
+// The start for bodies of a hull, as rigidHulls.
+@compute @workgroup_size(256, 1, 1)
+fn rigidPairStartHulls(@builtin(local_invocation_index) t: u32) {
+    startBodies(t, true);
+}
+
+fn startBodies(t: u32, hulls: bool) {
     let c = params.counts.x;
     let live = counts[0];
     if (root.substep == 0u) {
@@ -462,7 +474,7 @@ fn rigidPairStart(@builtin(local_invocation_index) t: u32) {
         }
         for (var i = t; i < live; i += PAIR_GROUP) {
             if (pairLive(i)) {
-                pairStart(i, span.x, span.y, round == 1u);
+                pairStart(i, span.x, span.y, round == 1u, hulls);
             }
         }
         pairWait();

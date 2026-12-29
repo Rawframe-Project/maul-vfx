@@ -24,8 +24,10 @@ mvfxResult mvfxAddKernelNeeds(const mvfxContext* context, mvfxEffectId effect,
 // The form of a kernel an emitter runs: update and those of the births
 // have one for particles that collide (updateColliding and the like), one
 // for rigid emitters' births (killRigidBirths and the like), and update one
-// for the particles a liquid gas carries (updateCarried); the kernel itself
-// for any other emitter, and for a kernel without forms.
+// for the particles a liquid gas carries (updateCarried); units have one for
+// points that collide (unitsColliding), and rigid, rigidPairStart and
+// killRigidBirths one for bodies of a hull (rigidHulls and the like); the kernel itself for
+// any other emitter, and for a kernel without forms.
 mvfxKernel mvfxFormOf(const mvfxEmitterView* view, mvfxKernel kernel);
 
 #endif

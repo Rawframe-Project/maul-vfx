@@ -380,6 +380,7 @@ var<workgroup> boxHigh: array<vec4<f32>, CHUNK>;
 
 // include: sim/beam.wgsl
 
+// include: sim/unit_frames.wgsl
 // include: sim/units.wgsl
 // include: sim/aero.wgsl
 
@@ -389,6 +390,7 @@ var<workgroup> boxHigh: array<vec4<f32>, CHUNK>;
 // include: sim/rigid_flow.wgsl
 
 // include: sim/rigid_contacts.wgsl
+// include: sim/rigid_samples.wgsl
 
 // include: sim/rigid_box.wgsl
 // include: sim/convex.wgsl

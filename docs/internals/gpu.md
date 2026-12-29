@@ -18,20 +18,23 @@ The containers are large (the step kernel is most of them) and cannot be rebuilt
 
 A float becomes an integer in a kernel only once its value is defined for a NaN. `u32()` and `i32()` clamp a finite value to the integer's range, but `min`, `max` and that clamp leave a NaN's result undefined, and a count or an index taken from it would be too. So a kernel holds a float the way the core's `fminf(fmaxf(v, low), high)` does, with a comparison that a NaN fails: `select(low, min(v, high), v >= low)`, which takes a NaN to `low` as C does. Or it rejects the value first with a comparison a NaN fails. A new conversion follows the same rule. Where floats become integers:
 
-- held this way: `span` in `water.wgsl`; the lattice places in `gas.wgsl` (`sampleRange`), `liquid_gas.wgsl`, `splat.wgsl` (the cell and the sample), `shared/forces.wgsl` and `shared/gas_sample.wgsl`; the curve and gradient reads in `shared/curve.wgsl`, `shared/record_fields.wgsl` and `sim/forces.wgsl` (a NaN reads the first sample); the sample counts in `sim/collide.wgsl`; a capsule's core spans in `sim/rigid_contacts.wgsl` (a NaN gives 8, as `fminf` does); a contact's tick in `sim/events.wgsl`; a particle's slice in `cover.wgsl`;
+- held this way: `span` in `water.wgsl`; the lattice places in `gas.wgsl` (`sampleRange`), `liquid_gas.wgsl`, `splat.wgsl` (the cell and the sample), `shared/forces.wgsl` and `shared/gas_sample.wgsl`; the curve and gradient reads in `shared/curve.wgsl`, `shared/record_fields.wgsl` and `sim/forces.wgsl` (a NaN reads the first sample); the sample counts in `sim/collide.wgsl`; a capsule's core spans in `sim/rigid_samples.wgsl` (a NaN gives 8, as `fminf` does); a contact's tick in `sim/events.wgsl`; a particle's slice in `cover.wgsl`;
 - rejected first: `corners` in `water_sample.wgsl`, the buckets in `surface_gas.wgsl`, `cellAt` in `liquid_gas.wgsl`, `locate` in `shared/grid_sample.wgsl`, the depth image's projection in `sim/collide.wgsl`, the unorm and snorm formats in `shared/formats.wgsl`, `cellOf` in `shared/cell_floor.wgsl`, `reaches` in `gas.wgsl` and the discs a cover takes (`coverDiscs` in `cover.wgsl`);
 - integers by construction: the solid ids stored as floats (`gas.wgsl`, `liquid_gas.wgsl`), the beam noise's cell (`sim/beam.wgsl`, a share of the beam times a validated frequency) and the point counts summed in `ribbon_records.wgsl`.
 
 A GPU object ([rhi/src/kernels.c](../../rhi/src/kernels.c)) creates the shaders and requests the pipelines from the device, a bounded number at a time: those of the effects a host asks for ([rhi/src/kernel_needs.c](../../rhi/src/kernel_needs.c) names an effect's kernels from its views), or all. A simulation is refused until its effect's are ready. Maul RHI answers each request later, but a native driver has built the pipeline by the time the request returns, on the calling thread, unless the host builds it on a thread of its own (`mvfxGpuDef.hostBuilds`: the object then only makes the pipelines and `mvfxGpu_TakeBuild` hands them out); a browser builds it on its own.
 
-**Forms.** A driver compiles every call in its place, so what a kernel may run costs its compile time, whether an emitter runs it or not. Four kernels therefore have three forms each, and no other kernel has any:
+**Forms.** A driver compiles every call in its place, so what a kernel may run costs its compile time, whether an emitter runs it or not. Seven kernels therefore have forms, and no other kernel has any:
 
 | Kernel | Plain | Colliding | Own |
 |---|---|---|---|
 | Update | `update` | `updateColliding` | `updateCarried`, a liquid gas's particles |
-| Kill births | `killBirths` | `killCollidingBirths` | `killRigidBirths` |
+| Kill births | `killBirths` | `killCollidingBirths` | `killRigidBirths`; `killHullBirths`, bodies of a hull |
 | Scatter births | `scatterBirths` | `scatterCollidingBirths` | `scatterRigidBirths` |
 | Event write | `eventWrite` | `eventCollidingWrite` | `eventRigidWrite` |
+| Units | `units` | `unitsColliding` | |
+| Rigid bodies | `rigid` | | `rigidHulls`, bodies of a hull |
+| Start of bodies that meet | `rigidPairStart` | | `rigidPairStartHulls`, bodies of a hull |
 
 `mvfxFormOf` ([rhi/src/kernel_needs.c](../../rhi/src/kernel_needs.c)) alone chooses, for an effect's needs and for the pass alike, and only by what an effect's def fixes, never by an instance or a step. An emitter runs one form of each, so only an effect that mixes kinds of emitters needs more pipelines than there are kernels to run. A new form needs a measured gain in the first start of the effects that do not run what it leaves out, since each one is another entry to compile, store and test.
 

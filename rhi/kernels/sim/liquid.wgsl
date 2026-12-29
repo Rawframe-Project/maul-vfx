@@ -20,7 +20,11 @@ fn liquidMove(@builtin(global_invocation_id) id: vec3<u32>) {
     let span = ticks * (root.substep + 1u) / substeps - since;
     for (var i = id.x; i < live; i += params.modes.z * 64u) {
         if (!liquidEnded(i)) {
-            startSpan(i, since, span);
+            var pull = vec3<f32>(0.0);
+            var drag = 0.0;
+            forcesAt(readVector(0u, i, params.words.place), secondsOf(vec2<u32>(since, 0u)), &pull,
+                     &drag);
+            startSpan(i, since, span, pull, drag);
         }
     }
     storageBarrier();
