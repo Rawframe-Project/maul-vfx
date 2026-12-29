@@ -304,7 +304,8 @@ static void ValuesOf(const mvfxCompiledEmitter* e, mvfxEmitterView* viewOut)
         viewOut->unitRests[k] = e->unitRests[k];
     }
     viewOut->rigid = e->rigid;
-    viewOut->cover = (mvfxCoverCoupling){.covers = e->covers, .opacity = e->coverOpacity};
+    viewOut->cover = (mvfxCoverCoupling){
+        .covers = e->covers, .readOnly = e->coversRead, .opacity = e->coverOpacity};
     HullOf(e->hull, viewOut);
     viewOut->ribbon = (mvfxRibbonView){
         .ids = e->ribbonIds,

@@ -359,6 +359,8 @@ static void CompareCovers(Gpu* gpu, mvfxGpu* kernels, bool split)
     emitters[3].liquid.solver = mvfx_liquidGrid;
     emitters[3].liquid.gas = 0;
     emitters[3].liquid.spacing = 0.05f;
+    // The second hides nothing of the sky's light.
+    emitters[1].cover.readOnly = 4;
     // Two along the sun, one of them on at a time, and the sky's.
     mvfxCoverDef covers[3] = {mvfxDefaultCoverDef(), mvfxDefaultCoverDef(), mvfxDefaultCoverDef()};
     covers[0].directionParameter = 0;

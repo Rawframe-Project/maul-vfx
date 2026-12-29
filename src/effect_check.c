@@ -859,11 +859,15 @@ static mvfxResult CheckFields(const mvfxFieldPath* root, const mvfxEffectDef* de
 static mvfxResult CheckCover(const mvfxFieldPath* at, const mvfxEmitterDef* def, int32_t coverCount)
 {
     const mvfxCoverCoupling* cover = &def->cover;
+    mvfxFieldPath in = mvfxFieldIn(at, MVFX_TAG_EMITTER_DEF_COVER, -1);
+    if ((cover->readOnly & ~cover->covers) != 0u)
+    {
+        return mvfxRefuseField(&in, MVFX_TAG_COVER_COUPLING_READ_ONLY, mvfx_errorInvalid);
+    }
     if (cover->covers == 0)
     {
         return mvfx_success;
     }
-    mvfxFieldPath in = mvfxFieldIn(at, MVFX_TAG_EMITTER_DEF_COVER, -1);
     bool alone = def->unit.kind == mvfx_unitParticle && !def->rigid.enable && !def->beam.enable &&
                  def->ribbon.ids == mvfx_ribbonNone;
     bool known = cover->covers >> (uint32_t)coverCount == 0;

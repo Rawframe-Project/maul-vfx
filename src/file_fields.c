@@ -629,9 +629,10 @@ static const mvfxFileType s_mvfxCustomAttribute =
 static const mvfxFileField s_fields_mvfxCoverCoupling[] = {
     {3, offsetof(mvfxCoverCoupling, opacity), mvfx_fieldF32, 0, 1, nullptr, 0, 0, "opacity"},
     {4, offsetof(mvfxCoverCoupling, covers), mvfx_fieldU32, 0, 1, nullptr, 0, 0, "covers"},
+    {5, offsetof(mvfxCoverCoupling, readOnly), mvfx_fieldU32, 0, 1, nullptr, 0, 0, "readOnly"},
 };
 static const mvfxFileType s_mvfxCoverCoupling =
-    MVFX_FILE_TYPE(mvfxCoverCoupling, 2, MVFX_FILE_NO_DEFAULT);
+    MVFX_FILE_TYPE(mvfxCoverCoupling, 3, MVFX_FILE_NO_DEFAULT);
 
 static const mvfxFileField s_fields_mvfxEmitterDef[] = {
     {0, offsetof(mvfxEmitterDef, cookie), mvfx_fieldCookie, 0, 1, nullptr, MVFX_EMITTER_DEF_COOKIE,
