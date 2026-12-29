@@ -6,6 +6,23 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.28.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.27.0...v0.28.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gpu:** the GPU part builds with Maul RHI 0.52.0, which refuses every shader container cooked before it with `mrhi_errorVersion`. Every program that uses the GPU part cooks its own containers again with that release's tools, those in a cache on a player's disk included. This library's kernels come cooked. A program that brings Maul RHI itself also installs 0.52.0 and compiles against it again.
+* **math:** every random draw changes, on the CPU path and the GPU part, since the hash behind it is the library's own now. Effects look the same on the whole, but the same seed gives other particles, other noise and other words of `mvfxDrawModuleRandom`. Take recorded states and hashes anew, and choose seeds again that were picked by eye. A program that steps an effect on two machines needs the same version on both.
+
+### Added
+
+* **math:** draw random numbers with a hash of our own ([#505](https://github.com/Rawframe-Project/maul-vfx/issues/505)) ([7cc5233](https://github.com/Rawframe-Project/maul-vfx/commit/7cc52334d7b0550f097505bf788afda87ce6e4c4)), refs [#497](https://github.com/Rawframe-Project/maul-vfx/issues/497)
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.52.0 ([#507](https://github.com/Rawframe-Project/maul-vfx/issues/507)) ([6f48656](https://github.com/Rawframe-Project/maul-vfx/commit/6f486566ec3bb392a6054267e8163fc083f8d7aa))
+
 ## [0.27.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.26.0...v0.27.0) (2026-12-28)
 
 **A bounce reaches the same height at every frame rate.** Dropped from 1 m at
