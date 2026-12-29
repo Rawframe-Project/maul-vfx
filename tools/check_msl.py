@@ -11,7 +11,7 @@
 # macOS; this needs no device, only Xcode, and runs in CI on a macOS
 # runner (docs/operations/kernels.md, "What CI checks").
 #
-# A container (format 4) is "MRSC", its version, its size and a SHA-256,
+# A container (format 6) is "MRSC", its version, its size and a SHA-256,
 # then its section count and a table of sections (kind, offset, length).
 # Section 11 is the Metal map: a head of 8 bytes, then a record of 16
 # bytes per entry (the offset and length of its MSL in section 12), in the
@@ -29,7 +29,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDERS = (os.path.join(ROOT, "rhi", "kernels"), os.path.join(ROOT, "test", "kernels"))
-VERSION = 4
+VERSION = 6
 METAL_MAP = 11
 METAL_SOURCE = 12
 
