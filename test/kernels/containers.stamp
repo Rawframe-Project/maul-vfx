@@ -2,7 +2,7 @@
 # release whose tools cooked these containers, the flags its DXC
 # compiles passed, the pass run on naga's SPIR-V and each
 # container's SHA-256.
-maul-rhi 0.52.0
+maul-rhi 0.52.1
 dxc-flags -Gis -Qstrip_reflect -Qstrip_debug
 spirv-pass no-contraction,exact:8c48972ce2bb5496,layouts,inline
 container depth_fill f23078ee87ee2a62125546128fb91dc7d56e0f693eeb24b5a1a443f006a96354
