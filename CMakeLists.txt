@@ -297,7 +297,7 @@ if(MAUL_VFX_BUILD_TESTS)
     maul_add_test(hull)
     maul_add_test(convex)
     maul_add_test(rigid_hull)
-    maul_add_test(rigid_sleep)
+    maul_add_test(rigid_sleep WHITEBOX)
     maul_add_test(steering)
     maul_add_test(trail)
     maul_add_test(tube)
@@ -316,7 +316,8 @@ if(MAUL_VFX_BUILD_TESTS)
     # The suites that use the tests' hooks.
     if(NOT MAUL_VFX_BUILD_SHARED)
         foreach(suite attach gas gas_couple gas_forces gas_liquid gas_pressure gas_read gas_solid
-                emitter_step golden plan rigid_pair surface_mesh tear water_couple water_shallow)
+                emitter_step golden plan rigid_pair rigid_sleep surface_mesh tear water_couple
+                water_shallow)
             target_link_libraries(test_${suite} PRIVATE maul-vfx-test-hooks)
         endforeach()
         # Where the twins are built at all: not on the web or Windows.

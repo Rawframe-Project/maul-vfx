@@ -62,6 +62,13 @@ int32_t mvfxTestRigidPairs(const mvfxContext* context, mvfxInstanceId instance, 
     return state->rigidPairCount;
 }
 
+uint64_t mvfxTestRigidExamined(const mvfxContext* context, mvfxInstanceId instance, int32_t emitter)
+{
+    const mvfxInstance* live = mvfxContextInstance(context, instance);
+    bool known = live != nullptr && emitter >= 0 && emitter < live->effect->emitterCount;
+    return known ? live->emitters[emitter].rigidExamined : 0u;
+}
+
 // A live instance's gas state, or NULL.
 static mvfxGasState* GasOf(const mvfxContext* context, mvfxInstanceId instance, int32_t gas,
                            const mvfxCompiledGas** compiledOut)

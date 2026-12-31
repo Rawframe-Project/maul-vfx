@@ -55,9 +55,7 @@ void mvfxHoldSleeping(const mvfxRigidSolve* s, int32_t first, int32_t end)
     }
 }
 
-// Union-find by path halving, the lower index the root: the same islands
-// whatever order the pairs join in.
-static int32_t Root(int32_t* parent, int32_t i)
+int32_t mvfxIslandRoot(int32_t* parent, int32_t i)
 {
     while (parent[i] != i)
     {
@@ -67,10 +65,12 @@ static int32_t Root(int32_t* parent, int32_t i)
     return i;
 }
 
+// Joins two islands, the lower index the root: the same islands whatever
+// order the pairs join in.
 static void Join(int32_t* parent, int32_t a, int32_t b)
 {
-    int32_t ra = Root(parent, a);
-    int32_t rb = Root(parent, b);
+    int32_t ra = mvfxIslandRoot(parent, a);
+    int32_t rb = mvfxIslandRoot(parent, b);
     if (ra < rb)
     {
         parent[rb] = ra;
@@ -115,7 +115,7 @@ static void Islands(const mvfxRigidSolve* s, int32_t count, int32_t* island)
     }
     for (int32_t i = 0; i < count; ++i)
     {
-        island[i] = Root(island, i);
+        island[i] = mvfxIslandRoot(island, i);
     }
     for (int32_t i = 0; i < count; ++i)
     {

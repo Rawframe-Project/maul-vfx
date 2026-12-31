@@ -184,11 +184,12 @@ typedef struct Levels
 } Levels;
 
 // Whether a pair is wanted: not two sleeping bodies, which stay as they
-// lie; waking, only an awake body with a sleeping one.
+// lie; waking, any with a sleeping one.
 MVFX_NODISCARD static bool Wanted(const mvfxRigidSolve* s, int32_t a, int32_t b, bool waking)
 {
-    bool asleep = mvfxBodyAsleep(s, a);
-    return waking ? asleep != mvfxBodyAsleep(s, b) : !asleep || !mvfxBodyAsleep(s, b);
+    bool first = mvfxBodyAsleep(s, a);
+    bool second = mvfxBodyAsleep(s, b);
+    return waking ? first || second : !first || !second;
 }
 
 // The first of a grid's entries from `from` to `end` (ascending bodies)
@@ -367,6 +368,34 @@ void mvfxFindBodyPairs(const mvfxRigidSolve* s, int32_t count)
     mvfxColourBodyPairs(state, count);
 }
 
+// Whether an awake body reaches a sleeper.
+MVFX_NODISCARD static bool ReachesSleeper(const mvfxRigidSolve* s, int32_t count,
+                                          const Levels* levels)
+{
+    const int32_t* candidates = s->instance->emitters[s->emitter].rigidCandidates;
+    bool reaches = false;
+    for (int32_t a = 0; a < count && !reaches; ++a)
+    {
+        bool capped = false;
+        int32_t found = CandidatesOf(s, a, levels, true, &capped);
+        for (int32_t c = 0; c < found && !reaches; ++c)
+        {
+            reaches = mvfxBodyAsleep(s, a) != mvfxBodyAsleep(s, candidates[c]);
+        }
+    }
+    return reaches;
+}
+
+// Joins the islands of bodies a and b under an awake root where either has
+// one, so an island with an awake body always has such a root.
+static void JoinWaking(const mvfxRigidSolve* s, int32_t* island, int32_t a, int32_t b)
+{
+    int32_t rootA = mvfxIslandRoot(island, a);
+    int32_t rootB = mvfxIslandRoot(island, b);
+    bool keeps = !mvfxBodyAsleep(s, rootA);
+    island[keeps ? rootB : rootA] = keeps ? rootA : rootB;
+}
+
 bool mvfxWakeTouching(const mvfxRigidSolve* s, int32_t count)
 {
     int32_t asleep = 0;
@@ -380,32 +409,39 @@ bool mvfxWakeTouching(const mvfxRigidSolve* s, int32_t count)
     }
     mvfxEmitterState* state = &s->instance->emitters[s->emitter];
     Levels levels = BuildLevels(s, count);
-    // Sweeps until one wakes none: a body woken in a sweep wakes the
-    // sleepers it meets later in it and in the next, so a whole pile
-    // wakes whatever its bodies' order.
-    bool woke = false;
-    for (bool sweep = true; sweep;)
+    // Most substeps wake none, and end here at the price of the search.
+    if (!ReachesSleeper(s, count, &levels))
     {
-        sweep = false;
-        for (int32_t a = 0; a < count; ++a)
+        return false;
+    }
+    // A sleeper wakes when an awake body reaches it through sleepers, so
+    // the bodies that reach each other are joined into islands, and one with
+    // an awake body wakes whole: one search a body more, however long the
+    // row of sleepers and whatever its order.
+    int32_t* island = state->rigidIslands;
+    for (int32_t i = 0; i < count; ++i)
+    {
+        island[i] = i;
+    }
+    for (int32_t a = 0; a < count; ++a)
+    {
+        bool capped = false;
+        int32_t found = CandidatesOf(s, a, &levels, true, &capped);
+        for (int32_t c = 0; c < found; ++c)
         {
-            bool capped = false;
-            int32_t found = CandidatesOf(s, a, &levels, true, &capped);
-            for (int32_t c = 0; c < found; ++c)
-            {
-                int32_t b = state->rigidCandidates[c];
-                int32_t sleeper = mvfxBodyAsleep(s, a) ? a : b;
-                // A sleeper met by a body woken earlier in this sweep is
-                // no longer one.
-                if (mvfxBodyAsleep(s, sleeper))
-                {
-                    s->sleep[sleeper] = 0.0f;
-                    s->flags[sleeper] |= MVFX_RIGID_WOKEN;
-                    sweep = true;
-                }
-            }
+            JoinWaking(s, island, a, state->rigidCandidates[c]);
         }
-        woke = woke || sweep;
+    }
+    bool woke = false;
+    for (int32_t i = 0; i < count; ++i)
+    {
+        // An asleep root's island has no awake body, so it stays asleep.
+        if (mvfxBodyAsleep(s, i) && !mvfxBodyAsleep(s, mvfxIslandRoot(island, i)))
+        {
+            s->sleep[i] = 0.0f;
+            s->flags[i] |= MVFX_RIGID_WOKEN;
+            woke = true;
+        }
     }
     return woke;
 }
