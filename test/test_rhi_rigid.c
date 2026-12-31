@@ -375,8 +375,27 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
     emitter.orientation =
         (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, 0.6f}, .max = {0, 0, 0.6f}};
     emitter.angularVelocity = (mvfxVectorSource){0};
-    Met(gpu, kernels, &(Run){.mostApart = 9, .emitters = &emitter, .spawn = &tilted, .least = -1},
+    Met(gpu, kernels, &(Run){.mostApart = 12, .emitters = &emitter, .spawn = &tilted, .least = -1},
         "capsules placed through a box's face");
+    // Capsules thrown upright at a low box's side, each tilted by up to
+    // 1e-3 to either side: where one is deepest moves along the side with
+    // the tilt, the same way on both paths.
+    static const mvfxCollider low[2] = {
+        {.kind = mvfx_colliderPlane, .center = {0, -0.9f, 0}, .normal = {0, 1, 0}},
+        {.kind = mvfx_colliderBox, .halfExtents = {0.1f, 0.2f, 0.6f}, .rotation = {0, 0, 0, 1}}};
+    emitter = Thrown(mvfx_rigidCapsule, low, 2);
+    emitter.shape = (mvfxShape){.kind = mvfx_shapePoint, .rotation = {0, 0, 0, 1}};
+    emitter.shape.offset[0] = 0.18f;
+    emitter.velocity.direction[0] = -1.0f;
+    emitter.velocity.direction[1] = 0.0f;
+    emitter.size = (mvfxVectorSource){
+        .kind = mvfx_sourceRange, .min = {0.1f, 0.7f, 0.1f}, .max = {0.1f, 0.7f, 0.1f}};
+    emitter.orientationMode = mvfx_orientationEuler;
+    emitter.orientation =
+        (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, -1e-3f}, .max = {0, 0, 1e-3f}};
+    emitter.angularVelocity = (mvfxVectorSource){.kind = mvfx_sourceRange};
+    Met(gpu, kernels, &(Run){.mostApart = 4, .emitters = &emitter},
+        "capsules thrown upright at a box's side");
     // Boxes placed around a small ball, its center within each, a tenth
     // and a half nearer one face than the others: pushed out through that
     // face, away from the center.

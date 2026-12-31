@@ -625,6 +625,25 @@ static void TestBalance(void)
     CHECK(fabsf(spin[0]) <= 1e-7f && fabsf(spin[1] + 1.0234f) <= 1e-3f, "a capsule across an edge");
 }
 
+static void TestUpright(void)
+{
+    // A capsule upright beside a low box, its ends over and under it,
+    // pressed to its side: it is held where the side ends and in the middle
+    // between, and does not turn.
+    static const float origin[3] = {0, 0, 0};
+    mvfxEmitterDef emitter = Rigid(mvfx_rigidCapsule, 0.3f, 2.3f, 0.3f);
+    emitter.motion.gravity[0] = -9.81f;
+    emitter.motion.gravity[1] = 0.0f;
+    s_colliders[0] = Box(0.2f, 0.7f, 1, origin, 2, 0.0f);
+    static const double place[3] = {0.36, 0, 0};
+    static const float still[3] = {0, 0, 0};
+    Open(&emitter, place, still);
+    Steps(60);
+    CHECK(fabsf(X(0) - 0.35f) <= 1e-3f && fabsf(W(2)) <= 1e-4f && Speed() <= 1e-3f,
+          "a capsule pressed upright to a box's side");
+    mvfxDestroyContext(s_scene.context);
+}
+
 static void TestInsideBoxes(void)
 {
     // A box thrown about inside a box of 3 by 2 by 2 turned about z,
@@ -2267,6 +2286,7 @@ int main(void)
     TestEdges();
     TestBeam();
     TestBalance();
+    TestUpright();
     TestInsideBoxes();
     TestGrids();
     TestSceneQueries();

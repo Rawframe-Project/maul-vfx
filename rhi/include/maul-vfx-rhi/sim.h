@@ -122,10 +122,9 @@ extern "C"
     // clear of a surface are the CPU path's. A rigid body's friction holds
     // or lets go, and its strikes bounce or not, by its contacts' loads and
     // speeds, which its masses (binary32 here, binary64 on the CPU path)
-    // part by their rounding, and a capsule lying flat on a box's face
-    // meets it at a deepest point anywhere along it: a body touching a
-    // surface may take the other on one path, and with it its velocities,
-    // its strike's event and the life the strike takes. A contact's tick is
+    // part by their rounding: a body touching a surface may take the other
+    // on one path, and with it its velocities, its strike's event and the
+    // life the strike takes. A contact's tick is
     // found from its share of the move in binary32, within a thousandth of
     // a step of the CPU path's: births a spawner gives for a contact whose
     // tick differs may differ in count and values, those for every other
