@@ -374,11 +374,12 @@ jobs:
         if: github.event_name == 'schedule'
         # Through tools/fuzz_target.sh --merge: a merge reruns every input,
         # so the script keeps its log on the runner, and it fails when the
-        # merge met a finding, so that corpus is not saved.
+        # merge met a finding, so that corpus is not saved. --set-cover keeps
+        # the fewest inputs, since each costs every later night its time.
         run: |
           rm -rf out/fuzz-reports out/merged
           for name in fuzz_file fuzz_step; do
-            tools/fuzz_target.sh --merge "out/fuzz/$name" "out/merged/$name" "out/corpus/$name" ||
+            tools/fuzz_target.sh --merge --set-cover "out/fuzz/$name" "out/merged/$name" "out/corpus/$name" ||
               { status=$?; cat "out/fuzz-reports/$name.txt" 2>/dev/null || true; exit "$status"; }
             rm -rf "out/corpus/$name"
             mv "out/merged/$name" "out/corpus/$name"
