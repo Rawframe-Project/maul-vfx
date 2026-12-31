@@ -11,6 +11,7 @@
 #include "event.h"
 #include "force.h"
 #include "gas_api.h"
+#include "hold_speed.h"
 #include "kill.h"
 #include "rigid_wake.h"
 #include "space.h"
@@ -200,29 +201,6 @@ typedef struct Range
     bool holds;
     float fastest;
 } Range;
-
-void mvfxHoldSpeed(float* const v[3], int32_t i, float fastest)
-{
-    // Over its largest component, so no square overflows; a NaN or an
-    // infinity makes the length NaN, and the velocity is left.
-    double u[3] = {(double)v[0][i], (double)v[1][i], (double)v[2][i]};
-    double most = fmax(fabs(u[0]), fmax(fabs(u[1]), fabs(u[2])));
-    if (!(most > 0.0))
-    {
-        return;
-    }
-    double length = sqrt((u[0] / most) * (u[0] / most) + (u[1] / most) * (u[1] / most) +
-                         (u[2] / most) * (u[2] / most));
-    if (!(most * length > (double)fastest))
-    {
-        return;
-    }
-    double scale = (double)fastest / (most * length);
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        v[k][i] = (float)(u[k] * scale);
-    }
-}
 
 // Holds particle i's speed where the range holds it.
 static void HoldSpeed(const Range* r, int32_t i)
@@ -516,7 +494,8 @@ static void MovePlain(const Range* r, int32_t first, int32_t end, bool holds)
             v[i] = v0 * f.decay + carry;
         }
     }
-    for (int32_t i = first; holds && i < end; ++i)
+    bool fast = holds && r->holds && mvfxMayBeFast(r->v, first, end, r->fastest);
+    for (int32_t i = first; fast && i < end; ++i)
     {
         HoldSpeed(r, i);
     }
@@ -534,19 +513,7 @@ static void ReachOf(const Range* r, const float starts[3][PLAIN_RUN], int32_t at
     float hi[3];
     for (int32_t k = 0; k < 3; ++k)
     {
-        lo[k] = INFINITY;
-        hi[k] = -INFINITY;
-        for (int32_t i = at; i < stop; ++i)
-        {
-            // Comparisons, which vectorize; a NaN place is left out, its
-            // segment meeting nothing.
-            float a = starts[k][i - at];
-            float b = r->p[k][i];
-            lo[k] = a < lo[k] ? a : lo[k];
-            lo[k] = b < lo[k] ? b : lo[k];
-            hi[k] = a > hi[k] ? a : hi[k];
-            hi[k] = b > hi[k] ? b : hi[k];
-        }
+        mvfxSpanSegments(starts[k], r->p[k] + at, stop - at, &lo[k], &hi[k]);
     }
     const mvfxEmitterState* state = &r->instance->emitters[r->emitter];
     reach->count = mvfxReachable(state->colliders, state->colliderCount, lo, hi, reach->colliders);
@@ -655,6 +622,20 @@ static void MoveLying(const Range* r, const float starts[3][PLAIN_RUN],
     }
 }
 
+// Holds the speeds of a run's particles without a mark, which meet nothing
+// more.
+static void HoldClear(const Range* r, int32_t at, int32_t stop, const uint8_t marks[PLAIN_RUN])
+{
+    bool fast = r->holds && mvfxMayBeFast(r->v, at, stop, r->fastest);
+    for (int32_t i = at; fast && i < stop; ++i)
+    {
+        if (marks[i - at] == 0)
+        {
+            HoldSpeed(r, i);
+        }
+    }
+}
+
 // MovePlain a run at a time, then each particle's contacts from where it
 // started, as MoveParticle makes them: its kill mark set where one kills.
 // Each run's segments are tested against its colliders together first,
@@ -678,22 +659,27 @@ static void MovePlainColliding(const Range* r, int32_t first, int32_t end)
         MovePlain(r, at, stop, false);
         Reach reach;
         ReachOf(r, starts, at, stop, &reach);
-        uint8_t marks[PLAIN_RUN];
+        uint8_t marks[PLAIN_RUN] = {0};
         bool lanes = HasNoOwnColliders(r);
+        if (lanes && reach.count == 0)
+        {
+            HoldClear(r, at, stop, marks);
+            continue;
+        }
         if (lanes)
         {
             const float* const from[3] = {starts[0], starts[1], starts[2]};
             const float* const to[3] = {r->p[0] + at, r->p[1] + at, r->p[2] + at};
             mvfxMayMeet(reach.colliders, reach.count, from, to, stop - at, marks);
             MoveLying(r, starts, speeds, at, stop - at, &reach, marks);
+            HoldClear(r, at, stop, marks);
         }
         for (int32_t i = at; i < stop; ++i)
         {
             // A segment no collider may meet has no contact, and one that
-            // lies is moved: its particle is as it was left.
+            // lies is moved: its particle is as it was left, its speed held.
             if (lanes && marks[i - at] == 0)
             {
-                HoldSpeed(r, i);
                 continue;
             }
             const float start[3] = {starts[0][i - at], starts[1][i - at], starts[2][i - at]};

@@ -26,20 +26,20 @@ The targets: at most Effekseer's instructions, and at most twice the plain loop'
 
 | Scene | Maul VFX | Effekseer | Plain loop | Against Effekseer | Against the plain loop |
 |---|---|---|---|---|---|
-| Update | 111.8 (5.7 ns) | 1,293.5 (168.1 ns) | 46.9 (2.3 ns) | met: 0.09 of its instructions | not met: 2.4 times ([#364](https://github.com/Rawframe-Project/maul-vfx/issues/364)) |
-| Update and records | 491.2 (20.9 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.27 | not met: 2.1 times ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
-| Ground collision, update and records | 717.3 (30.9 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.34 | not met: 3.1 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
+| Update | 63.2 (3.4 ns) | 1,293.5 (168.1 ns) | 46.9 (2.3 ns) | met: 0.05 of its instructions | met: 1.3 times |
+| Update and records | 451.6 (22.0 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.25 | met: 1.96 times |
+| Ground collision, update and records | 622.7 (32.2 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.30 | not met: 2.7 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 
-On both the library's side and the plain loop's, size and colour over life are made for the records alone. The records take about 380 instructions a particle against the plain loop's 183, and one ground plane adds 226 where the plain loop's test adds 3.5; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not. Instruction counts are steady from run to run; each time is the fastest of the program's runs on the day, at load averages of 5 to 15. The ground's instructions were counted again when bounces came to be worked out at the time of their touch (708 before); its time did not move, 35.0 ns before and 32.7 after on one busier day.
+On both the library's side and the plain loop's, size and colour over life are made for the records alone. The records take about 380 instructions a particle against the plain loop's 183, and one ground plane adds 171 where the plain loop's test adds 3.5; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not. Instruction counts are steady from run to run; each time is the fastest of the program's runs on the day, at load averages of 5 to 15.
 
 ### The library's own targets
 
 | Case | Measured | Target | Status |
 |---|---|---|---|
-| Sprite update | 7.21 ns (133.6) a particle | 10 ns | met |
-| Sprite update, one octave of turbulence | 117.37 ns (2,045.5) | 150 ns | met |
-| Sprite update, baked turbulence | 63.31 ns (817.1) | 70 ns | met |
-| Collision with 3 planes and a sphere, the extra | 14.71 ns (263.5) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
+| Sprite update | 3.00 ns (63.2) a particle | 10 ns | met |
+| Sprite update, one octave of turbulence | 110.85 ns (2,155.1) | 150 ns | met |
+| Sprite update, baked turbulence | 53.77 ns (799.3) | 70 ns | met |
+| Collision with 3 planes and a sphere, the extra | 12.70 ns (209.0) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 | Packing records | 14.84 ns (379.6) | 3 ns | not met ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
 | Radix sort for a view, the extra | 11.81 ns (133.0) | 10 ns | not met ([#359](https://github.com/Rawframe-Project/maul-vfx/issues/359)) |
 | Ribbon output, 2 pieces a segment | 59.72 ns (1,113.9) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
