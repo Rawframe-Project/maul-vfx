@@ -18,5 +18,7 @@ endif()
 if(TARGET maul-vfx-rhi)
     add_executable(${PROJECT_NAME}_bench_gpu bench_gpu.c)
     target_link_libraries(${PROJECT_NAME}_bench_gpu PRIVATE maul-vfx-rhi)
+    # How it opens its device: test/rhi_driver.h, as the device suites.
+    target_include_directories(${PROJECT_NAME}_bench_gpu PRIVATE ${PROJECT_SOURCE_DIR}/test)
     maul_apply_flags(${PROJECT_NAME}_bench_gpu)
 endif()

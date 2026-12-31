@@ -130,7 +130,7 @@ typedef struct Sink
     uint32_t* indices;
     int64_t indexCapacity;
     uint32_t* scratch;
-    // The points or strips' vertices gathered; NULL for tubes.
+    // The points or strips' vertices gathered; tubes write their own.
     mvfxRibbonRun* run;
     // Whether the points' directions and coordinates along are read.
     bool framed;
