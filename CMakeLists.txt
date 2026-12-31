@@ -139,6 +139,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/gas_step.c
     src/gradient.c
     src/hash.c
+    src/hold_speed.c
     src/host_module.c
     src/hull.c
     src/instance.c

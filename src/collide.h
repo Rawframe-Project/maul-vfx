@@ -114,6 +114,11 @@ MVFX_NODISCARD bool mvfxFirstContact(const mvfxResolvedCollider* colliders, int3
                                      const mvfxOwnColliders* own, const float s[3],
                                      const float e[3], mvfxContact* best);
 
+// The least and the most along an axis of n segments' starts and ends. A NaN
+// is left out, as its segment meets nothing.
+void mvfxSpanSegments(const float* starts, const float* ends, int32_t n, float* loOut,
+                      float* hiOut);
+
 // Copies to out those colliders a segment within the box from lo to hi
 // may meet: all but the planes the box lies in front of and the outside
 // spheres it keeps clear of, each by a margin past rounding, so a segment

@@ -8,6 +8,7 @@
 #include "depth.h"
 #include "direction.h"
 #include "event.h"
+#include "hold_speed.h"
 #include "integrate.h"
 #include "rigid_body.h"
 #include "rigid_contact.h"

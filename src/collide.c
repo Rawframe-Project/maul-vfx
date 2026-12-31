@@ -737,6 +737,48 @@ MVFX_NODISCARD static bool IsOutOfReach(const mvfxResolvedCollider* c, const flo
     return false;
 }
 
+// Lanes of a span's least and most, which the compiler can vectorize.
+#define SPAN_LANES 8
+
+// Widens the first n lanes to segments' two ends.
+static inline void Widen(const float* starts, const float* ends, int32_t n, float lo[SPAN_LANES],
+                         float hi[SPAN_LANES])
+{
+    for (int32_t j = 0; j < n; ++j)
+    {
+        float a = starts[j];
+        float b = ends[j];
+        float low = a < lo[j] ? a : lo[j];
+        float high = a > hi[j] ? a : hi[j];
+        lo[j] = b < low ? b : low;
+        hi[j] = b > high ? b : high;
+    }
+}
+
+void mvfxSpanSegments(const float* starts, const float* ends, int32_t n, float* loOut, float* hiOut)
+{
+    float lo[SPAN_LANES];
+    float hi[SPAN_LANES];
+    for (int32_t j = 0; j < SPAN_LANES; ++j)
+    {
+        lo[j] = INFINITY;
+        hi[j] = -INFINITY;
+    }
+    int32_t i = 0;
+    for (; i + SPAN_LANES <= n; i += SPAN_LANES)
+    {
+        Widen(starts + i, ends + i, SPAN_LANES, lo, hi);
+    }
+    Widen(starts + i, ends + i, n - i, lo, hi);
+    *loOut = INFINITY;
+    *hiOut = -INFINITY;
+    for (int32_t j = 0; j < SPAN_LANES; ++j)
+    {
+        *loOut = lo[j] < *loOut ? lo[j] : *loOut;
+        *hiOut = hi[j] > *hiOut ? hi[j] : *hiOut;
+    }
+}
+
 int32_t mvfxReachable(const mvfxResolvedCollider* colliders, int32_t count, const float lo[3],
                       const float hi[3], mvfxResolvedCollider* out)
 {
@@ -753,35 +795,54 @@ int32_t mvfxReachable(const mvfxResolvedCollider* colliders, int32_t count, cons
 }
 
 // Marks the segments that may meet a plane: HitPlane's own test, either
-// end behind it, in its operations.
+// end behind it, in its operations. The collider's values are copies and the
+// marks written restrict, so that the compiler takes several at once.
 static void MayMeetPlane(const mvfxResolvedCollider* c, const float* const s[3],
-                         const float* const e[3], int32_t n, uint8_t* marks)
+                         const float* const e[3], int32_t n, uint8_t* restrict marks)
 {
+    const float at[3] = {c->center[0], c->center[1], c->center[2]};
+    const float normal[3] = {c->normal[0], c->normal[1], c->normal[2]};
+    const float* restrict sx = s[0];
+    const float* restrict sy = s[1];
+    const float* restrict sz = s[2];
+    const float* restrict ex = e[0];
+    const float* restrict ey = e[1];
+    const float* restrict ez = e[2];
     for (int32_t j = 0; j < n; ++j)
     {
-        float a[3] = {s[0][j] - c->center[0], s[1][j] - c->center[1], s[2][j] - c->center[2]};
-        float b[3] = {e[0][j] - c->center[0], e[1][j] - c->center[1], e[2][j] - c->center[2]};
-        float d0 = Dot(a, c->normal);
-        float d1 = Dot(b, c->normal);
-        marks[j] |= d0 < 0.0f || d1 < 0.0f ? 1 : 0;
+        const float a[3] = {sx[j] - at[0], sy[j] - at[1], sz[j] - at[2]};
+        const float b[3] = {ex[j] - at[0], ey[j] - at[1], ez[j] - at[2]};
+        int32_t starts = Dot(a, normal) < 0.0f;
+        int32_t ends = Dot(b, normal) < 0.0f;
+        marks[j] |= (uint8_t)(starts | ends);
     }
 }
 
 // Marks the segments that may meet an outside sphere: HitSphere's start
 // inside, or its discriminant not below 0, in its operations.
 static void MayMeetSphere(const mvfxResolvedCollider* c, const float* const s[3],
-                          const float* const e[3], int32_t n, uint8_t* marks)
+                          const float* const e[3], int32_t n, uint8_t* restrict marks)
 {
-    float r2 = c->radius * c->radius;
+    const float at[3] = {c->center[0], c->center[1], c->center[2]};
+    const float r2 = c->radius * c->radius;
+    const float* restrict sx = s[0];
+    const float* restrict sy = s[1];
+    const float* restrict sz = s[2];
+    const float* restrict ex = e[0];
+    const float* restrict ey = e[1];
+    const float* restrict ez = e[2];
     for (int32_t j = 0; j < n; ++j)
     {
-        float f[3] = {s[0][j] - c->center[0], s[1][j] - c->center[1], s[2][j] - c->center[2]};
-        float d[3] = {e[0][j] - s[0][j], e[1][j] - s[1][j], e[2][j] - s[2][j]};
+        const float f[3] = {sx[j] - at[0], sy[j] - at[1], sz[j] - at[2]};
+        const float d[3] = {ex[j] - sx[j], ey[j] - sy[j], ez[j] - sz[j]};
         float ff = Dot(f, f);
         float a = Dot(d, d);
         float b = Dot(f, d);
         float disc = b * b - a * (ff - r2);
-        marks[j] |= ff < r2 || (a > 0.0f && disc >= 0.0f) ? 1 : 0;
+        int32_t within = ff < r2;
+        int32_t moves = a > 0.0f;
+        int32_t crosses = disc >= 0.0f;
+        marks[j] |= (uint8_t)(within | (moves & crosses));
     }
 }
 

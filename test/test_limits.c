@@ -399,6 +399,12 @@ static void TestSpeedHold(void)
               "below the limit");
         Seconds(&scene, 2);
         CHECK(Read(&scene, 0) == 1 && s_particles[0].velocity[1] == -MVFX_MAX_SPEED, "held at it");
+        // One at the limit among slow ones is held too, and they are not.
+        Spawn(&scene, 4);
+        Seconds(&scene, 1);
+        CHECK(Read(&scene, 0) == 5 && s_particles[0].velocity[1] == -MVFX_MAX_SPEED &&
+                  s_particles[4].velocity[1] < 0.0f && s_particles[4].velocity[1] >= -2e6f,
+              "held among slow ones");
         mvfxDestroyContext(scene.context);
     }
     // A world-space emitter's limit is its instance's scale times it, in

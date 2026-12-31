@@ -29,6 +29,7 @@
 #include "elementary.h"
 #include "emitter_step.h"
 #include "gas_forces.h"
+#include "hold_speed.h"
 #include "integrate.h"
 #include "kernels.h"
 #include "neighbor.h"
