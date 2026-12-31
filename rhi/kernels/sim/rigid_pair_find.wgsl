@@ -323,9 +323,13 @@ fn pairLevels(t: u32, live: u32) -> PairGrid {
 // candidates that are wanted: counting, their contacts summed into its
 // info; else written from its place in the pool, those past the room
 // dropped and counted against it, both bodies of a pair with contacts
-// touched, and a counted when it had more candidates.
+// touched, and a counted when it had more candidates. It writes to as many
+// places as it counted and no more: a driver that finds another contact
+// the second time must not write into the next body's, and a place left
+// over takes a contact of a with itself, which pushes nothing.
 fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
     var at = blocks[infoAt(a) + 8u];
+    let end = min(at + blocks[infoAt(a) + 7u], room);
     var count = 0u;
     var fate = loadFate(a);
     var past = 0u;
@@ -360,7 +364,7 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
         let bodyB = loadSolid(high);
         let bodyA = loadSolid(low);
         for (var j = 0u; j < touching.count; j++) {
-            if (at >= room) {
+            if (at >= end) {
                 fate.capped += touching.count - j;
                 break;
             }
@@ -380,6 +384,12 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
         }
     }
     if (writing) {
+        for (; at < end; at++) {
+            var none = PairContact();
+            none.a = a;
+            none.b = a;
+            storePair(poolAt(at), none);
+        }
         storeFate(a, fate);
     } else {
         blocks[infoAt(a) + 7u] = count;
