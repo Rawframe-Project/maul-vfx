@@ -24,6 +24,7 @@
 // statistics count asleep.
 
 #include "test_harness.h"
+#include "test_hooks.h"
 
 #include "maul-vfx/instance.h"
 
@@ -256,6 +257,46 @@ static void TestPileWakes(void)
         stacked = fabsf(BodyAt(i)->pose[1] - (0.5f + (float)BodyAt(i)->serial)) <= 0.02f;
     }
     CHECK(stacked, "the three sleep stacked");
+    mvfxDestroyContext(s_scene.context);
+}
+
+static void TestRowWakes(void)
+{
+    // A row of sleeping boxes, each in the next one's reach, their order
+    // running away from the box set down beside the last: all wake in its
+    // first step among them, and the two boxes apart sleep on. A body's
+    // search looks at some eight others here, those that share a slot
+    // of the grid among them, and the step has two searches a body: one to
+    // wake and one for pairs. Waking by sweeps took 200.
+    enum
+    {
+        ROW = 200,
+        APART = 2
+    };
+    OpenContext();
+    mvfxEmitterDef boxes = Boxes();
+    boxes.capacity = ROW + APART + 1;
+    boxes.hostSpawnCapacity = ROW + APART;
+    boxes.rigid.maxBodyContacts = 8;
+    boxes.rigid.substeps = 1;
+    Play(&boxes);
+    static double places[3 * (ROW + APART)];
+    for (int32_t i = 0; i < ROW + APART; ++i)
+    {
+        places[3 * i] = i < ROW ? 1.1 * (ROW - i) : -20.0 - 1.1 * i;
+        places[3 * i + 1] = 0.5;
+    }
+    Spawn(places, ROW + APART);
+    Steps(60);
+    bool slept = Stats().asleep == ROW + APART;
+    static const double beside[3] = {0, 0.5, 0};
+    Spawn(beside, 1);
+    Steps(1);
+    uint64_t before = mvfxTestRigidExamined(s_scene.context, s_scene.instance, 0);
+    Steps(1);
+    uint64_t examined = mvfxTestRigidExamined(s_scene.context, s_scene.instance, 0) - before;
+    CHECK(slept && Stats().asleep == APART && examined <= 32u * (ROW + APART + 1),
+          "a row of sleepers wakes whole in one search a body");
     mvfxDestroyContext(s_scene.context);
 }
 
@@ -886,6 +927,7 @@ int main(void)
 {
     TestFallsAsleep();
     TestPileWakes();
+    TestRowWakes();
     TestForcesWake();
     TestStillResets();
     TestSleeperMeets();

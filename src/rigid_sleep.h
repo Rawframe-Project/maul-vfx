@@ -15,6 +15,9 @@ MVFX_NODISCARD static inline bool mvfxBodyAsleep(const mvfxRigidSolve* s, int32_
     return s->sleep != nullptr && s->sleep[i] < 0.0f;
 }
 
+// The root of body i's island in a union-find of bodies, its path halved.
+int32_t mvfxIslandRoot(int32_t* parent, int32_t i);
+
 // After a substep's integration: each sleeping body's forces checked
 // against those it fell asleep under (waking it when they changed), and
 // its pose and velocities put back.

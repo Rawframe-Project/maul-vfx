@@ -43,6 +43,11 @@ MVFX_NODISCARD bool mvfxTestTearEdges(mvfxContext* context, mvfxInstanceId insta
 int32_t mvfxTestRigidPairs(const mvfxContext* context, mvfxInstanceId instance, int32_t emitter,
                            int32_t* a, int32_t* b, int32_t capacity);
 
+// The bodies an emitter's searches for pairs have examined since its
+// instance was made: the work, counted.
+uint64_t mvfxTestRigidExamined(const mvfxContext* context, mvfxInstanceId instance,
+                               int32_t emitter);
+
 // Copies up to capacity of a gas's velocities on its faces across an axis
 // (0 to 2), X fastest, then Y, then Z, as the last step left them;
 // returns how many faces there are, or -1 for an id that names no live
