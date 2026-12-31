@@ -241,9 +241,10 @@ extern "C"
 #define MVFX_GPU_VALUE_KILL_COUNT 55
 
 // For an emitter of rigid particles that meet each other, the statistics
-// record's word counting the bodies that looked for no other to meet,
-// since those before them had filled the pool of contacts, once a substep
-// each, since the instance was last cleared
+// record's word counting the bodies that met no other, since those before
+// them had filled the pool of contacts, once a substep each, since the
+// instance was last cleared. Their pairs are still looked through once, to
+// be counted, so a pile here costs what overlaps in it
 // (mvfxEmitterStats.rigidPoolFullBodyCount on the CPU path; a contact is
 // decided on places, so one at the margin of a surface may fill the pool a
 // body sooner on one path).

@@ -776,9 +776,11 @@ extern "C"
         // densities; those past the pool dropped and counted
         // (mvfxEmitterStats.rigidContactsDropped). Once the pool is full
         // the bodies after look for no pairs and are counted
-        // (mvfxEmitterStats.rigidPoolFullBodyCount), so a pile costs what
-        // its pool holds, not what overlaps in it. A body born in a step
-        // meets the others from its next. Mass ratios show: at rest a body
+        // (mvfxEmitterStats.rigidPoolFullBodyCount), so on the CPU path a
+        // pile costs what its pool holds, not what overlaps in it. The GPU
+        // part looks through every body's pairs once to count them, and
+        // saves only the second look, which writes them. A body born in a
+        // step meets the others from its next. Mass ratios show: at rest a body
         // under one N times heavier sinks about N / 50 mm into what holds
         // it (0.5 mm at 27); the heavier landing presses it further for the
         // impact's substeps (dropped 2 m, 1.2 mm at 8, 9 mm at 16, 22 mm at
