@@ -368,6 +368,24 @@ void mvfxFindBodyPairs(const mvfxRigidSolve* s, int32_t count)
     mvfxColourBodyPairs(state, count);
 }
 
+// Whether an awake body reaches a sleeper.
+MVFX_NODISCARD static bool ReachesSleeper(const mvfxRigidSolve* s, int32_t count,
+                                          const Levels* levels)
+{
+    const int32_t* candidates = s->instance->emitters[s->emitter].rigidCandidates;
+    bool reaches = false;
+    for (int32_t a = 0; a < count && !reaches; ++a)
+    {
+        bool capped = false;
+        int32_t found = CandidatesOf(s, a, levels, true, &capped);
+        for (int32_t c = 0; c < found && !reaches; ++c)
+        {
+            reaches = mvfxBodyAsleep(s, a) != mvfxBodyAsleep(s, candidates[c]);
+        }
+    }
+    return reaches;
+}
+
 // Joins the islands of bodies a and b under an awake root where either has
 // one, so an island with an awake body always has such a root.
 static void JoinWaking(const mvfxRigidSolve* s, int32_t* island, int32_t a, int32_t b)
@@ -391,10 +409,15 @@ bool mvfxWakeTouching(const mvfxRigidSolve* s, int32_t count)
     }
     mvfxEmitterState* state = &s->instance->emitters[s->emitter];
     Levels levels = BuildLevels(s, count);
+    // Most substeps wake none, and end here at the price of the search.
+    if (!ReachesSleeper(s, count, &levels))
+    {
+        return false;
+    }
     // A sleeper wakes when an awake body reaches it through sleepers, so
     // the bodies that reach each other are joined into islands, and one with
-    // an awake body wakes whole: one search a body, however long the row of
-    // sleepers and whatever its order.
+    // an awake body wakes whole: one search a body more, however long the
+    // row of sleepers and whatever its order.
     int32_t* island = state->rigidIslands;
     for (int32_t i = 0; i < count; ++i)
     {

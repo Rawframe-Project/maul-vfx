@@ -266,8 +266,9 @@ static void TestRowWakes(void)
     // running away from the box set down beside the last: all wake in its
     // first step among them, and the two boxes apart sleep on. A body's
     // search looks at some eight others here, those that share a slot
-    // of the grid among them, and the step has two searches a body: one to
-    // wake and one for pairs. Waking by sweeps took 200.
+    // of the grid among them, and the step has three searches a body: one
+    // to see whether any wakes, one to wake and one for pairs. Waking by
+    // sweeps took 200.
     enum
     {
         ROW = 200,
@@ -296,7 +297,7 @@ static void TestRowWakes(void)
     Steps(1);
     uint64_t examined = mvfxTestRigidExamined(s_scene.context, s_scene.instance, 0) - before;
     CHECK(slept && Stats().asleep == APART && examined <= 32u * (ROW + APART + 1),
-          "a row of sleepers wakes whole in one search a body");
+          "a row of sleepers wakes whole in a few searches a body");
     mvfxDestroyContext(s_scene.context);
 }
 
