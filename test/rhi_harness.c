@@ -631,6 +631,40 @@ static void CompareDeath(int32_t g, int64_t birth, float inverseLife)
     s_deathsWithin = s_deathsWithin && apart <= bound;
 }
 
+// Whether each value that differs is told, for the pair a scene fails at.
+static bool s_tells;
+
+// Tells a value of a pair that differs, by its attribute's name.
+static void Tell(int32_t word, float gpu, float cpu)
+{
+    const mvfxAttributeArrays* a = &s_arrays;
+    const struct
+    {
+        const char* name;
+        int32_t first;
+        int32_t components;
+    } values[] = {{"position", a->position, 3}, {"velocity", a->velocity, 3},
+                  {"size", a->size, 3},         {"color", a->color, 4},
+                  {"frame", a->frame, 1},       {"mesh", a->mesh, 1},
+                  {"angle", a->angle, 1},       {"spin", a->spin, 1},
+                  {"turn", a->orientation, 4},  {"angular velocity", a->angular, 3},
+                  {"drag", a->drag, 1},         {"sleep", a->sleep, 4},
+                  {"affine", a->affine, 9}};
+    const char* name = "a value";
+    int32_t component = 0;
+    for (size_t i = 0; i < sizeof values / sizeof values[0]; ++i)
+    {
+        if (values[i].first >= 0 && word >= values[i].first &&
+            word < values[i].first + values[i].components)
+        {
+            name = values[i].name;
+            component = word - values[i].first;
+        }
+    }
+    printf("  its %s %d: %.9g on the GPU, %.9g on the CPU\n", name, component, (double)gpu,
+           (double)cpu);
+}
+
 // A drawn value of the GPU's particle g against the CPU path's particle c:
 // its components from its first word (none where not stored), as binary32
 // within the tolerance or as words equal.
@@ -644,9 +678,13 @@ static bool SameValue(int32_t e, int32_t g, int32_t c, int16_t first, int32_t co
         float cpuValue = 0.0f;
         memcpy(&cpuValue, &cpuWords[c], sizeof cpuValue);
         float gpuValue = FloatOf(first + k, g);
-        same =
-            same && (words ? Word(first + k, g) == cpuWords[c]
-                           : fabsf(gpuValue - cpuValue) <= s_tolerance * (1.0f + fabsf(cpuValue)));
+        bool alike = words ? Word(first + k, g) == cpuWords[c]
+                           : fabsf(gpuValue - cpuValue) <= s_tolerance * (1.0f + fabsf(cpuValue));
+        if (!alike && s_tells)
+        {
+            Tell(first + k, gpuValue, cpuValue);
+        }
+        same = same && alike;
     }
     return same;
 }
@@ -862,9 +900,19 @@ static bool SameParticle(int32_t e, int32_t g, int32_t c)
         float dv = fabsf(FloatOf(a->velocity + k, g) - v) / (1.0f + fabsf(v));
         s_placeError = dp > s_placeError ? dp : s_placeError;
         s_velocityError = dv > s_velocityError ? dv : s_velocityError;
+        if (s_tells && !(dp <= s_tolerance))
+        {
+            Tell(a->position + k, FloatOf(a->position + k, g), p);
+        }
+        if (s_tells && !(dv <= s_tolerance))
+        {
+            Tell(a->velocity + k, FloatOf(a->velocity + k, g), v);
+        }
         same = same && dp <= s_tolerance && dv <= s_tolerance;
     }
-    return same && SameValues(e, g, c);
+    // Of a pair that is told every value is looked at.
+    bool values = (same || s_tells) && SameValues(e, g, c);
+    return same && values;
 }
 
 // The birth tick of the GPU's particle g.
@@ -1001,6 +1049,12 @@ static bool SameAsCpu(int32_t e)
         {
             printf("particle of serial %u differs (GPU %d of %d, CPU %d of %d)\n", at, g, held, c,
                    count);
+            if (gs == cs)
+            {
+                s_tells = true;
+                (void)SameParticle(e, g, c);
+                s_tells = false;
+            }
         }
         g += gs <= cs ? 1 : 0;
         c += cs <= gs ? 1 : 0;
