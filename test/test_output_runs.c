@@ -114,7 +114,7 @@ static mvfxLayoutField DrawField(uint32_t slot)
                   {mvfx_recordAngle, 1},    {mvfx_recordOrientation, 4}, {mvfx_recordVelocity, 3},
                   {mvfx_recordAge, 1},      {mvfx_recordWidth, 1},       {mvfx_recordSerial, 1}};
     // The three that every sprite writes come up most.
-    uint32_t pick = Coin() ? Draw(3) : Draw(sizeof fields / sizeof fields[0]);
+    uint32_t pick = Coin() ? Draw(3) : Draw((uint32_t)(sizeof fields / sizeof fields[0]));
     mvfxLayoutField f = {.field = fields[pick].field,
                          .format = (mvfxFormat)Draw(mvfx_formatUint32),
                          .components = fields[pick].components,
@@ -242,7 +242,7 @@ static void TestDrawn(void)
     {
         Drawn d = DrawScene();
         past += d.count > MVFX_APPEARANCE_RUN ? 1 : 0;
-        uint32_t shuffled[CAPACITY];
+        uint32_t shuffled[CAPACITY] = {0};
         for (int32_t i = 0; i < d.count; ++i)
         {
             uint32_t j = Draw((uint32_t)i + 1u);
