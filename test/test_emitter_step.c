@@ -8,6 +8,7 @@
 
 #define PEEK_MOST 256
 
+#include "emitter_step.h"
 #include "particles.h"
 #include "peek.h"
 #include "test_harness.h"
@@ -15,6 +16,7 @@
 
 #include "maul-vfx/instance.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -201,6 +203,21 @@ static void TestDeathAgainstBisection(void)
     }
 }
 
+static void TestLongLives(void)
+{
+    // Lives up to the longest, whose binary32 ages lie up to 2^16 ticks
+    // apart, from births early and late: the death tick is the bisection's.
+    bool same = true;
+    for (int32_t i = 0; i < 4000; ++i)
+    {
+        float life = ldexpf(1.0f + (float)(i % 101) / 101.0f, i % 20);
+        int64_t birth = i % 3 == 0 ? 0 : ((int64_t)1 << (i % 41)) + i;
+        float inverse = 1.0f / fminf(life, MVFX_MAX_LIFETIME);
+        same = same && mvfxDeathTick(birth, inverse) == DeathOracle(birth, inverse);
+    }
+    CHECK(same, "the death ticks of long lives against the bisection");
+}
+
 static void TestLivesPastTwoToThe32(void)
 {
     // Particles 2^32 to 2^32 + 7 draw other lives than particles 0 to 7,
@@ -229,6 +246,7 @@ static void TestLivesPastTwoToThe32(void)
 int main(void)
 {
     TestDeathAgainstBisection();
+    TestLongLives();
     TestLivesPastTwoToThe32();
     return s_failures == 0 ? 0 : 1;
 }

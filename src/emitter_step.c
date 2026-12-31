@@ -123,18 +123,32 @@ static void RemoveEnded(mvfxInstance* instance, int32_t emitter)
 
 int64_t mvfxDeathTick(int64_t birth, float inverseLife)
 {
+    // The binary64 life's end is the binary32 age's to a tick for a life of
+    // seconds and off by 60,000 for one of 1e6. The age only rises, so the
+    // end lies between a tick alive and one ended, found by steps that
+    // double and then halved.
     double life = 1.0 / (double)inverseLife;
     int64_t span = (int64_t)ceil(life * (double)MVFX_TICKS_PER_SECOND);
-    int64_t tick = birth + (span > 1 ? span : 1);
-    while (tick > birth + 1 && AgeAt(tick - 1, birth) * inverseLife >= 1.0f)
+    int64_t ended = birth + (span > 1 ? span : 1);
+    int64_t alive = ended - 1;
+    for (int64_t step = 1; AgeAt(ended, birth) * inverseLife < 1.0f; step *= 2)
     {
-        --tick;
+        alive = ended;
+        ended += step;
     }
-    while (AgeAt(tick, birth) * inverseLife < 1.0f)
+    for (int64_t step = 1; alive > birth && AgeAt(alive, birth) * inverseLife >= 1.0f; step *= 2)
     {
-        ++tick;
+        ended = alive;
+        alive = alive - step > birth ? alive - step : birth;
     }
-    return tick;
+    while (ended - alive > 1)
+    {
+        int64_t middle = alive + (ended - alive) / 2;
+        bool over = AgeAt(middle, birth) * inverseLife >= 1.0f;
+        ended = over ? middle : ended;
+        alive = over ? alive : middle;
+    }
+    return ended;
 }
 
 // The units an emitter holds at most, and those alive: its particles for
