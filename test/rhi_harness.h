@@ -101,6 +101,10 @@ typedef struct Run
     // 1e-4 for 0: a grid collider's normal, a difference across its
     // field's cells, moves with a contact a halving placed differently.
     float tolerance;
+    // How far a place may be off besides, in units: the last place of a
+    // body's points, for one so large that a contact's push is rounded to
+    // it while the body's own place is near 0 (0 for none).
+    float placeSlack;
     // Whether each particle's death tick is compared too.
     bool deathTicks;
     // The defaults of the instances' parameters, four floats each (none

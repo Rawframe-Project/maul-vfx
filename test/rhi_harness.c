@@ -585,6 +585,7 @@ static float s_velocityError;
 // equal, in order, places and velocities within the tolerance.
 // The largest relative difference a place or a velocity may have.
 static float s_tolerance = 1e-4f;
+static float s_placeSlack;
 
 // Whether each particle's death tick is compared, and what the comparison
 // found: the particles past 2^24 ticks of age at death (16 seconds), those
@@ -896,7 +897,8 @@ static bool SameParticle(int32_t e, int32_t g, int32_t c)
         float p = TwinFloat(e, a->position + k, c);
         float v = TwinFloat(e, a->velocity + k, c);
         // Relative to the size, as places reach the rebase distance.
-        float dp = fabsf(FloatOf(a->position + k, g) - p) / (1.0f + fabsf(p));
+        float off = fabsf(FloatOf(a->position + k, g) - p);
+        float dp = fmaxf(off - s_placeSlack, 0.0f) / (1.0f + fabsf(p));
         float dv = fabsf(FloatOf(a->velocity + k, g) - v) / (1.0f + fabsf(v));
         s_placeError = dp > s_placeError ? dp : s_placeError;
         s_velocityError = dv > s_velocityError ? dv : s_velocityError;
@@ -3087,6 +3089,7 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
     }
     s_boundsError = 0.0;
     s_tolerance = run->tolerance > 0.0f ? run->tolerance : 1e-4f;
+    s_placeSlack = run->placeSlack;
     s_deathTicks = run->deathTicks;
     const mvfxUnitDef* unit = &run->emitters[0].unit;
     s_contactSlack = unit->kind != mvfx_unitParticle && unit->substeps > 0
