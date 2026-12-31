@@ -121,20 +121,40 @@ static void RemoveEnded(mvfxInstance* instance, int32_t emitter)
     state->count = kept * points;
 }
 
+// The binary32 value `by` values above a positive one, or below.
+static float ValueBeside(float value, int32_t by)
+{
+    uint32_t bits = 0;
+    memcpy(&bits, &value, sizeof bits);
+    bits += (uint32_t)by;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
 int64_t mvfxDeathTick(int64_t birth, float inverseLife)
 {
-    double life = 1.0 / (double)inverseLife;
-    int64_t span = (int64_t)ceil(life * (double)MVFX_TICKS_PER_SECOND);
+    // The least binary32 age that ends the life: a value or two from its
+    // binary64 length.
+    float age = (float)(1.0 / (double)inverseLife);
+    if (age < (float)SECONDS_PER_TICK)
+    {
+        return birth + 1;
+    }
+    while (ValueBeside(age, -1) * inverseLife >= 1.0f)
+    {
+        age = ValueBeside(age, -1);
+    }
+    while (age * inverseLife < 1.0f)
+    {
+        age = ValueBeside(age, 1);
+    }
+    // The ticks whose ages round to it begin halfway from the value below,
+    // where a tick may round to either. For a life of 1e6 s 2^16 ticks have
+    // one age, too many to walk.
+    double halfway = 0.5 * ((double)ValueBeside(age, -1) + (double)age);
+    int64_t span = (int64_t)ceil(halfway * (double)MVFX_TICKS_PER_SECOND);
     int64_t tick = birth + (span > 1 ? span : 1);
-    while (tick > birth + 1 && AgeAt(tick - 1, birth) * inverseLife >= 1.0f)
-    {
-        --tick;
-    }
-    while (AgeAt(tick, birth) * inverseLife < 1.0f)
-    {
-        ++tick;
-    }
-    return tick;
+    return AgeAt(tick, birth) * inverseLife >= 1.0f ? tick : tick + 1;
 }
 
 // The units an emitter holds at most, and those alive: its particles for
