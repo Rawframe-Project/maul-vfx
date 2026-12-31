@@ -224,8 +224,9 @@ fn setWordPair(buffer: u32, first: u32, i: u32, value: vec2<u32>) {
 }
 
 // Moves particle i over the substep by the pull at its start and the drag
-// its winds add as if it met nothing, and keeps its flight in the other buffer: its start and velocity in their own words, its
-// acceleration and drag in those of its birth and death.
+// its winds add as if it met nothing, and keeps its flight in the other
+// buffer: its start and velocity in their own words, its acceleration and
+// drag in those of its birth and death.
 fn startSpan(i: u32, since: u32, ticks: u32, a: vec3<f32>, wind: f32) {
     let c = params.counts.x;
     let w = params.words;

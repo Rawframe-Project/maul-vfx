@@ -9,6 +9,7 @@
 #include "rigid_box.h"
 #include "rigid_polytope.h"
 
+#include <float.h>
 #include <math.h>
 #include <string.h>
 
@@ -200,12 +201,132 @@ static void CoreContact(const mvfxBodyPose* b, const mvfxBodyShape* s,
     mvfxAddContact(list, &contact);
 }
 
+// How far the point t of the way from a, d long, lies past the farthest of
+// a box's faces: negative within it.
+static float PastFaces(const float h[3], const float a[3], const float d[3], float t)
+{
+    float past = fabsf(a[0] + t * d[0]) - h[0];
+    for (int32_t k = 1; k < 3; ++k)
+    {
+        past = fmaxf(past, fabsf(a[k] + t * d[k]) - h[k]);
+    }
+    return past;
+}
+
+// Half the slope, at t, of the square of the way's distance from a box.
+static float SlopeOut(const float h[3], const float a[3], const float d[3], float t)
+{
+    float slope = 0.0f;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        float p = a[k] + t * d[k];
+        slope += (p - fminf(fmaxf(p, -h[k]), h[k])) * d[k];
+    }
+    return slope;
+}
+
+// Where the way from a, d long, comes nearest to a box it does not enter.
+// The slope only rises, along a straight line between two planes of the
+// box's faces, so it is 0 between the last plane where it falls and the
+// first where it rises; in the middle of the planes where it is 0.
+static float NearestOnWay(const float h[3], const float a[3], const float d[3])
+{
+    float low = 0.0f;
+    float high = 1.0f;
+    float falls = SlopeOut(h, a, d, low);
+    float rises = SlopeOut(h, a, d, high);
+    if (falls >= 0.0f || rises <= 0.0f)
+    {
+        return falls >= 0.0f ? low : high;
+    }
+    float first = 1.0f;
+    float last = 0.0f;
+    for (int32_t f = 0; f < 6; ++f)
+    {
+        int32_t k = f / 2;
+        float plane = f % 2 == 0 ? h[k] : -h[k];
+        float t = d[k] != 0.0f ? (plane - a[k]) / d[k] : -1.0f;
+        if (!(t > low && t < high))
+        {
+            continue;
+        }
+        float slope = SlopeOut(h, a, d, t);
+        if (slope < 0.0f)
+        {
+            low = t;
+            falls = slope;
+        }
+        else if (slope > 0.0f)
+        {
+            high = t;
+            rises = slope;
+        }
+        else
+        {
+            first = fminf(first, t);
+            last = fmaxf(last, t);
+        }
+    }
+    return first <= last ? 0.5f * (first + last) : low + (high - low) * (-falls / (rises - falls));
+}
+
+// Where the way from a, d long, may lie deepest in a box. Within, its
+// distance is the greatest of six straight lines, one a face, so it is
+// least at an end or where a falling one meets a rising one. Those out of
+// 0 to 1, or that never meet, are of no use.
+static void TurnsOnWay(const float h[3], const float a[3], const float d[3], float out[11])
+{
+    float falling[3];
+    float rising[3];
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        float from = d[k] > 0.0f ? -a[k] : a[k];
+        falling[k] = (d[k] != 0.0f ? from : fabsf(a[k])) - h[k];
+        rising[k] = (d[k] != 0.0f ? -from : fabsf(a[k])) - h[k];
+    }
+    for (int32_t i = 0; i < 9; ++i)
+    {
+        float closing = fabsf(d[i / 3]) + fabsf(d[i % 3]);
+        out[i] = closing > 0.0f ? (falling[i / 3] - rising[i % 3]) / closing : -1.0f;
+    }
+    out[9] = 0.0f;
+    out[10] = 1.0f;
+}
+
+// Where the way from a, d long, lies deepest in a box, in the middle of a
+// run as deep all along; or nearest to a box it does not enter.
+static float DeepestOnWay(const float h[3], const float a[3], const float d[3])
+{
+    float turns[11];
+    TurnsOnWay(h, a, d, turns);
+    float least = FLT_MAX;
+    float first = 0.0f;
+    float last = 0.0f;
+    for (int32_t i = 0; i < 11; ++i)
+    {
+        float t = turns[i];
+        float past = t >= 0.0f && t <= 1.0f ? PastFaces(h, a, d, t) : FLT_MAX;
+        if (past < least)
+        {
+            least = past;
+            first = t;
+            last = t;
+        }
+        else if (past == least && past < FLT_MAX)
+        {
+            first = fminf(first, t);
+            last = fmaxf(last, t);
+        }
+    }
+    float middle = 0.5f * (first + last);
+    return PastFaces(h, a, d, middle) <= 0.0f ? middle : NearestOnWay(h, a, d);
+}
+
 // A sphere or a capsule kept out of a box: its core's ends and its
-// deepest point between (the box's signed distance is convex along the
-// core, so a ternary search finds it) where clearly deeper than both ends:
-// along a face the distance is linear and its least is at an end, so
-// there the deepest point is any point of a flat run, which rounding
-// picked, and a capsule lying on a box rocked on it.
+// deepest point between where clearly deeper than both ends: along a face
+// the distance is linear and its least is at an end, so there the deepest
+// point is any point of a flat run, which rounding picked, and a capsule
+// lying on a box rocked on it.
 static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
                             const mvfxResolvedCollider* c, mvfxBodyContacts* list)
 {
@@ -214,25 +335,20 @@ static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
         CoreContact(b, s, c, 0.5f, list);
         return;
     }
-    float low = 0.0f;
-    float high = 1.0f;
-    for (int32_t pass = 0; pass < 32; ++pass)
+    float ends[2][3];
+    float depths[2];
+    float world[3];
+    float n[3];
+    for (int32_t e = 0; e < 2; ++e)
     {
-        float t0 = low + (high - low) / 3.0f;
-        float t1 = high - (high - low) / 3.0f;
-        float world[3];
-        float n[3];
-        bool lower = CoreDistance(b, s, c, t0, world, n) <= CoreDistance(b, s, c, t1, world, n);
-        high = lower ? t1 : high;
-        low = lower ? low : t0;
+        depths[e] = CoreDistance(b, s, c, (float)e, world, n);
+        ToBox(c, world, ends[e]);
     }
-    float deepest = 0.5f * (low + high);
-    float point[3];
-    float way[3];
-    float endDepth =
-        fminf(CoreDistance(b, s, c, 0.0f, point, way), CoreDistance(b, s, c, 1.0f, point, way));
-    bool clear = CoreDistance(b, s, c, deepest, point, way) <
-                 endDepth - MVFX_DEEPEST_MARGIN * (s->half[1] + s->radius);
+    const float along[3] = {ends[1][0] - ends[0][0], ends[1][1] - ends[0][1],
+                            ends[1][2] - ends[0][2]};
+    float deepest = DeepestOnWay(c->halfExtents, ends[0], along);
+    bool clear = CoreDistance(b, s, c, deepest, world, n) <
+                 fminf(depths[0], depths[1]) - MVFX_DEEPEST_MARGIN * (s->half[1] + s->radius);
     CoreContact(b, s, c, 0.0f, list);
     CoreContact(b, s, c, 1.0f, list);
     if (clear && deepest > 1e-3f && deepest < 1.0f - 1e-3f)
@@ -241,20 +357,11 @@ static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
     }
     // Where the core crosses the box's faces' planes, so a capsule lying
     // on a box rests on a line, not a point.
-    float ends[2][3];
-    for (int32_t e = 0; e < 2; ++e)
-    {
-        float world[3];
-        float n[3];
-        (void)CoreDistance(b, s, c, (float)e, world, n);
-        ToBox(c, world, ends[e]);
-    }
     for (int32_t f = 0; f < 6; ++f)
     {
         int32_t k = f / 2;
-        float span = ends[1][k] - ends[0][k];
         float plane = f % 2 == 0 ? c->halfExtents[k] : -c->halfExtents[k];
-        float at = span != 0.0f ? (plane - ends[0][k]) / span : -1.0f;
+        float at = along[k] != 0.0f ? (plane - ends[0][k]) / along[k] : -1.0f;
         if (at > 1e-3f && at < 1.0f - 1e-3f)
         {
             CoreContact(b, s, c, at, list);

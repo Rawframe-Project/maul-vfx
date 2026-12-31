@@ -131,11 +131,10 @@ static mvfxEmitterDef Thrown(mvfxRigidShape shape, const mvfxCollider* colliders
 // Compares colliding bodies a step at a time from the same state: a
 // contact's friction holds or lets go, and a strike bounces or not, by its
 // load and speed, which the paths' masses (binary32 here) part by their
-// rounding, and a capsule lying flat on a face has its deepest point
-// anywhere along it; a body near a collider may go apart (rhi_apart.h),
-// at most the scene's bound, half again the count measured on lavapipe
-// (at least 4): a change to one feature of the solve parts the bodies at
-// it, past the bound, though most bodies never meet it.
+// rounding; a body near a collider may go apart (rhi_apart.h), at most the
+// scene's bound, half again the count measured on lavapipe (at least 4): a
+// change to one feature of the solve parts the bodies at it, past the
+// bound, though most bodies never meet it.
 static void Met(Gpu* gpu, mvfxGpu* kernels, const Run* scene, const char* what)
 {
     CHECK(scene->mostApart > 0, "a scene's bound on the bodies apart");
@@ -292,7 +291,7 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
     Met(gpu, kernels, &(Run){.mostApart = 4, .emitters = &emitter},
         "spheres on a sphere and a box");
     emitter = Thrown(mvfx_rigidCapsule, obstacles, 3);
-    Met(gpu, kernels, &(Run){.mostApart = 48, .emitters = &emitter},
+    Met(gpu, kernels, &(Run){.mostApart = 4, .emitters = &emitter},
         "capsules on a sphere and a box");
     // Boxes meet the box face to face (a face clipped by the other's),
     // edge to edge or on an edge, and the sphere at their nearest point.
@@ -312,7 +311,7 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
          .halfExtents = {0.25f, 0.25f, 0.25f},
          .rotation = {0.0499792f, 0.0998334f, 0, 0.99374f}}};
     emitter = Thrown(mvfx_rigidCapsule, core, 2);
-    Met(gpu, kernels, &(Run){.mostApart = 45, .emitters = &emitter}, "capsules born into a box");
+    Met(gpu, kernels, &(Run){.mostApart = 4, .emitters = &emitter}, "capsules born into a box");
     emitter = Thrown(mvfx_rigidBox, core, 2);
     Met(gpu, kernels, &(Run){.mostApart = 21, .emitters = &emitter}, "boxes born into a box");
     emitter = Thrown(mvfx_rigidHull, core, 2);
@@ -350,8 +349,7 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
         "flat hulls placed within a box");
     // Spheres the host places at rest well within it, each near one face
     // (a tenth from it, a quarter from those beside): each leaves by that
-    // face. (A capsule there lies nearly flat on the face, its deepest
-    // point anywhere along its core, and its push out turns it apart.)
+    // face.
     static const double within[12] = {0.15, 0, 0, -0.15, 0, 0, 0, 0.15, 0, 0, 0, -0.15};
     static const float still[12] = {0};
     static const mvfxSpawnRequest placed = {.count = 4, .positions = within, .velocities = still};
@@ -377,7 +375,7 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
     emitter.orientation =
         (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, 0.6f}, .max = {0, 0, 0.6f}};
     emitter.angularVelocity = (mvfxVectorSource){0};
-    Met(gpu, kernels, &(Run){.mostApart = 36, .emitters = &emitter, .spawn = &tilted, .least = -1},
+    Met(gpu, kernels, &(Run){.mostApart = 9, .emitters = &emitter, .spawn = &tilted, .least = -1},
         "capsules placed through a box's face");
     // Boxes placed around a small ball, its center within each, a tenth
     // and a half nearer one face than the others: pushed out through that

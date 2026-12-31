@@ -603,6 +603,28 @@ static void TestBeam(void)
     }
 }
 
+static void TestBalance(void)
+{
+    // A capsule dropped flat across the edge of a beam: with its middle on
+    // the edge it is met there to the last bits and does not turn; with its
+    // middle 0.1 beside it, it tips over.
+    static const float origin[3] = {0, 0, 0};
+    float spin[2];
+    for (int32_t beside = 0; beside < 2; ++beside)
+    {
+        mvfxEmitterDef emitter = Rigid(mvfx_rigidCapsule, 0.2f, 2.0f, 0.2f);
+        Tilt(&emitter, 1.5707963f);
+        s_colliders[0] = Box(0.2f, 0.2f, 3, origin, 2, 0.785398f);
+        const double place[3] = {0.1 * beside, 0.5, 0};
+        static const float still[3] = {0, 0, 0};
+        Open(&emitter, place, still);
+        Steps(20);
+        spin[beside] = W(2);
+        mvfxDestroyContext(s_scene.context);
+    }
+    CHECK(fabsf(spin[0]) <= 1e-7f && fabsf(spin[1] + 1.0234f) <= 1e-3f, "a capsule across an edge");
+}
+
 static void TestInsideBoxes(void)
 {
     // A box thrown about inside a box of 3 by 2 by 2 turned about z,
@@ -2244,6 +2266,7 @@ int main(void)
     TestTable();
     TestEdges();
     TestBeam();
+    TestBalance();
     TestInsideBoxes();
     TestGrids();
     TestSceneQueries();
