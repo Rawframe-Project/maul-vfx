@@ -353,6 +353,16 @@ if(MAUL_VFX_BUILD_TESTS)
                          -P ${PROJECT_SOURCE_DIR}/cmake/ExpectRefusal.cmake)
         set_tests_properties(rhi_required_unknown PROPERTIES
                              ENVIRONMENT "MVFX_RHI_REQUIRED=vulcan" LABELS rhi_kernels)
+        # A card MVFX_RHI_ADAPTER asks for and no adapter has fails them too,
+        # with or without an adapter. The search loads the drivers, whose
+        # leaks LeakSanitizer would add to the output.
+        add_test(NAME rhi_adapter_unknown
+                 COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:test_rhi_kernels>
+                         "-DEXPECT=FAIL: no adapter's name holds .no such card., which MVFX_RHI_ADAPTER asks for"
+                         -P ${PROJECT_SOURCE_DIR}/cmake/ExpectRefusal.cmake)
+        set_tests_properties(rhi_adapter_unknown PROPERTIES
+                             ENVIRONMENT "MVFX_RHI_ADAPTER=no such card;ASAN_OPTIONS=detect_leaks=0"
+                             LABELS rhi_kernels)
         # Planned instances on the device beside the CPU path, through the
         # tests' shared harness: their particles, and their records.
         foreach(suite rhi_sim rhi_records rhi_events rhi_spawn rhi_shapes rhi_ribbons

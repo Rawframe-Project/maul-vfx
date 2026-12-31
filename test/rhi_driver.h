@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // How the device suites open their device, and what they ask of its
-// adapter: the driver a cell names in MVFX_RHI_REQUIRED. With a file named
-// in MVFX_RHI_PIPELINE_CACHE, a suite's device takes the pipelines the last
-// one left there and leaves its own: NVIDIA's Vulkan driver compiles the
-// kernels anew in every process, five minutes on a core.
+// adapter: the driver a cell names in MVFX_RHI_REQUIRED, and the card a run
+// names in MVFX_RHI_ADAPTER. With a file named in MVFX_RHI_PIPELINE_CACHE, a
+// suite's device takes the pipelines the last one left there and leaves its
+// own: NVIDIA's Vulkan driver compiles the kernels anew in every process,
+// five minutes on a core.
 
 #ifndef MAUL_VFX_TEST_RHI_DRIVER_H
 #define MAUL_VFX_TEST_RHI_DRIVER_H
@@ -75,6 +76,39 @@ static inline bool IsRequiredDriver(mrhiInstance* instance, mrhiAdapterId adapte
     return true;
 }
 
+// Whether an adapter's name, which no NUL ends, holds a text.
+static inline bool NameHolds(const mrhiAdapterInfo* info, const char* text)
+{
+    size_t length = strlen(text);
+    for (size_t at = 0; at + length <= info->nameLength; ++at)
+    {
+        if (memcmp(info->name + at, text, length) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The first of the adapters, or with MVFX_RHI_ADAPTER set the first whose
+// name holds it, so that a run can leave a card alone; false without one.
+static inline bool ChooseAdapter(mrhiInstance* instance, const mrhiAdapterId* found, size_t count,
+                                 mrhiAdapterId* adapter)
+{
+    const char* asked = getenv("MVFX_RHI_ADAPTER");
+    for (size_t i = 0; i < count; ++i)
+    {
+        mrhiAdapterInfo info;
+        if (asked == NULL || (mrhiAdapter_GetInfo(instance, found[i], &info) == mrhi_success &&
+                              NameHolds(&info, asked)))
+        {
+            *adapter = found[i];
+            return true;
+        }
+    }
+    return false;
+}
+
 // The pipeline cache in the file MVFX_RHI_PIPELINE_CACHE names, with its
 // size; NULL without one. The caller frees it. The device checks what it
 // holds and ignores another driver's or a damaged one.
@@ -129,13 +163,15 @@ static inline void WritePipelineCache(mrhiDevice* device)
 }
 
 // Opens a device as def asks on the first adapter the instance's drivers
-// find, software ones allowed: 0 with *instance, *adapter and *device made;
-// 77 when the search succeeds and finds no adapter, so the test skips,
-// unless MVFX_RHI_REQUIRED is set (1); 1 when MVFX_RHI_REQUIRED names no
-// driver (before any search, so with or without an adapter), the instance
-// is not made, the search fails, the adapter is not the driver
-// MVFX_RHI_REQUIRED names, or its device is not made. Each result but 0
-// says why. The caller destroys what was made, whatever the result.
+// find that MVFX_RHI_ADAPTER lets it take, software ones allowed: 0 with
+// *instance, *adapter and *device made; 77 when the search succeeds and
+// finds no adapter, so the test skips, unless MVFX_RHI_REQUIRED or
+// MVFX_RHI_ADAPTER is set (1); 1 when MVFX_RHI_REQUIRED names no driver
+// (before any search, so with or without an adapter), the instance is not
+// made, the search fails, no adapter's name holds MVFX_RHI_ADAPTER, the
+// adapter is not the driver MVFX_RHI_REQUIRED names, or its device is not
+// made. Each result but 0 says why. The caller destroys what was made,
+// whatever the result.
 static inline int OpenDevice(mrhiDeviceDef def, mrhiInstance** instance, mrhiAdapterId* adapter,
                              mrhiDevice** device)
 {
@@ -158,18 +194,32 @@ static inline int OpenDevice(mrhiDeviceDef def, mrhiInstance** instance, mrhiAda
     search.allowSoftware = true;
     mrhiRequestId request;
     mrhiInstanceNotification record = {0};
+    enum
+    {
+        MOST_ADAPTERS = 16
+    };
+    mrhiAdapterId ids[MOST_ADAPTERS];
     size_t count = 0;
     mrhiResult found = mrhiInstance_RequestAdapters(*instance, &search, &request);
     found = found == mrhi_success ? mrhiInstance_TakeNotification(*instance, &record) : found;
     found = found == mrhi_success ? record.outcome : found;
-    found = found == mrhi_success ? mrhiInstance_GetAdapters(*instance, adapter, 1, &count) : found;
+    found = found == mrhi_success ? mrhiInstance_GetAdapters(*instance, ids, MOST_ADAPTERS, &count)
+                                  : found;
     if (found != mrhi_success)
     {
         printf("FAIL: the adapter search failed: %s\n", mrhiGetResultName(found));
         return 1;
     }
-    if (count == 0)
+    const char* asked = getenv("MVFX_RHI_ADAPTER");
+    count = count < MOST_ADAPTERS ? count : MOST_ADAPTERS;
+    if (!ChooseAdapter(*instance, ids, count, adapter))
     {
+        if (asked != NULL)
+        {
+            printf("FAIL: no adapter's name holds \"%s\", which MVFX_RHI_ADAPTER asks for\n",
+                   asked);
+            return 1;
+        }
         if (required)
         {
             printf("FAIL: no adapter, and MVFX_RHI_REQUIRED is set\n");
