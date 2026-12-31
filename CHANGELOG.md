@@ -6,6 +6,43 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.28.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.0...v0.28.1) (2026-12-31)
+
+**Cloth and rigid bodies start sooner on a GPU that has not compiled their
+shaders before.** On the slowest GPU we tested, some of them still take more
+than 20 seconds
+([#486](https://github.com/Rawframe-Project/maul-vfx/issues/486)).
+
+### Changed
+
+- **An effect compiles less code it does not need**
+  ([#511](https://github.com/Rawframe-Project/maul-vfx/pull/511)). Cloth and
+  chains that collide have a shader of their own now, and so have bodies in the
+  shape of a hull. The rest no longer waits for that code.
+
+  | First compile of one shader, Vulkan | Radeon of a Ryzen | RTX 5080 |
+  |---|---|---|
+  | Cloth that meets nothing | 30 s, now 11 s | 6.7 s, now 4.1 s |
+  | Cloth that collides | 30 s, now 23 s | 6.7 s, now 7.6 s |
+  | Rigid bodies | 28 s, now 13 s | 11.5 s, now 6.9 s |
+  | Rigid bodies, hulls | 28 s, now 23 s | 11.5 s, now 8.1 s |
+  | Births of rigid bodies | 42 s, now 23 s | 15.6 s, now 6.3 s |
+  | Births of rigid bodies, hulls | 42 s, now 27 s | 15.6 s, now 9.5 s |
+
+  These are single runs on a PC in use, so the tenths mean little. Colliding
+  cloth got slower on the RTX 5080.
+- **A program grows by about 2.4 MB** if it uses the GPU part, for the added
+  shaders.
+
+### Taking this release
+
+- **Nothing to change.** The API, the effect files and all results of the CPU
+  path stay.
+- **On the GPU a few last bits can move,** within the tolerances. In our tests
+  that was capsules with Vulkan and cloth in wind with Direct3D 12.
+- **Every pipeline cache starts anew for the shaders of cloth and rigid
+  bodies,** so the first start after the update compiles them once more.
+
 ## [0.28.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.27.0...v0.28.0) (2026-12-29)
 
 **Every random number comes from a hash of the library's own.** Before, they
