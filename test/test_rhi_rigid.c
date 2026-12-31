@@ -233,7 +233,11 @@ static void TestFloor(Gpu* gpu, mvfxGpu* kernels)
         "boxes lying on five floors, contacts dropped");
     // Capsules born lying on them, 5 mm in, drop two of their ten
     // contacts in their first step; living a fifth of a second, a tenth
-    // of the bodies are newborns, their drops counted with the rest.
+    // of the bodies are newborns, their drops counted with the rest. Which
+    // two are dropped is for the last place to say, so bodies part by
+    // chance: at most 43 over 33 runs on lavapipe, the CPU path's places
+    // moved by k 2^-20 of themselves in each (MVFX_RHI_PERTURB, k from -2
+    // to 2 by eighths). The bound is a quarter more.
     emitter = Thrown(mvfx_rigidCapsule, floors, 5);
     emitter.events = 0;
     emitter.lifetime = mvfxMakeRangeSource(0.15f, 0.25f);
@@ -248,7 +252,7 @@ static void TestFloor(Gpu* gpu, mvfxGpu* kernels)
         .kind = mvfx_sourceRange, .min = {0, 0, 1.5707963f}, .max = {0, 0, 1.5707963f}};
     emitter.angularVelocity = (mvfxVectorSource){0};
     emitter.velocity.speed = mvfxMakeRangeSource(0.1f, 0.2f);
-    Met(gpu, kernels, &(Run){.mostApart = 36, .emitters = &emitter, .leastRigidCapped = 1},
+    Met(gpu, kernels, &(Run){.mostApart = 54, .emitters = &emitter, .leastRigidCapped = 1},
         "capsules born lying on five floors, contacts dropped");
 }
 
@@ -1232,11 +1236,14 @@ static void TestFloorNeedles(Gpu* gpu, mvfxGpu* kernels)
     // 9 and 89 boxes, measured on lavapipe; 185 to 256 with the contacts'
     // turns taken in the world, and boxes 4e-9 across rolling then parted
     // away from the floor too); 0.1 across, none or one does. Each bound is
-    // half again the count measured, at least 4.
+    // half again the count measured, at least 4, but for those 4e-9 across
+    // dropped upright, which every last place parts: a quarter more than
+    // the most over 33 runs shaken as the five floors' (136 capsules and
+    // 134 boxes).
     static const mvfxCollider floor = {
         .kind = mvfx_colliderPlane, .center = {0, -0.7f, 0}, .normal = {0, 1, 0}};
     static const float across[2] = {0.1f, 4e-9f};
-    static const int32_t most[2][2][2] = {{{4, 4}, {131, 153}}, {{4, 4}, {14, 134}}};
+    static const int32_t most[2][2][2] = {{{4, 4}, {131, 170}}, {{4, 4}, {14, 168}}};
     for (int32_t shape = 1; shape < 3; ++shape)
     {
         for (int32_t w = 0; w < 2; ++w)
