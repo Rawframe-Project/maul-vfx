@@ -102,6 +102,11 @@ static void MakeContext(void)
     }
 }
 
+static int32_t Least(int32_t a, int32_t b)
+{
+    return a < b ? a : b;
+}
+
 // Cuts the emitters of rigid bodies, in the caller's memory, to a crowd
 // that still overfills a body's candidates and its pool of contacts: with
 // thousands of them in one place a step takes minutes here.
@@ -109,9 +114,14 @@ static void CutBodies(mvfxEmitterDef* emitters, int32_t count)
 {
     for (int32_t i = 0; i < count; ++i)
     {
-        if (emitters[i].rigid.enable && emitters[i].capacity > MOST_BODIES)
+        mvfxEmitterDef* e = &emitters[i];
+        if (e->rigid.enable && e->capacity > MOST_BODIES)
         {
-            emitters[i].capacity = MOST_BODIES;
+            // The rooms for births with it: a def with one above its
+            // capacity is refused.
+            e->capacity = MOST_BODIES;
+            e->hostSpawnCapacity = Least(e->hostSpawnCapacity, MOST_BODIES);
+            e->eventSpawn.capacity = Least(e->eventSpawn.capacity, MOST_BODIES);
         }
     }
 }
