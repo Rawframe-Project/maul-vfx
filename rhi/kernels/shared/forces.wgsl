@@ -116,7 +116,8 @@ fn curlOctave(cell: vec3<u32>, f: vec3<f32>, seed: u32) -> vec3<f32> {
     var g20 = 0.0;
     var g10 = 0.0;
     var g01 = 0.0;
-    for (var corner = 0u; corner < 8u; corner++) {
+    let most = turns(8u);
+    for (var corner = 0u; corner < most; corner++) {
         let i = corner & 1u;
         let j = (corner >> 1u) & 1u;
         let k = (corner >> 2u) & 1u;
@@ -216,7 +217,8 @@ fn gasSample(start: u32, n: vec3<u32>, axis: u32, p: vec3<f32>) -> f32 {
     var y = vec2<u32>(low.y, high.y);
     var z = vec2<u32>(low.z, high.z);
     var sum = 0.0;
-    for (var corner = 0u; corner < 8u; corner++) {
+    let most = turns(8u);
+    for (var corner = 0u; corner < most; corner++) {
         let a = corner & 1u;
         let b = (corner >> 1u) & 1u;
         let d = corner >> 2u;

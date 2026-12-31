@@ -317,6 +317,14 @@ struct Root {
     end: u32,
 }
 
+// A loop's count of turns as a number no compiler knows, for one with much
+// in it: a driver's may write a loop of a known count out once a turn, with
+// all it calls. AMD's took more than 8 GB for eventWrite that way, and 1 GB
+// with this. The word added is 0.
+fn turns(count: u32) -> u32 {
+    return count + params.forceHead.w;
+}
+
 var<immediate> root: Root;
 @group(0) @binding(1) var<storage, read_write> births: array<vec4<u32>>;
 @group(0) @binding(2) var<storage, read_write> source: array<u32>;

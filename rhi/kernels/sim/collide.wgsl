@@ -232,7 +232,8 @@ fn crossField(c: Collider, a: vec3<f32>, b: vec3<f32>, t: ptr<function, f32>) ->
             continue;
         }
         // Halve [before, at] toward the crossing, keeping the allowed end.
-        for (var halving = 0u; halving < FIELD_HALVINGS && i > 0u; halving++) {
+        let most = turns(FIELD_HALVINGS);
+        for (var halving = 0u; halving < most && i > 0u; halving++) {
             let middle = 0.5 * (before + at);
             if (gridField(c, a + middle * d) < 0.0) {
                 at = middle;

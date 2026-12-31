@@ -46,7 +46,8 @@ const EMPTY_LOW: f32 = 3.40282347e38;
 fn scatterBirths(@builtin(local_invocation_index) local: u32,
                  @builtin(workgroup_id) group: vec3<u32>) {
     var mine = keptBirths(local, group.x);
-    for (var k = 0u; k < ITEMS; k++) {
+    let most = turns(ITEMS);
+    for (var k = 0u; k < most; k++) {
         if (mine[k].y != NONE) {
             spawnAt(mine[k].x, mine[k].y, bornFree(mine[k].x));
         }
@@ -58,7 +59,8 @@ fn scatterBirths(@builtin(local_invocation_index) local: u32,
 fn scatterCollidingBirths(@builtin(local_invocation_index) local: u32,
                           @builtin(workgroup_id) group: vec3<u32>) {
     var mine = keptBirths(local, group.x);
-    for (var k = 0u; k < ITEMS; k++) {
+    let most = turns(ITEMS);
+    for (var k = 0u; k < most; k++) {
         if (mine[k].y != NONE) {
             spawnAt(mine[k].x, mine[k].y, bornColliding(mine[k].x));
         }
@@ -70,7 +72,8 @@ fn scatterCollidingBirths(@builtin(local_invocation_index) local: u32,
 fn scatterRigidBirths(@builtin(local_invocation_index) local: u32,
                       @builtin(workgroup_id) group: vec3<u32>) {
     var mine = keptBirths(local, group.x);
-    for (var k = 0u; k < ITEMS; k++) {
+    let most = turns(ITEMS);
+    for (var k = 0u; k < most; k++) {
         if (mine[k].y != NONE) {
             spawnAt(mine[k].x, mine[k].y, keptNewborn(mine[k].x));
         }

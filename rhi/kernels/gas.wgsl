@@ -69,6 +69,11 @@ fn heldFace(v: f32) -> f32 {
 
 // include: shared/gas_lift.wgsl
 
+// A loop's count as a number no compiler knows, as sim.wgsl's.
+fn turns(count: u32) -> u32 {
+    return count + gas.forceHead.w;
+}
+
 // include: shared/forces.wgsl
 
 // include: shared/colliders.wgsl

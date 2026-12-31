@@ -65,6 +65,14 @@ The Vulkan drivers of NVIDIA and AMD run a kernel's function calls as calls, whe
 - **Keep a loop's bound still.** Its counter goes only where the bound cannot change in the loop: a constant, a `let` from before the loop, a member of a uniform. `i <= n` keeps it, since `n` might be the largest number.
 - **Run the suites on the card again,** since the driver compiles other code. With the calls in place it gave a load the value from before a store of the same invocation to the same word, so a kernel named here keeps what it stores in a variable and does not read it back before a barrier, as `frameTarget` in `sim/unit_frames.wgsl` and `solvePair` in `sim/rigid_pair_solve.wgsl` do.
 
+## Loops a compiler writes out
+
+A driver's compiler may write a loop whose count it knows out, once a turn, with all the loop calls and the known loops in it. On an integrated Radeon with Direct3D 12 (driver 32.0.11024.2) `eventWrite`, four births in a loop of four, ran out of 8 GB, and a dozen other kernels took 3 to 6 GB and up to a minute ([#416](https://github.com/Rawframe-Project/maul-vfx/issues/416)). With the counts hidden none takes more than 2.4 GB.
+
+- **A loop with much in it takes its count from `turns(count)`,** which adds a word of the constant buffer that is always 0, in a `let` before the loop (its bound stays still, see above). The turns are the same.
+- **`tools/check_kernel_loops.py` refuses one that does not:** it counts the statements each loop of up to 16 turns comes to written out, and `--list` shows the largest. One that may stay as it is says why on the line before it (`// written out: <why>`).
+- **What it cannot see is measured:** make each kernel alone on the card, in a process of its own held to some memory, and note its time and its peak. A driver keeps what it has made once, so a second run tells nothing.
+
 ## Registers
 
 NVIDIA's Vulkan driver gives every thread of a pipeline the registers of its dearest place, and the more a thread holds the fewer run at once. So a kernel slows down by code that never runs: a longer bounce took `units` from 128 registers to 173, and cloth 1.7 times as long with no collider in reach ([#495](https://github.com/Rawframe-Project/maul-vfx/pull/495)). The driver tells the number, with the size of the code and the seconds of the compile, and nothing runs on the device:
