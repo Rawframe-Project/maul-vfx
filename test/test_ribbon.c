@@ -3,7 +3,8 @@
 //
 // Ribbons: one ribbon's points with their tangents, normalized lengths,
 // widths and colours over length; a ribbon per batch, a lone particle
-// drawn as none; a ribbon per event's particle; a local emitter's ribbon
+// drawn as none; long ribbons, whose points are written in runs; a ribbon
+// per event's particle; a local emitter's ribbon
 // in the world; buffers too small, counts alone, an emitter not drawn as
 // ribbons; the particle record's ribbon fields; the scratch; the def's
 // checks and the call's refusals.
@@ -195,6 +196,68 @@ static void TestPerBatch(void)
                                     &pointCount, &ribbonCount) == mvfx_success &&
               pointCount == 5 && ribbonCount == 2,
           "the counts alone");
+    mvfxDestroyContext(scene.context);
+}
+
+// Whether point g of a straight ribbon of so many particles a unit apart
+// along x, three pieces a segment, holds its values.
+static bool IsStraight(const Point* p, int32_t g, int32_t particles, uint32_t firstSerial,
+                       uint32_t ribbon)
+{
+    float along = (float)g / (float)(3 * (particles - 1));
+    return fabsf(p->position[0] - (float)g / 3.0f) <= 1e-4f && Near(p->position[1], 0.0f) &&
+           Near(p->tangent[0], 1.0f) && p->width == 0.5f && Near(p->length, along) &&
+           p->along == p->length && p->ribbon == ribbon &&
+           p->serial == firstSerial + (uint32_t)((g + 1) / 3) && p->color[0] == 1.0f;
+}
+
+static void TestLong(void)
+{
+    // Ribbons of 150 and of 40 particles, 448 points and 118: more than are
+    // written at once, and than the places kept from the measuring.
+    enum
+    {
+        LONG = 150,
+        SHORT = 40,
+        POINTS = 3 * (LONG - 1) + 1 + 3 * (SHORT - 1) + 1
+    };
+    mvfxEmitterDef emitter = Ribbon(mvfx_ribbonPerBatch);
+    emitter.capacity = LONG + SHORT;
+    emitter.hostSpawnCapacity = LONG + SHORT;
+    emitter.ribbon.pieces = 3;
+    Scene scene = NewScene(&emitter, 1);
+    static double places[LONG * 3];
+    for (int32_t j = 0; j < LONG; ++j)
+    {
+        places[3 * j] = (double)j;
+    }
+    Spawn(&scene, 0, places, LONG);
+    Spawn(&scene, 0, places, SHORT);
+    static Point points[POINTS];
+    mvfxRibbon ribbons[2] = {0};
+    static uint32_t scratch[(LONG + SHORT) * 4];
+    static const mvfxView view = {0};
+    const mvfxRibbonBuffers buffers = {.points = points,
+                                       .pointCapacity = POINTS,
+                                       .ribbons = ribbons,
+                                       .ribbonCapacity = 2,
+                                       .scratch = scratch,
+                                       .scratchBytes = sizeof scratch};
+    int64_t pointCount = 0;
+    int64_t ribbonCount = 0;
+    CHECK(mvfxInstance_WriteRibbons(scene.context, scene.instance, 0, scene.layout, &view, &buffers,
+                                    &pointCount, &ribbonCount) == mvfx_success &&
+              pointCount == POINTS && ribbonCount == 2 && ribbons[1].first == ribbons[0].count &&
+              ribbons[1].count == POINTS - ribbons[0].count,
+          "both ribbons written");
+    bool straight = true;
+    for (int32_t g = 0; g < POINTS; ++g)
+    {
+        bool second = g >= ribbons[0].count;
+        straight = straight && IsStraight(&points[g], second ? g - ribbons[0].count : g,
+                                          second ? SHORT : LONG, second ? LONG : 0, second ? 1 : 0);
+    }
+    CHECK(straight, "every point of both holds its values");
     mvfxDestroyContext(scene.context);
 }
 
@@ -498,6 +561,7 @@ int main(void)
 {
     TestOne();
     TestPerBatch();
+    TestLong();
     TestStopsAtTheFirstMiss();
     TestPerSource();
     TestPerSourceApart();

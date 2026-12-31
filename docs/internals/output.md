@@ -15,7 +15,7 @@ A sort by place ([src/sort.c](../../src/sort.c)) turns each particle's depth or 
 ## Quads, ribbons and tubes
 
 - **Quads** ([src/expand.c](../../src/expand.c)) are four vertices a particle in the order the records take, turned by the sprite def's billboard against the view's axes.
-- **Ribbons** ([src/ribbon.c](../../src/ribbon.c)) chain an emitter's live particles by ribbon id, oldest first; the pool's birth order makes the chain order free. A segment is cut into pieces along a centripetal Catmull-Rom spline (alpha 1/2), which never forms cusps or self-intersections within a segment when points bunch up, as a uniform spline does. With a bend angle the pieces adapt to the turn. Width and colour along the ribbon are curves over its normalized length.
+- **Ribbons** ([src/ribbon.c](../../src/ribbon.c), their walk along the curve in [src/ribbon_walk.c](../../src/ribbon_walk.c)) chain an emitter's live particles by ribbon id, oldest first; the pool's birth order makes the chain order free. A segment is cut into pieces along a centripetal Catmull-Rom spline (alpha 1/2), which never forms cusps or self-intersections within a segment when points bunch up, as a uniform spline does. With a bend angle the pieces adapt to the turn. Width and colour along the ribbon are curves over its normalized length.
 - **Tubes** ([src/tube.c](../../src/tube.c)) place a ring about each point turned by rotation-minimizing frames (the double reflection method), carried from point to point, so a tube does not twist about its curve as Frenet frames do at inflections.
 
 ## Bounds and draw order

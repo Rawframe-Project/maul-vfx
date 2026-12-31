@@ -424,6 +424,165 @@ void mvfxWriteRecords(const mvfxInstance* instance, int32_t emitter, const mvfxO
     }
 }
 
+void mvfxOpenRibbonRun(mvfxRibbonRun* run, const mvfxRecordSource* source,
+                       const mvfxOutputLayout* layout, unsigned char* records)
+{
+    run->source = source;
+    run->layout = layout;
+    run->records = records;
+    run->count = 0;
+    run->particleCount = 0;
+}
+
+// A particle's index among a run's, added where it is not one of the last
+// two.
+static int32_t RunParticle(mvfxRibbonRun* run, int32_t particle)
+{
+    int32_t n = run->particleCount;
+    for (int32_t j = n - 1; j >= 0 && j >= n - 2; --j)
+    {
+        if (run->particles[j] == particle)
+        {
+            return j;
+        }
+    }
+    run->particles[n] = particle;
+    run->particleCount = n + 1;
+    return n;
+}
+
+void mvfxAddRibbonPoint(mvfxRibbonRun* run, int32_t first, int32_t second, float fraction,
+                        const double place[3], const mvfxRibbonPoint* point)
+{
+    if (run->count == MVFX_RIBBON_RUN || run->particleCount > MVFX_RIBBON_RUN - 2)
+    {
+        mvfxWriteRibbonRun(run);
+    }
+    int32_t j = run->count;
+    run->firsts[j] = RunParticle(run, first);
+    run->seconds[j] = RunParticle(run, second);
+    run->fractions[j] = fraction;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        run->places[j][k] = place[k];
+    }
+    run->points[j] = *point;
+    run->count = j + 1;
+}
+
+// Whether a run's point j lies between two particles.
+MVFX_NODISCARD static bool LiesBetween(const mvfxRibbonRun* run, int32_t j)
+{
+    return run->fractions[j] != 0.0f && run->firsts[j] != run->seconds[j];
+}
+
+// A run's values for a field the points hold themselves.
+static void PointValuesOf(const mvfxRibbonRun* run, const mvfxLayoutField* f, float v[][4],
+                          uint32_t w[][4])
+{
+    for (int32_t j = 0; j < run->count; ++j)
+    {
+        if (f->field == mvfx_recordPosition)
+        {
+            for (int32_t k = 0; k < 3; ++k)
+            {
+                v[j][k] = (float)(run->places[j][k] - run->source->viewOrigin[k]);
+            }
+            continue;
+        }
+        RibbonValuesOf(run->source, f, 0, &run->points[j], v[j], w[j]);
+        // Between two particles the blend of a value with itself, which
+        // takes the sign off a zero.
+        for (int32_t k = 0; k < 4 && f->field != mvfx_recordRibbon && LiesBetween(run, j); ++k)
+        {
+            v[j][k] += 0.0f;
+        }
+    }
+}
+
+// A particle's values as a ribbon point takes them: its colour by the
+// point's, its size's X by the point's width.
+static void ByPoint(mvfxRecordField field, const mvfxRibbonPoint* point, float v[4])
+{
+    for (int32_t k = 0; field == mvfx_recordColor && k < 4; ++k)
+    {
+        v[k] *= point->color[k];
+    }
+    if (field == mvfx_recordWidth)
+    {
+        v[0] *= point->width;
+        v[1] = 0.0f;
+        v[2] = 0.0f;
+    }
+}
+
+// A run's values for a field its particles hold.
+static void BlendedValuesOf(const mvfxRibbonRun* run, const mvfxLayoutField* f, Run* particles,
+                            float v[][4], uint32_t w[][4])
+{
+    float held[MVFX_RIBBON_RUN][4];
+    uint32_t heldWords[MVFX_RIBBON_RUN][4];
+    memset(held, 0, (size_t)particles->count * sizeof held[0]);
+    memset(heldWords, 0, (size_t)particles->count * sizeof heldWords[0]);
+    mvfxLayoutField read = *f;
+    // The width is the size's X.
+    read.field = f->field == mvfx_recordWidth ? mvfx_recordSize : f->field;
+    RunValuesOf(run->source, &read, particles, held, heldWords);
+    bool counted = IsCounted(f->field);
+    for (int32_t j = 0; j < run->count; ++j)
+    {
+        int32_t a = run->firsts[j];
+        int32_t b = run->seconds[j];
+        int32_t nearer = run->fractions[j] < 0.5f ? a : b;
+        bool blends = !counted && LiesBetween(run, j);
+        memcpy(v[j], held[blends ? a : nearer], sizeof v[j]);
+        memcpy(w[j], heldWords[nearer], sizeof w[j]);
+        ByPoint(f->field, &run->points[j], v[j]);
+        if (blends)
+        {
+            float other[4];
+            memcpy(other, held[b], sizeof other);
+            ByPoint(f->field, &run->points[j], other);
+            Between(f->field, v[j], other, run->fractions[j]);
+        }
+    }
+}
+
+void mvfxWriteRibbonRun(mvfxRibbonRun* run)
+{
+    // An empty one may have nowhere to write: a call for the counts alone.
+    if (run->count == 0)
+    {
+        return;
+    }
+    Run particles = {.count = run->particleCount};
+    memcpy(particles.indices, run->particles, (size_t)run->particleCount * sizeof(int32_t));
+    float values[MVFX_RIBBON_RUN][4];
+    uint32_t words[MVFX_RIBBON_RUN][4];
+    for (int32_t f = 0; f < run->layout->fieldCount; ++f)
+    {
+        const mvfxLayoutField* field = &run->layout->fields[f];
+        bool own = field->field == mvfx_recordPosition ||
+                   (field->field >= mvfx_recordTangent && field->field <= mvfx_recordCorner &&
+                    field->field != mvfx_recordWidth);
+        memset(values, 0, (size_t)run->count * sizeof values[0]);
+        memset(words, 0, (size_t)run->count * sizeof words[0]);
+        if (own)
+        {
+            PointValuesOf(run, field, values, words);
+        }
+        else
+        {
+            BlendedValuesOf(run, field, &particles, values, words);
+        }
+        mvfxWriteFieldRun(field, values, words, run->count, run->records,
+                          (int32_t)run->layout->stride);
+    }
+    run->records += run->count * (int64_t)run->layout->stride;
+    run->count = 0;
+    run->particleCount = 0;
+}
+
 bool mvfxIsViewValid(const mvfxView* view)
 {
     bool valid = true;

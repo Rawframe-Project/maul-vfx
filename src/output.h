@@ -7,6 +7,7 @@
 #ifndef MAUL_VFX_SRC_OUTPUT_H
 #define MAUL_VFX_SRC_OUTPUT_H
 
+#include "appearance.h"
 #include "instance.h"
 #include "layout.h"
 #include "space.h"
@@ -59,6 +60,44 @@ void mvfxWriteRecord(const mvfxRecordSource* source, const mvfxOutputLayout* lay
 void mvfxWriteRibbonRecord(const mvfxRecordSource* source, const mvfxOutputLayout* layout,
                            int32_t first, int32_t second, float fraction, const double place[3],
                            const mvfxRibbonPoint* point, unsigned char* record);
+
+// The most points of a run of ribbon records, and the most particles
+// they lie between, whose values are taken as one run too.
+#define MVFX_RIBBON_RUN MVFX_APPEARANCE_RUN
+
+// Ribbon points gathered to be written together, a field at a time, as
+// mvfxWriteRibbonRecord writes each. The points of a chain share their
+// particles with their neighbours, so each particle's values are taken
+// once.
+typedef struct mvfxRibbonRun
+{
+    const mvfxRecordSource* source;
+    const mvfxOutputLayout* layout;
+    // Where the next record written goes.
+    unsigned char* records;
+    int32_t count;
+    int32_t particleCount;
+    int32_t particles[MVFX_RIBBON_RUN];
+    // Each point's particles as indices of particles, how far between them
+    // it lies, its place in the world and its own values.
+    int32_t firsts[MVFX_RIBBON_RUN];
+    int32_t seconds[MVFX_RIBBON_RUN];
+    float fractions[MVFX_RIBBON_RUN];
+    double places[MVFX_RIBBON_RUN][3];
+    mvfxRibbonPoint points[MVFX_RIBBON_RUN];
+} mvfxRibbonRun;
+
+// An empty run whose records go to records and on.
+void mvfxOpenRibbonRun(mvfxRibbonRun* run, const mvfxRecordSource* source,
+                       const mvfxOutputLayout* layout, unsigned char* records);
+
+// Adds a point as mvfxWriteRibbonRecord takes it, the run written first
+// where it is full.
+void mvfxAddRibbonPoint(mvfxRibbonRun* run, int32_t first, int32_t second, float fraction,
+                        const double place[3], const mvfxRibbonPoint* point);
+
+// Writes the points added since the last write.
+void mvfxWriteRibbonRun(mvfxRibbonRun* run);
 
 // Whether a view is within its bounds.
 MVFX_NODISCARD bool mvfxIsViewValid(const mvfxView* view);

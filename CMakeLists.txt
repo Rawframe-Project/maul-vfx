@@ -151,6 +151,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/output.c
     src/over_life.c
     src/ribbon.c
+    src/ribbon_walk.c
     src/rigid.c
     src/rigid_body.c
     src/rigid_box.c
