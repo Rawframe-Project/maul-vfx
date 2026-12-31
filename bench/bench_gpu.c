@@ -1,36 +1,39 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sirac Ozmen
 //
-// The GPU part's step on the first adapter Maul RHI finds (a software one
-// allowed), wall time from submission to completion: a sprite emitter of
-// 16,384 particles, full, then the same inside 16 distance grids (8 its
-// own, 8 the instance's) at the collision's worst: particles crossing a
-// ball's grid of 64 points a side at 500 a second, a step's segment taking
-// near the 256 samples a grid allows and its 4 contacts, each grid's
-// crossing halved 10 times. Each case prints the best of three runs of 20
-// steps, per particle a step; the collision's figure is the extra over the
-// plain emitter. Then the bytes the plain emitter's step uploads
-// (mvfxGpuSim_GetUploadBytes) and their share of its step: a frame writing
-// that many bytes into a buffer against one writing 4, the best of three
-// runs of 20 frames. Then births from events at 4,096 and 16,384 events a
-// step: a source dying whole each step, its events buffer full, and a
-// sub-emitter taking a birth from each death, both with room for four
-// steps' births, against the same sub-emitter delayed past the run, which
-// keeps no event: the extra is the births' passes (the events kept, their
-// sort by tick in one workgroup, the scan and the merge) and the
-// sub-emitter's own step, a share of the step without them. Last, a full
-// emitter's births at 4,096 a step living a step, room freed only by the
-// deaths of the particles it holds, then living half a step, freed by
-// their own deaths too, each against the same with room for them all:
-// what deciding room costs by the allowance and by the walk. A software
-// adapter's figures say what the GPU's work costs against itself, not
-// what a GPU takes.
+// The GPU part's step on the first adapter Maul RHI finds (a software
+// one allowed), or the one MVFX_RHI_ADAPTER names (test/rhi_driver.h),
+// wall time from submission to completion: a sprite emitter of 16,384
+// particles, full, then the same inside 16 distance grids (8 its own, 8
+// the instance's) at the collision's worst: particles crossing a ball's
+// grid of 64 points a side at 500 a second, a step's segment taking near
+// the 256 samples a grid allows and its 4 contacts, each grid's crossing
+// halved 10 times. That case goes to its full size by steps, and is left
+// out on a card a step of it could hold for a quarter of a second, since
+// Windows resets a card that one holds for two. Each case prints the
+// best of three runs of 20 steps, per particle a step; the collision's
+// figure is the extra over the plain emitter. Then the bytes the plain
+// emitter's step uploads (mvfxGpuSim_GetUploadBytes) and their share of
+// its step: a frame writing that many bytes into a buffer against one
+// writing 4, the best of three runs of 20 frames. Then births from
+// events at 4,096 and 16,384 events a step: a source dying whole each
+// step, its events buffer full, and a sub-emitter taking a birth from
+// each death, both with room for four steps' births, against the same
+// sub-emitter delayed past the run, which keeps no event: the extra is
+// the births' passes (the events kept, their sort by tick in one
+// workgroup, the scan and the merge) and the sub-emitter's own step, a
+// share of the step without them. Last, a full emitter's births at 4,096
+// a step living a step, room freed only by the deaths of the particles
+// it holds, then living half a step, freed by their own deaths too, each
+// against the same with room for them all: what deciding room costs by
+// the allowance and by the walk. A software adapter's figures say what
+// the GPU's work costs against itself, not what a GPU takes.
 
 #include "bench_clock.h"
+#include "rhi_driver.h"
 
 #include "maul-rhi/encoder.h"
 #include "maul-rhi/frame.h"
-#include "maul-rhi/instance.h"
 #include "maul-rhi/resources.h"
 #include "maul-vfx-rhi/gpu.h"
 #include "maul-vfx-rhi/sim.h"
@@ -50,39 +53,14 @@
 #define STEPS    20
 #define RUNS     3
 #define WAIT_NS  600000000000ull
+// The longest a step of the grids' case may come to, in ns.
+#define LONGEST_NS 0.25e9
 
 typedef struct Gpu
 {
     mrhiInstance* instance;
     mrhiDevice* device;
 } Gpu;
-
-static bool Open(Gpu* gpu)
-{
-    *gpu = (Gpu){0};
-    mrhiInstanceDef def = mrhiDefaultInstanceDef();
-    mrhiAdapterRequestDef search = mrhiDefaultAdapterRequestDef();
-    search.allowSoftware = true;
-    mrhiRequestId request;
-    mrhiInstanceNotification record;
-    mrhiAdapterId adapter;
-    size_t count = 0;
-    if (mrhiCreateInstance(&def, &gpu->instance) != mrhi_success ||
-        mrhiInstance_RequestAdapters(gpu->instance, &search, &request) != mrhi_success ||
-        mrhiInstance_TakeNotification(gpu->instance, &record) != mrhi_success ||
-        record.outcome != mrhi_success ||
-        mrhiInstance_GetAdapters(gpu->instance, &adapter, 1, &count) != mrhi_success || count == 0)
-    {
-        return false;
-    }
-    mrhiDeviceDef deviceDef = mrhiDefaultDeviceDef();
-    deviceDef.adapter = adapter;
-    // The grids' first upload: two of 512 KiB.
-    deviceDef.budgets.frameUploadBytes = 8u << 20u;
-    return mrhiCreateDevice(gpu->instance, &deviceDef, &gpu->device, &request) == mrhi_success &&
-           mrhiInstance_TakeNotification(gpu->instance, &record) == mrhi_success &&
-           record.outcome == mrhi_success;
-}
 
 static void Close(Gpu* gpu)
 {
@@ -159,15 +137,17 @@ static mvfxGridDef BallGrid(void)
     return def;
 }
 
-static const mvfxBurst s_fill[1] = {
-    {.time = 0.0f, .minCount = CAPACITY, .maxCount = CAPACITY, .cycles = 1, .probability = 1}};
+static mvfxBurst s_fill[1] = {{.time = 0.0f, .cycles = 1, .probability = 1}};
 
-// The emitter: full from its first step, its particles inside the balls
+// The emitter of count particles: full from its first step, its particles inside the balls
 // and living past the run; with colliders, 8 inside balls of the grid.
-static mvfxEmitterDef Emitter(const mvfxCollider* colliders, int32_t colliderCount, float speed)
+static mvfxEmitterDef Emitter(int32_t count, const mvfxCollider* colliders, int32_t colliderCount,
+                              float speed)
 {
+    s_fill[0].minCount = count;
+    s_fill[0].maxCount = count;
     mvfxEmitterDef emitter = mvfxDefaultEmitterDef();
-    emitter.capacity = CAPACITY;
+    emitter.capacity = count;
     emitter.bursts = s_fill;
     emitter.burstCount = 1;
     emitter.lifetime = mvfxMakeRangeSource(100.0f, 100.0f);
@@ -181,10 +161,10 @@ static mvfxEmitterDef Emitter(const mvfxCollider* colliders, int32_t colliderCou
     return emitter;
 }
 
-// The best of RUNS runs of STEPS steps after WARM, in ns a particle a
-// step, and the bytes the last step uploaded; a negative value when a step
-// fails.
-static double Run(Gpu* gpu, mvfxGpu* kernels, bool colliding, int64_t* uploadedOut)
+// The best of RUNS runs of STEPS steps after WARM of count particles, in ns
+// a particle a step, and the bytes the last step uploaded; a negative value
+// when a step fails.
+static double Run(Gpu* gpu, mvfxGpu* kernels, int32_t count, bool colliding, int64_t* uploadedOut)
 {
     mvfxContextDef contextDef = mvfxDefaultContextDef();
     mvfxContext* context = NULL;
@@ -209,7 +189,7 @@ static double Run(Gpu* gpu, mvfxGpu* kernels, bool colliding, int64_t* uploadedO
     {
         balls[c].grid = grid;
     }
-    mvfxEmitterDef emitter = Emitter(balls, colliding ? MVFX_MAX_COLLIDERS : 0, 500.0f);
+    mvfxEmitterDef emitter = Emitter(count, balls, colliding ? MVFX_MAX_COLLIDERS : 0, 500.0f);
     mvfxEffectDef effectDef = mvfxDefaultEffectDef();
     effectDef.emitters = &emitter;
     effectDef.emitterCount = 1;
@@ -249,7 +229,25 @@ static double Run(Gpu* gpu, mvfxGpu* kernels, bool colliding, int64_t* uploadedO
     made = made && mvfxGpuSim_GetUploadBytes(sim, uploadedOut) == mvfx_success;
     mvfxDestroyGpuSim(sim);
     mvfxDestroyContext(context);
-    return made ? best * 1e9 / ((double)STEPS * CAPACITY) : -1.0;
+    return made ? best * 1e9 / ((double)STEPS * count) : -1.0;
+}
+
+// The grids' case at its full size, or 0 where a step of it might come to
+// more than LONGEST_NS: a sixteenth of the size at a time, each taken for
+// sixteen times as long as the last.
+static double Grids(Gpu* gpu, mvfxGpu* kernels)
+{
+    int64_t unused = 0;
+    double each = 0.0;
+    for (int32_t count = CAPACITY / 256; each >= 0.0 && count <= CAPACITY; count *= 16)
+    {
+        if (each * (double)count > LONGEST_NS)
+        {
+            return 0.0;
+        }
+        each = Run(gpu, kernels, count, true, &unused);
+    }
+    return each;
 }
 
 // The best of RUNS runs of STEPS steps after WARM, in ns a step, of a
@@ -267,7 +265,7 @@ static double Births(Gpu* gpu, mvfxGpu* kernels, int32_t births, int32_t room, b
     {
         return -1.0;
     }
-    mvfxEmitterDef emitters[2] = {Emitter(NULL, 0, 1.0f), Emitter(NULL, 0, 1.0f)};
+    mvfxEmitterDef emitters[2] = {Emitter(births, NULL, 0, 1.0f), Emitter(births, NULL, 0, 1.0f)};
     emitters[0].capacity = room * births;
     emitters[0].burstCount = 0;
     emitters[0].rate = (float)births * 60.0f;
@@ -378,12 +376,17 @@ static double Uploads(Gpu* gpu, uint64_t bytes)
 
 int main(void)
 {
-    Gpu gpu;
-    if (!Open(&gpu))
+    Gpu gpu = {0};
+    mrhiAdapterId adapter;
+    mrhiDeviceDef deviceDef = mrhiDefaultDeviceDef();
+    // The grids' first upload: two of 512 KiB.
+    deviceDef.budgets.frameUploadBytes = 8u << 20u;
+    int opened = OpenDevice(deviceDef, &gpu.instance, &adapter, &gpu.device);
+    if (opened != 0)
     {
         Close(&gpu);
-        printf("no adapter: nothing measured\n");
-        return 0;
+        printf("nothing measured\n");
+        return opened == 77 ? 0 : opened;
     }
     mvfxGpuDef def = mvfxDefaultGpuDef();
     def.device = gpu.device;
@@ -391,9 +394,8 @@ int main(void)
     mvfxGpu* kernels = NULL;
     int failed = mvfxCreateGpu(&def, &kernels) != mvfx_success || !AwaitReady(&gpu, kernels);
     int64_t uploaded = 0;
-    int64_t unused = 0;
-    double plain = failed ? -1.0 : Run(&gpu, kernels, false, &uploaded);
-    double colliding = plain < 0.0 ? -1.0 : Run(&gpu, kernels, true, &unused);
+    double plain = failed ? -1.0 : Run(&gpu, kernels, CAPACITY, false, &uploaded);
+    double colliding = plain < 0.0 ? -1.0 : Grids(&gpu, kernels);
     double many = colliding < 0.0 ? -1.0 : Uploads(&gpu, (uint64_t)uploaded);
     double few = many < 0.0 ? -1.0 : Uploads(&gpu, 4);
     if (plain < 0.0 || colliding < 0.0 || few < 0.0)
@@ -405,8 +407,15 @@ int main(void)
     {
         printf("# %d particles, wall time a step from submission\n", CAPACITY);
         printf("%-44s %12.2f ns a particle\n", "the sprite emitter's GPU step", plain);
-        printf("%-44s %12.2f ns a particle\n", "16 distance grids at the worst (extra)",
-               colliding - plain);
+        if (colliding > 0.0)
+        {
+            printf("%-44s %12.2f ns a particle\n", "16 distance grids at the worst (extra)",
+                   colliding - plain);
+        }
+        else
+        {
+            printf("%-44s too much for this card: left out\n", "16 distance grids at the worst");
+        }
         double cost = many > few ? many - few : 0.0;
         printf("%-44s %12lld bytes\n", "the plain step's uploads", (long long)uploaded);
         printf("%-44s %12.0f ns, %.2f%% of the step\n",

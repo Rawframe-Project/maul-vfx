@@ -153,7 +153,7 @@ int64_t mvfxDeathTick(int64_t birth, float inverseLife)
     // one age, too many to walk.
     double halfway = 0.5 * ((double)ValueBeside(age, -1) + (double)age);
     int64_t span = (int64_t)ceil(halfway * (double)MVFX_TICKS_PER_SECOND);
-    int64_t tick = birth + (span > 1 ? span : 1);
+    int64_t tick = birth + span;
     return AgeAt(tick, birth) * inverseLife >= 1.0f ? tick : tick + 1;
 }
 
