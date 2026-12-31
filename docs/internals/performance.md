@@ -27,10 +27,10 @@ The targets: at most Effekseer's instructions, and at most twice the plain loop'
 | Scene | Maul VFX | Effekseer | Plain loop | Against Effekseer | Against the plain loop |
 |---|---|---|---|---|---|
 | Update | 63.2 (3.4 ns) | 1,293.5 (168.1 ns) | 46.9 (2.3 ns) | met: 0.05 of its instructions | met: 1.3 times |
-| Update and records | 451.6 (22.0 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.25 | met: 1.96 times |
-| Ground collision, update and records | 622.7 (32.2 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.30 | not met: 2.7 times ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
+| Update and records | 184.4 (8.1 ns) | 1,818.5 (298.6 ns) | 229.9 (12.5 ns) | met: 0.10 | met: 0.8 times |
+| Ground collision, update and records | 355.5 (18.8 ns) | 2,098.5 (312.5 ns) | 233.4 (15.0 ns) | met: 0.17 | met: 1.5 times |
 
-On both the library's side and the plain loop's, size and colour over life are made for the records alone. The records take about 380 instructions a particle against the plain loop's 183, and one ground plane adds 171 where the plain loop's test adds 3.5; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not. Instruction counts are steady from run to run; each time is the fastest of the program's runs on the day, at load averages of 5 to 15.
+On both the library's side and the plain loop's, size and colour over life are made for the records alone. The records take about 121 instructions a particle against the plain loop's 183, since a run of 64 particles is worked out a component at a time, and one ground plane adds 171 where the plain loop's test adds 3.5; the library's collision sweeps the particle's radius and keeps contacts and events, which the plain loop does not. Instruction counts are steady from run to run; each time is the fastest of the program's runs on the day, at load averages of 5 to 15.
 
 ### The library's own targets
 
@@ -40,15 +40,17 @@ On both the library's side and the plain loop's, size and colour over life are m
 | Sprite update, one octave of turbulence | 110.85 ns (2,155.1) | 150 ns | met |
 | Sprite update, baked turbulence | 53.77 ns (799.3) | 70 ns | met |
 | Collision with 3 planes and a sphere, the extra | 12.70 ns (209.0) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
-| Packing records | 14.84 ns (379.6) | 3 ns | not met ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
-| Radix sort for a view, the extra | 11.81 ns (133.0) | 10 ns | not met ([#359](https://github.com/Rawframe-Project/maul-vfx/issues/359)) |
-| Ribbon output, 2 pieces a segment | 59.72 ns (1,113.9) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
+| Packing records | 4.54 ns (121.5) | 3 ns | not met ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
+| Radix sort for a view, the extra | 9.1 to 12.6 ns (151.6) | 10 ns | not met in every run ([#359](https://github.com/Rawframe-Project/maul-vfx/issues/359)) |
+| Ribbon output, 2 pieces a segment | 52.08 ns (991.8) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
 | An idle emitter | 15.89 ns (372.2) a step | 50 ns | met |
 | A finished instance | 12.21 ns (316.2) a step | 20 ns | met |
 | A sprite particle's memory | 90 bytes | 64 bytes | not met ([#360](https://github.com/Rawframe-Project/maul-vfx/issues/360)) |
 | An instance's fixed memory, one emitter | 4,032 bytes | 1,024 bytes | not met ([#361](https://github.com/Rawframe-Project/maul-vfx/issues/361)) |
 | The compiled effect's memory | 13,200 bytes | 16,384 bytes | met |
 | A rigid body's step, growth from 1,001 to 15,626 bodies of mixed sizes | 0.98 times the instructions (18,189.2 to 17,891.9 a body) | 1.25 times | met |
+
+The sort's extra is counted over packing without a sort. It rose from 133.0 instructions when packing was made to copy particles that lie together: sorted ones are still gathered one by one, and that is now part of the sort's price. The sort is the same, and packing with it fell from 521 instructions to 273.
 
 ### The GPU part
 

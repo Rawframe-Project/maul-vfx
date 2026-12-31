@@ -306,31 +306,70 @@ void mvfxWriteRibbonRecord(const mvfxRecordSource* source, const mvfxOutputLayou
     }
 }
 
-// The places of a run of particles, relative to the view's origin.
-static void PositionsOf(const mvfxRecordSource* s, const int32_t* run, int32_t n, float v[][4])
+// A value of a run of particles, a lane for each component.
+typedef float Lanes[4][MVFX_APPEARANCE_RUN];
+
+// Whether a map only moves, so that its turn can be left out with every bit
+// the same. A turn's sums may take the sign off a zero, and adding the move
+// back does so too, unless that is itself the zero below 0.
+MVFX_NODISCARD static bool OnlyMoves(const mvfxSpaceMap* map)
 {
-    const float* x = mvfxAttributeArray(s->instance, s->emitter, mvfx_attributePositionX);
-    const float* y = mvfxAttributeArray(s->instance, s->emitter, mvfx_attributePositionY);
-    const float* z = mvfxAttributeArray(s->instance, s->emitter, mvfx_attributePositionZ);
-    for (int32_t j = 0; j < n; ++j)
+    const float* q = map->rotation;
+    bool moves = map->sigma == 1.0f && q[0] == 0.0f && q[1] == 0.0f && q[2] == 0.0f && q[3] == 1.0f;
+    for (int32_t k = 0; k < 3; ++k)
     {
-        float p[3] = {x[run[j]], y[run[j]], z[run[j]]};
+        moves = moves && !(map->before[k] == 0.0 && signbit(map->before[k]));
+    }
+    return moves;
+}
+
+// The places of a run of particles, relative to the view's origin.
+static void PositionsOf(const mvfxRecordSource* s, const mvfxParticleRun* run, Lanes v)
+{
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        mvfxGatherFloats(mvfxAttributeArray(s->instance, s->emitter,
+                                            (mvfxAttribute)(mvfx_attributePositionX + k)),
+                         run, v[k]);
+    }
+    // Copies, which nothing written can change: the compiler takes several
+    // places at once.
+    const mvfxSpaceMap map = s->map;
+    const double origin[3] = {s->viewOrigin[0], s->viewOrigin[1], s->viewOrigin[2]};
+    if (OnlyMoves(&map))
+    {
+        for (int32_t j = 0; j < run->count; ++j)
+        {
+            double x = (double)v[0][j] - map.after[0];
+            double y = (double)v[1][j] - map.after[1];
+            double z = (double)v[2][j] - map.after[2];
+            // What the turn's products of zeros come to: NaN for a place
+            // not finite, else a zero.
+            double turn = 0.0 * (x + y + z);
+            v[0][j] = (float)(x + turn + map.before[0] - origin[0]);
+            v[1][j] = (float)(y + turn + map.before[1] - origin[1]);
+            v[2][j] = (float)(z + turn + map.before[2] - origin[2]);
+        }
+        return;
+    }
+    for (int32_t j = 0; j < run->count; ++j)
+    {
+        const float p[3] = {v[0][j], v[1][j], v[2][j]};
         double world[3];
-        mvfxUnmapPoint(&s->map, p, world);
+        mvfxUnmapPoint(&map, p, world);
         for (int32_t k = 0; k < 3; ++k)
         {
-            v[j][k] = (float)(world[k] - s->viewOrigin[k]);
+            v[k][j] = (float)(world[k] - origin[k]);
         }
     }
 }
 
-// A run of particles being written: their indices, and their ages once
-// a field has needed them.
+// A run of particles being written, and their ages once a field has
+// needed them.
 typedef struct Run
 {
-    int32_t indices[MVFX_APPEARANCE_RUN];
+    mvfxParticleRun particles;
     float ages[MVFX_APPEARANCE_RUN];
-    int32_t count;
     bool aged;
 } Run;
 
@@ -344,10 +383,47 @@ static const float* AgesOf(const mvfxRecordSource* s, Run* run)
     }
     if (!run->aged)
     {
-        mvfxNormalizedAges(s->instance, s->emitter, run->indices, run->count, run->ages);
+        mvfxNormalizedAges(s->instance, s->emitter, &run->particles, run->ages);
         run->aged = true;
     }
     return run->ages;
+}
+
+// A field's first components for a run of particles as lanes; false for a
+// field taken otherwise.
+MVFX_NODISCARD static bool LanesOf(const mvfxRecordSource* s, mvfxRecordField field,
+                                   int32_t components, Run* run, Lanes v)
+{
+    int32_t n = run->particles.count;
+    float sigma = s->map.sigma;
+    switch (field)
+    {
+    case mvfx_recordPosition:
+        PositionsOf(s, &run->particles, v);
+        return true;
+    case mvfx_recordSize:
+        mvfxSizesOf(s->instance, s->emitter, &run->particles, AgesOf(s, run), components, v);
+        // A division by 1 is exact; skipped, as it is slow.
+        for (int32_t k = 0; sigma != 1.0f && k < components; ++k)
+        {
+            for (int32_t j = 0; j < n; ++j)
+            {
+                v[k][j] /= sigma;
+            }
+        }
+        return true;
+    case mvfx_recordAngle:
+        if (mvfxHasAttribute(s->plan, mvfx_attributeAngle))
+        {
+            mvfxGatherFloats(mvfxAttributeArray(s->instance, s->emitter, mvfx_attributeAngle),
+                             &run->particles, v[0]);
+            return true;
+        }
+        memset(v[0], 0, (size_t)n * sizeof v[0][0]);
+        return true;
+    default:
+        return false;
+    }
 }
 
 // A field's values for a run of particles: those every sprite writes
@@ -355,43 +431,27 @@ static const float* AgesOf(const mvfxRecordSource* s, Run* run)
 static void RunValuesOf(const mvfxRecordSource* s, const mvfxLayoutField* f, Run* run, float v[][4],
                         uint32_t w[][4])
 {
-    const int32_t* at = run->indices;
-    int32_t n = run->count;
-    const float* angles = nullptr;
-    switch (f->field)
+    int32_t n = run->particles.count;
+    Lanes lanes;
+    if (LanesOf(s, f->field, f->components, run, lanes))
     {
-    case mvfx_recordPosition:
-        PositionsOf(s, at, n, v);
-        break;
-    case mvfx_recordSize:
-        mvfxSizesOf(s->instance, s->emitter, at, n, AgesOf(s, run), v);
-        for (int32_t j = 0; j < n; ++j)
+        for (int32_t k = 0; k < f->components; ++k)
         {
-            for (int32_t k = 0; k < 3; ++k)
+            for (int32_t j = 0; j < n; ++j)
             {
-                v[j][k] /= s->map.sigma;
+                v[j][k] = lanes[k][j];
             }
         }
-        break;
-    case mvfx_recordColor:
-        mvfxColorsOf(s->instance, s->emitter, at, n, AgesOf(s, run), v);
-        break;
-    case mvfx_recordAngle:
-        if (mvfxHasAttribute(s->plan, mvfx_attributeAngle))
-        {
-            angles = mvfxAttributeArray(s->instance, s->emitter, mvfx_attributeAngle);
-        }
-        for (int32_t j = 0; j < n; ++j)
-        {
-            v[j][0] = angles != nullptr ? angles[at[j]] : 0.0f;
-        }
-        break;
-    default:
-        for (int32_t j = 0; j < n; ++j)
-        {
-            ValuesOf(s, f, at[j], nullptr, v[j], w[j]);
-        }
-        break;
+        return;
+    }
+    if (f->field == mvfx_recordColor)
+    {
+        mvfxColorsOf(s->instance, s->emitter, &run->particles, AgesOf(s, run), v);
+        return;
+    }
+    for (int32_t j = 0; j < n; ++j)
+    {
+        ValuesOf(s, f, run->particles.indices[j], nullptr, v[j], w[j]);
     }
 }
 
@@ -405,21 +465,30 @@ void mvfxWriteRecords(const mvfxInstance* instance, int32_t emitter, const mvfxO
     uint32_t words[MVFX_APPEARANCE_RUN][4];
     for (int64_t first = 0; first < count; first += MVFX_APPEARANCE_RUN)
     {
-        run.count =
+        int32_t n =
             (int32_t)(count - first < MVFX_APPEARANCE_RUN ? count - first : MVFX_APPEARANCE_RUN);
         run.aged = false;
-        for (int32_t j = 0; j < run.count; ++j)
+        run.particles.count = n;
+        run.particles.together = order->indices == nullptr && !order->reverse;
+        for (int32_t j = 0; j < n; ++j)
         {
-            run.indices[j] = mvfxOrderAt(order, first + j);
+            run.particles.indices[j] = mvfxOrderAt(order, first + j);
         }
         unsigned char* at = records + first * (int64_t)layout->stride;
         for (int32_t f = 0; f < layout->fieldCount; ++f)
         {
-            memset(values, 0, (size_t)run.count * sizeof values[0]);
-            memset(words, 0, (size_t)run.count * sizeof words[0]);
-            RunValuesOf(&s, &layout->fields[f], &run, values, words);
-            mvfxWriteFieldRun(&layout->fields[f], values, words, run.count, at,
-                              (int32_t)layout->stride);
+            const mvfxLayoutField* field = &layout->fields[f];
+            Lanes lanes;
+            if (field->format == mvfx_formatFloat32 &&
+                LanesOf(&s, field->field, field->components, &run, lanes))
+            {
+                mvfxWriteLanes(field, lanes, n, at, (int32_t)layout->stride);
+                continue;
+            }
+            memset(values, 0, (size_t)n * sizeof values[0]);
+            memset(words, 0, (size_t)n * sizeof words[0]);
+            RunValuesOf(&s, field, &run, values, words);
+            mvfxWriteFieldRun(field, values, words, n, at, (int32_t)layout->stride);
         }
     }
 }
@@ -522,8 +591,8 @@ static void BlendedValuesOf(const mvfxRibbonRun* run, const mvfxLayoutField* f, 
 {
     float held[MVFX_RIBBON_RUN][4];
     uint32_t heldWords[MVFX_RIBBON_RUN][4];
-    memset(held, 0, (size_t)particles->count * sizeof held[0]);
-    memset(heldWords, 0, (size_t)particles->count * sizeof heldWords[0]);
+    memset(held, 0, (size_t)particles->particles.count * sizeof held[0]);
+    memset(heldWords, 0, (size_t)particles->particles.count * sizeof heldWords[0]);
     mvfxLayoutField read = *f;
     // The width is the size's X.
     read.field = f->field == mvfx_recordWidth ? mvfx_recordSize : f->field;
@@ -555,8 +624,9 @@ void mvfxWriteRibbonRun(mvfxRibbonRun* run)
     {
         return;
     }
-    Run particles = {.count = run->particleCount};
-    memcpy(particles.indices, run->particles, (size_t)run->particleCount * sizeof(int32_t));
+    Run particles = {.particles.count = run->particleCount};
+    memcpy(particles.particles.indices, run->particles,
+           (size_t)run->particleCount * sizeof(int32_t));
     float values[MVFX_RIBBON_RUN][4];
     uint32_t words[MVFX_RIBBON_RUN][4];
     for (int32_t f = 0; f < run->layout->fieldCount; ++f)

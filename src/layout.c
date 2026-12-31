@@ -234,9 +234,87 @@ void mvfxWriteField(const mvfxLayoutField* field, const float values[4], const u
     }
 }
 
+void mvfxWriteLanes(const mvfxLayoutField* field, const float lanes[][MVFX_LAYOUT_RUN], int32_t n,
+                    unsigned char* records, int32_t stride)
+{
+    int32_t components = field->components;
+    uint32_t offset = field->offset;
+    for (int32_t k = 0; k < components; ++k)
+    {
+        unsigned char* at = records + offset + 4 * (size_t)k;
+        for (int32_t j = 0; j < n; ++j, at += stride)
+        {
+            memcpy(at, &lanes[k][j], 4);
+        }
+    }
+}
+
+// Copies the first components of each value; inline, so that a call with a
+// constant count has no loop over them.
+static inline void CopyFloats(const float values[][4], int32_t components, int32_t n,
+                              unsigned char* at, int32_t stride)
+{
+    for (int32_t j = 0; j < n; ++j, at += stride)
+    {
+        for (int32_t k = 0; k < components; ++k)
+        {
+            memcpy(at + 4 * (size_t)k, &values[j][k], 4);
+        }
+    }
+}
+
+static void WriteFloats(const float values[][4], int32_t components, int32_t n, unsigned char* at,
+                        int32_t stride)
+{
+    switch (components)
+    {
+    case 1:
+        CopyFloats(values, 1, n, at, stride);
+        break;
+    case 2:
+        CopyFloats(values, 2, n, at, stride);
+        break;
+    case 3:
+        CopyFloats(values, 3, n, at, stride);
+        break;
+    default:
+        CopyFloats(values, 4, n, at, stride);
+        break;
+    }
+}
+
+// Four channels in 8 bits: a pass over all the values and one over the
+// records, so that the compiler takes several values at once.
+static void WriteUnorms(const float values[][4], int32_t n, unsigned char* at, int32_t stride)
+{
+    float x[4 * MVFX_LAYOUT_RUN];
+    uint8_t bytes[4 * MVFX_LAYOUT_RUN];
+    memcpy(x, values, (size_t)n * sizeof values[0]);
+    for (int32_t i = 0; i < 4 * n; ++i)
+    {
+        float held = x[i] >= 0.0f ? x[i] : 0.0f;
+        held = held < 1.0f ? held : 1.0f;
+        bytes[i] = (uint8_t)(int32_t)(held * 255.0f + 0.5f);
+    }
+    for (int32_t j = 0; j < n; ++j, at += stride)
+    {
+        memcpy(at, &bytes[4 * (size_t)j], 4);
+    }
+}
+
 void mvfxWriteFieldRun(const mvfxLayoutField* field, const float values[][4],
                        const uint32_t words[][4], int32_t n, unsigned char* records, int32_t stride)
 {
+    if (field->format == mvfx_formatFloat32)
+    {
+        WriteFloats(values, field->components, n, records + field->offset, stride);
+        return;
+    }
+    if (field->format == mvfx_formatUnorm8 && field->components == 4 && !field->srgb)
+    {
+        WriteUnorms(values, n, records + field->offset, stride);
+        return;
+    }
     // Read once: the records written may alias the field to the compiler.
     mvfxFormat format = field->format;
     uint32_t bytes = FormatBytes(format);

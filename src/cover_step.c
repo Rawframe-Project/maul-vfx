@@ -101,18 +101,19 @@ static void DiscsOf(const mvfxInstance* instance, int32_t emitter, int32_t c,
     mvfxSpaceMap map = mvfxSpaceMapAt(instance, emitter, mvfx_spaceWorld, &instance->to);
     for (int32_t first = 0; first < count; first += MVFX_APPEARANCE_RUN)
     {
-        int32_t run[MVFX_APPEARANCE_RUN];
+        mvfxParticleRun run = {.together = true};
         float ages[MVFX_APPEARANCE_RUN];
-        float sizes[MVFX_APPEARANCE_RUN][4];
+        float sizes[2][MVFX_APPEARANCE_RUN];
         float colors[MVFX_APPEARANCE_RUN][4];
         int32_t n = count - first < MVFX_APPEARANCE_RUN ? count - first : MVFX_APPEARANCE_RUN;
         for (int32_t j = 0; j < n; ++j)
         {
-            run[j] = first + j;
+            run.indices[j] = first + j;
         }
-        mvfxNormalizedAges(instance, emitter, run, n, ages);
-        mvfxSizesOf(instance, emitter, run, n, ages, sizes);
-        mvfxColorsOf(instance, emitter, run, n, ages, colors);
+        run.count = n;
+        mvfxNormalizedAges(instance, emitter, &run, ages);
+        mvfxSizesOf(instance, emitter, &run, ages, 2, sizes);
+        mvfxColorsOf(instance, emitter, &run, ages, colors);
         for (int32_t j = 0; j < n; ++j)
         {
             float p[3] = {places[0][first + j], places[1][first + j], places[2][first + j]};
@@ -124,7 +125,7 @@ static void DiscsOf(const mvfxInstance* instance, int32_t emitter, int32_t c,
                 const double* axis = axes[k];
                 disc->at[k] = world[0] * axis[0] + world[1] * axis[1] + world[2] * axis[2];
             }
-            float width = 0.25f * (fabsf(sizes[j][0]) + fabsf(sizes[j][1])) / map.sigma;
+            float width = 0.25f * (fabsf(sizes[0][j]) + fabsf(sizes[1][j])) / map.sigma;
             bool finite = isfinite(disc->at[0]) && isfinite(disc->at[1]) && isfinite(disc->at[2]) &&
                           isfinite(width);
             disc->radius = finite ? width : -1.0f;

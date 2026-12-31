@@ -144,12 +144,34 @@ float mvfxLargestStored(const mvfxInstance* instance, int32_t emitter, mvfxAttri
     return largest;
 }
 
-void mvfxNormalizedAges(const mvfxInstance* instance, int32_t emitter, const int32_t* run,
-                        int32_t n, float out[])
+void mvfxNormalizedAges(const mvfxInstance* instance, int32_t emitter, const mvfxParticleRun* run,
+                        float out[])
 {
+    const uint32_t* low =
+        mvfxAttributeArray((mvfxInstance*)instance, emitter, mvfx_attributeBirthLow);
+    const uint32_t* high =
+        mvfxAttributeArray((mvfxInstance*)instance, emitter, mvfx_attributeBirthHigh);
+    uint64_t clock = (uint64_t)instance->clock;
+    int32_t n = run->count;
+    int32_t first = run->indices[0];
+    uint64_t ticks[MVFX_APPEARANCE_RUN];
+    float inverses[MVFX_APPEARANCE_RUN];
+    mvfxGatherFloats(Floats(instance, emitter, mvfx_attributeInverseLife), run, inverses);
+    for (int32_t j = 0; run->together && j < n; ++j)
+    {
+        ticks[j] = clock - (((uint64_t)high[first + j] << 32u) | low[first + j]);
+    }
+    for (int32_t j = 0; !run->together && j < n; ++j)
+    {
+        int32_t i = run->indices[j];
+        ticks[j] = clock - (((uint64_t)high[i] << 32u) | low[i]);
+    }
+    // mvfxNormalizedAge's operations, several at a time.
     for (int32_t j = 0; j < n; ++j)
     {
-        out[j] = mvfxNormalizedAge(instance, emitter, run[j]);
+        float age = (float)((double)ticks[j] / (double)MVFX_TICKS_PER_SECOND) * inverses[j];
+        age = age > 0.0f ? age : 0.0f;
+        out[j] = age < 1.0f ? age : 1.0f;
     }
 }
 
@@ -196,23 +218,146 @@ static inline void SizeAt(const Look* look, int32_t i, const float* age, float o
     }
 }
 
-void mvfxColorsOf(const mvfxInstance* instance, int32_t emitter, const int32_t* run, int32_t n,
-                  const float ages[], float out[][4])
+// Where each of a run of particles reads a value over life: InputOf's.
+static void InputsOf(const Look* look, const mvfxParticleRun* run, const float ages[],
+                     mvfxOverLifeInput input, const float range[2], float out[])
 {
-    Look look = LookOf(instance, emitter, mvfx_attributeColorR, 4);
+    int32_t n = run->count;
+    if (input == mvfx_overAge && ages != nullptr)
+    {
+        memcpy(out, ages, (size_t)n * sizeof out[0]);
+        return;
+    }
     for (int32_t j = 0; j < n; ++j)
     {
-        ColorAt(&look, run[j], ages != nullptr ? &ages[j] : nullptr, out[j]);
+        out[j] = InputOf(look, run->indices[j], ages != nullptr ? &ages[j] : nullptr, input, range);
     }
 }
 
-void mvfxSizesOf(const mvfxInstance* instance, int32_t emitter, const int32_t* run, int32_t n,
-                 const float ages[], float out[][4])
+// A run's colours of a gradient at places t.
+static void GradientsAt(const mvfxGradientTable* gradient, const float t[], int32_t n,
+                        float out[][4])
 {
-    Look look = LookOf(instance, emitter, mvfx_attributeSizeX, 3);
+    int32_t samples[MVFX_APPEARANCE_RUN];
+    float fractions[MVFX_APPEARANCE_RUN];
     for (int32_t j = 0; j < n; ++j)
     {
-        SizeAt(&look, run[j], ages != nullptr ? &ages[j] : nullptr, out[j]);
+        samples[j] = mvfxSampleAt(t[j] * (float)(MVFX_CURVE_SAMPLES - 1), &fractions[j]);
+    }
+    for (int32_t j = 0; j < n; ++j)
+    {
+        // Copies: four lanes the compiler can take at once.
+        float low[4];
+        float high[4];
+        memcpy(low, gradient->rgba[samples[j]], sizeof low);
+        memcpy(high, gradient->rgba[samples[j] + 1], sizeof high);
+        for (int32_t c = 0; c < 4; ++c)
+        {
+            low[c] += (high[c] - low[c]) * fractions[j];
+        }
+        memcpy(out[j], low, sizeof low);
+    }
+}
+
+void mvfxColorsOf(const mvfxInstance* instance, int32_t emitter, const mvfxParticleRun* run,
+                  const float ages[], float out[][4])
+{
+    Look look = LookOf(instance, emitter, mvfx_attributeColorR, 4);
+    const mvfxCompiledOverLife* over = look.over;
+    int32_t n = run->count;
+    bool graded = over->color && over->gradient != nullptr;
+    if (graded)
+    {
+        float t[MVFX_APPEARANCE_RUN];
+        InputsOf(&look, run, ages, over->colorInput, over->colorRange, t);
+        GradientsAt(over->gradient, t, n, out);
+    }
+    // A colour not stored is 1, by which a factor stays as it is.
+    for (int32_t j = 0; (look.stored[0] != nullptr || !graded) && j < n; ++j)
+    {
+        float stored[4];
+        Stored(&look, run->indices[j], 4, stored);
+        for (int32_t k = 0; k < 4; ++k)
+        {
+            out[j][k] = graded ? stored[k] * out[j][k] : stored[k];
+        }
+    }
+    for (int32_t j = 0; over->color && over->scaleAlpha && j < n; ++j)
+    {
+        out[j][3] *= mvfxLifeAt(
+            &over->alpha, AgeAt(&look, run->indices[j], ages != nullptr ? &ages[j] : nullptr));
+    }
+}
+
+// A run's values of a life curve at places t.
+static void LivesAt(const mvfxCompiledLife* life, const float t[], int32_t n, float out[])
+{
+    const mvfxCurveTable* curve = life->curve;
+    float value = life->value;
+    if (curve == nullptr)
+    {
+        for (int32_t j = 0; j < n; ++j)
+        {
+            out[j] = value;
+        }
+        return;
+    }
+    float start = curve->start;
+    float scale = curve->scale;
+    int32_t samples[MVFX_APPEARANCE_RUN];
+    float fractions[MVFX_APPEARANCE_RUN];
+    float highs[MVFX_APPEARANCE_RUN];
+    for (int32_t j = 0; j < n; ++j)
+    {
+        samples[j] = mvfxSampleAt((t[j] - start) * scale, &fractions[j]);
+    }
+    for (int32_t j = 0; j < n; ++j)
+    {
+        out[j] = curve->samples[samples[j]];
+        highs[j] = curve->samples[samples[j] + 1];
+    }
+    for (int32_t j = 0; j < n; ++j)
+    {
+        out[j] = value * (out[j] + (highs[j] - out[j]) * fractions[j]);
+    }
+}
+
+void mvfxSizesOf(const mvfxInstance* instance, int32_t emitter, const mvfxParticleRun* run,
+                 const float ages[], int32_t axes, float out[][MVFX_APPEARANCE_RUN])
+{
+    Look look = LookOf(instance, emitter, mvfx_attributeSizeX, 3);
+    const mvfxCompiledOverLife* over = look.over;
+    int32_t n = run->count;
+    float t[MVFX_APPEARANCE_RUN];
+    float scales[MVFX_APPEARANCE_RUN];
+    if (over->size)
+    {
+        InputsOf(&look, run, ages, over->sizeInput, over->sizeRange, t);
+    }
+    for (int32_t k = 0; k < axes; ++k)
+    {
+        if (look.stored[k] != nullptr)
+        {
+            mvfxGatherFloats(look.stored[k], run, out[k]);
+        }
+        for (int32_t j = 0; look.stored[k] == nullptr && j < n; ++j)
+        {
+            out[k][j] = 1.0f;
+        }
+        if (!over->size)
+        {
+            continue;
+        }
+        // One curve's sample serves all three axes unless they have their
+        // own.
+        if (k == 0 || over->perAxis)
+        {
+            LivesAt(&over->sizes[k], t, n, scales);
+        }
+        for (int32_t j = 0; j < n; ++j)
+        {
+            out[k][j] *= scales[j];
+        }
     }
 }
 

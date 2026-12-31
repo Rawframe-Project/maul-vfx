@@ -6,6 +6,7 @@
 #ifndef MAUL_VFX_SRC_GRADIENT_H
 #define MAUL_VFX_SRC_GRADIENT_H
 
+#include "curve.h"
 #include "field_path.h"
 
 #include "maul-vfx/curve.h"
@@ -37,13 +38,8 @@ void mvfxBakeGradient(const mvfxGradient* gradient, mvfxGradientTable* tableOut)
 // floats into rgbaOut.
 static inline void mvfxGradientTableAt(const mvfxGradientTable* table, float t, float rgbaOut[4])
 {
-    float position = t * (float)(MVFX_CURVE_SAMPLES - 1);
-    position = !(position >= 0.0f) ? 0.0f : position;
-    position =
-        position > (float)(MVFX_CURVE_SAMPLES - 1) ? (float)(MVFX_CURVE_SAMPLES - 1) : position;
-    int32_t index = (int32_t)position;
-    index = index > MVFX_CURVE_SAMPLES - 2 ? MVFX_CURVE_SAMPLES - 2 : index;
-    float fraction = position - (float)index;
+    float fraction = 0.0f;
+    int32_t index = mvfxSampleAt(t * (float)(MVFX_CURVE_SAMPLES - 1), &fraction);
     for (int32_t c = 0; c < 4; ++c)
     {
         float low = table->rgba[index][c];
