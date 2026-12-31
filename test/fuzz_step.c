@@ -13,7 +13,8 @@
 // its own (rigid bodies, units, contacts, a liquid, a gas or a water
 // surface), whose products are bounded apart. Defs
 // too costly to step within a fuzzing run (many particles, large gases,
-// water surfaces or covers) are passed over. Inputs are sealed
+// water surfaces or covers) are passed over, and emitters of rigid bodies
+// hold fewer of them than they ask for. Inputs are sealed
 // (fuzz_seal.h), as the file's own target does for most. No call may return with the
 // context still in a call of host code.
 
@@ -35,6 +36,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 // The most a def may cost to be stepped here.
 #define MOST_PARTICLES   (1 << 12)
+#define MOST_BODIES      (2 * MVFX_MAX_BODY_CANDIDATES)
 #define MOST_GAS_CELLS   (16 * 16 * 16)
 #define MOST_WATER_CELLS (64 * 64)
 #define MOST_COVER_CELLS (64 * 64 * 16)
@@ -96,6 +98,20 @@ static void MakeContext(void)
         {
             mvfxInstanceId id = {i + 1, slots->slots[i].generation};
             Expect(mvfxDestroyInstance(s_fuzzContext, id) == mvfx_success);
+        }
+    }
+}
+
+// Cuts the emitters of rigid bodies, in the caller's memory, to a crowd
+// that still overfills a body's candidates and its pool of contacts: with
+// thousands of them in one place a step takes minutes here.
+static void CutBodies(mvfxEmitterDef* emitters, int32_t count)
+{
+    for (int32_t i = 0; i < count; ++i)
+    {
+        if (emitters[i].rigid.enable && emitters[i].capacity > MOST_BODIES)
+        {
+            emitters[i].capacity = MOST_BODIES;
         }
     }
 }
@@ -278,6 +294,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         void* memory = (void*)(((uintptr_t)block + 15) & ~(uintptr_t)15);
         read = mvfxReadEffect(bytes, (int64_t)size, s_sceneAssets, s_sceneAssetCount, memory,
                               needed, &needed, &def, NULL);
+        if (read.result == mvfx_success)
+        {
+            CutBodies((mvfxEmitterDef*)(uintptr_t)def.emitters, def.emitterCount);
+        }
         mvfxEffectId effect = {0};
         mvfxResult created = read.result == mvfx_success && IsCheap(&def)
                                  ? mvfxCreateEffect(s_fuzzContext, &def, &effect, NULL)
