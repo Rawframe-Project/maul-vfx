@@ -459,8 +459,9 @@ mvfxCustomAttribute
 mvfxCoverCoupling
     retired 1
     retired 2
-    3   opacity  f32   = 00000000 mvfxEmitterDef.cover.opacity=0000803f
-    4   covers   u32   = 00000000
+    3   opacity   f32  = 00000000 mvfxEmitterDef.cover.opacity=0000803f
+    4   covers    u32  = 00000000
+    5   readOnly  u32  = 00000000
 
 mvfxEmitterDef
     1   capacity           i32                        = 00040000

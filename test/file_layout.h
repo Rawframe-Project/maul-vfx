@@ -938,9 +938,11 @@ static const FileLayoutField s_layoutCoverCouplingFields[] = {
      fileFieldScalar, NULL, 0, 1, 0},
     {4, "covers", offsetof(mvfxCoverCoupling, covers), sizeof(((mvfxCoverCoupling*)0)->covers),
      fileFieldScalar, NULL, 0, 1, 0},
+    {5, "readOnly", offsetof(mvfxCoverCoupling, readOnly),
+     sizeof(((mvfxCoverCoupling*)0)->readOnly), fileFieldScalar, NULL, 0, 1, 0},
 };
 static const FileLayout s_layoutCoverCoupling = {"mvfxCoverCoupling", sizeof(mvfxCoverCoupling),
-                                                 alignof(mvfxCoverCoupling), 2,
+                                                 alignof(mvfxCoverCoupling), 3,
                                                  s_layoutCoverCouplingFields};
 
 static const FileLayoutField s_layoutEmitterDefFields[] = {

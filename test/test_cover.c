@@ -389,6 +389,67 @@ static void TestSteadyFrame(void)
     mvfxDestroyContext(s_context);
 }
 
+// Leaves that darken the ground under the sun and only read the sky's
+// cover: the sun's cover is to the bit that of leaves that hide in both, the
+// sky's that of leaves that hide in none, on the map and in every particle.
+static void TestReadOnly(void)
+{
+    enum
+    {
+        CLOUD = 300,
+        LEAVES = 40,
+        ALL = CLOUD + LEAVES,
+        RUNS = 3
+    };
+    static const uint32_t readOnly[RUNS] = {2u, 0u, 3u};
+    static TestParticle seen[RUNS][ALL];
+    mvfxCoverInfo infos[RUNS][2];
+    mvfxCoverDef covers[2] = {mvfxDefaultCoverDef(), mvfxDefaultCoverDef()};
+    covers[0].direction[0] = 0.6f;
+    covers[0].direction[1] = 0.8f;
+    for (int32_t r = 0; r < RUNS; ++r)
+    {
+        mvfxEmitterDef emitters[2] = {Hosted(CLOUD), Hosted(LEAVES)};
+        emitters[0].cover.covers = 3;
+        emitters[1].cover.covers = 3;
+        emitters[1].cover.readOnly = readOnly[r];
+        CHECK(OpenCovers(emitters, 2, covers, 2, false), "opened");
+        Fill(0, CLOUD);
+        for (int32_t i = 0; i < LEAVES; ++i)
+        {
+            // In the cloud, and past it on one side.
+            Add(1, -2.0 + 0.3 * i, 1.5 - 0.05 * i, 0.1 * (i % 5), 1.0f, 0.6f);
+        }
+        Step();
+        CHECK(ReadParticles(s_context, s_instance, 0, seen[r], CLOUD) == CLOUD &&
+                  ReadParticles(s_context, s_instance, 1, seen[r] + CLOUD, LEAVES) == LEAVES,
+              "the cloud and the leaves");
+        for (int32_t c = 0; c < 2; ++c)
+        {
+            CHECK(mvfxInstance_GetCoverInfo(s_context, s_instance, c, &infos[r][c]) == mvfx_success,
+                  "info");
+        }
+        mvfxDestroyContext(s_context);
+    }
+    for (int32_t c = 0; c < 2; ++c)
+    {
+        // Of the runs that hide in both and in none.
+        int32_t like = c == 0 ? 1 : 2;
+        bool same = memcmp(&infos[0][c], &infos[like][c], sizeof infos[0][c]) == 0;
+        bool other = memcmp(&infos[0][c], &infos[3 - like][c], sizeof infos[0][c]) != 0;
+        int32_t apart = 0;
+        for (int32_t i = 0; i < ALL; ++i)
+        {
+            same = same && seen[0][i].cover[c] == seen[like][i].cover[c];
+            apart += seen[0][i].cover[c] != seen[3 - like][i].cover[c] ? 1 : 0;
+        }
+        printf("cover %d: %d of %d particles otherwise than in the other run\n", (int)c, (int)apart,
+               (int)ALL);
+        CHECK(same, c == 0 ? "the sun's cover as if they hid in both" : "the sky's as if in none");
+        CHECK(other && apart > ALL / 4, "and not as in the other");
+    }
+}
+
 // A body with every particle in one place, far past the ceiling: finite,
 // at the ceiling, and read out held.
 static void TestReaders(void)
@@ -593,6 +654,9 @@ static void Spoil(int32_t c, mvfxCoverDef* cover, mvfxEmitterDef* emitter)
     case 6:
         emitter->cover.opacity = NAN;
         break;
+    case 7:
+        emitter->cover.readOnly = 2;
+        break;
     default:
         emitter->ribbon.ids = mvfx_ribbonOne;
         break;
@@ -603,7 +667,7 @@ static void TestRefusals(void)
 {
     mvfxEmitterDef emitter = Hosted(4);
     mvfxCoverDef cover = mvfxDefaultCoverDef();
-    for (int32_t c = 0; c < 8; ++c)
+    for (int32_t c = 0; c < 9; ++c)
     {
         mvfxEmitterDef spoiled = emitter;
         mvfxCoverDef bad = cover;
@@ -630,6 +694,7 @@ int main(void)
     TestGround();
     TestSteadyFrame();
     TestReaders();
+    TestReadOnly();
     TestCeiling();
     TestRefusals();
     return s_failures;

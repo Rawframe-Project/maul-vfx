@@ -323,6 +323,8 @@ typedef struct mvfxCompiledEmitter
     // at its middle, times its alpha.
     uint32_t covers;
     float coverOpacity;
+    // Those of its covers it only reads, a bit each.
+    uint32_t coversRead;
 } mvfxCompiledEmitter;
 
 // Whether an emitter's particles are in cover c.

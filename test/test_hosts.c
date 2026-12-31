@@ -55,6 +55,13 @@ static void Put(Out* out, const void* value, size_t size)
 
 #define PUT(out, value) Put((out), &(value), sizeof(value))
 
+// A file call's result by its fields: the bytes between them are nobody's.
+static void PutFileResult(Out* out, mvfxFileResult r)
+{
+    PUT(out, r.result);
+    PUT(out, r.offset);
+}
+
 static mvfxContext* NewContext(Out* out)
 {
     mvfxContextDef def = mvfxDefaultContextDef();
@@ -348,7 +355,7 @@ static void Files(Out* out)
     int64_t size = 0;
     mvfxFileResult written =
         mvfxWriteEffect(&def, NULL, 0, file, (int64_t)sizeof file, &size, NULL);
-    PUT(out, written);
+    PutFileResult(out, written);
     PUT(out, size);
     PUT(out, file);
     static _Alignas(16) unsigned char memory[1 << 15];
@@ -358,13 +365,13 @@ static void Files(Out* out)
     memset(&read, 0, sizeof read);
     mvfxFileResult r =
         mvfxReadEffect(file, size, NULL, 0, memory, (int64_t)sizeof memory, &needed, &read, NULL);
-    PUT(out, r);
+    PutFileResult(out, r);
     PUT(out, needed);
     PUT(out, memory);
     mvfxContext* context = NewContext(out);
     mvfxEffectId effect = {0};
     r = mvfxCreateEffectFromBytes(context, file, size, NULL, 0, &effect, NULL);
-    PUT(out, r);
+    PutFileResult(out, r);
     mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
     instanceDef.effect = effect;
     mvfxInstanceId instance = {0};

@@ -322,6 +322,7 @@ static void CompileValues(const mvfxEmitterDef* def, mvfxTableSpace* space,
     out->water = def->water;
     out->covers = def->cover.covers;
     out->coverOpacity = def->cover.opacity;
+    out->coversRead = def->cover.readOnly;
     out->forceCount = def->forceCount;
     for (int32_t f = 0; f < def->forceCount; ++f)
     {

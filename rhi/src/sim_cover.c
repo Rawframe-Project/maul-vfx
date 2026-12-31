@@ -191,7 +191,8 @@ static void CoverNumbers(const mvfxGpuSim* sim, const mvfxCoverPlan* plan, Cover
     words[3] = GroupsOf((int64_t)sim->emitters[part->emitter].capacity * parts, 64);
     words[57] = (uint32_t)parts;
     words[4] = (uint32_t)view->arrays.cover[c];
-    words[5] = view->cover.opacity > 0.0f ? 0u : 1u;
+    bool hides = view->cover.opacity > 0.0f && (view->cover.readOnly >> (uint32_t)c & 1u) == 0u;
+    words[5] = hides ? 0u : 1u;
     memcpy(&words[6], &view->cover.opacity, sizeof words[6]);
     words[7] = GroupsOf(sim->emitters[part->emitter].capacity, 64);
     words[56] = (uint32_t)sim->emitters[part->emitter].capacity;

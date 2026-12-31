@@ -1106,6 +1106,11 @@ extern "C"
     {
         // The covers, bit c for mvfxEffectDef.covers[c]; 0 for none.
         uint32_t covers;
+        // Those of its covers it only reads, a bit each; 0 for none. There
+        // its particles are as with an opacity of 0, whatever they hide in
+        // the others: leaves that darken the ground under the sun and are
+        // not to be seen in the shade of the sky.
+        uint32_t readOnly;
         // A particle hides this much (0 to 1; 1 in the default emitter def)
         // times its alpha of the light at its middle, at most 0.99, falling
         // to nothing at the edge of a disc as wide as the mean of its width

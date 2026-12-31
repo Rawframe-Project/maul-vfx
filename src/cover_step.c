@@ -84,12 +84,13 @@ static float DepthOf(float hidden)
     return held > 0.0f ? (float)-mvfxLogDouble(1.0 - (double)held) : 0.0f;
 }
 
-// An emitter's particles as discs in the light's frame. A disc is as wide
+// An emitter's particles as discs in the frame of cover c's light. A disc is as wide
 // as the mean of the particle's width and height.
-static void DiscsOf(const mvfxInstance* instance, int32_t emitter, const double axes[3][3],
-                    mvfxCoverDisc* discs)
+static void DiscsOf(const mvfxInstance* instance, int32_t emitter, int32_t c,
+                    const double axes[3][3], mvfxCoverDisc* discs)
 {
     const mvfxCompiledEmitter* compiled = &instance->effect->emitters[emitter];
+    bool hides = compiled->coverOpacity > 0.0f && (compiled->coversRead >> (uint32_t)c & 1u) == 0u;
     int32_t count = instance->emitters[emitter].count;
     const float* places[3];
     for (int32_t k = 0; k < 3; ++k)
@@ -127,9 +128,7 @@ static void DiscsOf(const mvfxInstance* instance, int32_t emitter, const double 
             bool finite = isfinite(disc->at[0]) && isfinite(disc->at[1]) && isfinite(disc->at[2]) &&
                           isfinite(width);
             disc->radius = finite ? width : -1.0f;
-            disc->depth = compiled->coverOpacity > 0.0f
-                              ? DepthOf(colors[j][3] * compiled->coverOpacity)
-                              : MVFX_COVER_READS;
+            disc->depth = hides ? DepthOf(colors[j][3] * compiled->coverOpacity) : MVFX_COVER_READS;
         }
     }
 }
@@ -477,7 +476,7 @@ static void StepCover(mvfxInstance* instance, int32_t c)
     {
         if (lit && mvfxIsInCover(&effect->emitters[e], c))
         {
-            DiscsOf(instance, e, state->axes, state->discs + count);
+            DiscsOf(instance, e, c, state->axes, state->discs + count);
             count += instance->emitters[e].count;
         }
     }
