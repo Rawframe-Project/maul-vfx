@@ -1,7 +1,8 @@
 expand: appearance context direction elementary fpenv instance_api layout_api output refusal
 beam: direction elementary instance noise
 tube: elementary output
-ribbon: appearance context direction fpenv gradient instance instance_api layout_api output refusal sort spawn tube
+ribbon: appearance context direction fpenv gradient instance instance_api layout_api output refusal ribbon_walk sort spawn tube
+ribbon_walk: output
 sort: invariant
 bounds: appearance direction instance space spawn
 view: bounds context fpenv gas_api instance instance_api refusal water_api

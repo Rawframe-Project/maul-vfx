@@ -10,253 +10,12 @@
 #include "layout_api.h"
 #include "output.h"
 #include "refusal.h"
+#include "ribbon_walk.h"
 #include "sort.h"
 #include "spawn.h"
 #include "tube.h"
 
 #include <math.h>
-
-// A chain being written: the source of its records, the particles of its
-// ribbon in order, the view, its length in the world and its points.
-typedef struct PlaceCache PlaceCache;
-
-typedef struct Chain
-{
-    const mvfxRecordSource* source;
-    const mvfxCompiledEmitter* compiled;
-    const mvfxView* view;
-    const uint32_t* particles;
-    int32_t particleCount;
-    // Its points through particles: the particles, and a pinned head
-    // after them.
-    int32_t count;
-    bool head;
-    double headPlace[3];
-    double length;
-    int64_t points;
-    // A plexus link: straight, facing the eye, along from 0 to 1, of the
-    // plexus width, its alpha times fade.
-    bool link;
-    float fade;
-    // The world places last read, or NULL to read each anew.
-    PlaceCache* cache;
-} Chain;
-
-// The world places of a chain's points last read, by the point's index
-// modulo 8: a walk reads each point's place up to five times in a row (a
-// spline reads four, a segment's start one), and the same each time.
-struct PlaceCache
-{
-    int32_t points[8];
-    double places[8][3];
-};
-
-// The particle point j takes its values from: its own, or for the head the
-// youngest's.
-static int32_t ParticleAt(const Chain* chain, int32_t j)
-{
-    return (int32_t)chain->particles[j < chain->particleCount ? j : chain->particleCount - 1];
-}
-
-// Point j's place in the world, j within the chain.
-static void PointPlace(const Chain* chain, int32_t j, double out[3])
-{
-    if (j == chain->particleCount)
-    {
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            out[k] = chain->headPlace[k];
-        }
-        return;
-    }
-    PlaceCache* cache = chain->cache;
-    if (cache == nullptr)
-    {
-        mvfxWorldPlaceOf(chain->source, ParticleAt(chain, j), out);
-        return;
-    }
-    int32_t slot = j & 7;
-    if (cache->points[slot] != j)
-    {
-        mvfxWorldPlaceOf(chain->source, ParticleAt(chain, j), cache->places[slot]);
-        cache->points[slot] = j;
-    }
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        out[k] = cache->places[slot][k];
-    }
-}
-
-// A place along a chain: segment s from particle s to s + 1, piece q of
-// its pieces; the last particle as segment count - 1, piece 0.
-typedef struct Walk
-{
-    int32_t s;
-    int32_t q;
-    int32_t pieces;
-} Walk;
-
-static double Distance(const double a[3], const double b[3])
-{
-    double square = 0.0;
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        double d = b[k] - a[k];
-        square += d * d;
-    }
-    return sqrt(square);
-}
-
-// Particle j's place in the world; past either end, the end's mirrored
-// through it from its neighbour.
-static void PlaceOf(const Chain* chain, int32_t j, double out[3])
-{
-    if (j >= 0 && j < chain->count)
-    {
-        PointPlace(chain, j, out);
-        return;
-    }
-    int32_t end = j < 0 ? 0 : chain->count - 1;
-    int32_t next = j < 0 ? 1 : chain->count - 2;
-    double a[3];
-    double b[3];
-    PointPlace(chain, end, a);
-    PointPlace(chain, next, b);
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        out[k] = 2.0 * a[k] - b[k];
-    }
-}
-
-// The centripetal Catmull-Rom spline's place a fraction f along segment s
-// (Barry and Goldman's pyramid with knots at square roots of distance);
-// the straight line where two of its points meet.
-static void SplinePlace(const Chain* chain, int32_t s, double f, double out[3])
-{
-    double p[4][3];
-    for (int32_t i = 0; i < 4; ++i)
-    {
-        PlaceOf(chain, s - 1 + i, p[i]);
-    }
-    double t[4] = {0.0, 0.0, 0.0, 0.0};
-    for (int32_t i = 1; i < 4; ++i)
-    {
-        t[i] = t[i - 1] + sqrt(Distance(p[i - 1], p[i]));
-    }
-    if (t[1] == t[0] || t[2] == t[1] || t[3] == t[2])
-    {
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            out[k] = p[1][k] + (p[2][k] - p[1][k]) * f;
-        }
-        return;
-    }
-    double u = t[1] + (t[2] - t[1]) * f;
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        double a1 = ((t[1] - u) * p[0][k] + (u - t[0]) * p[1][k]) / (t[1] - t[0]);
-        double a2 = ((t[2] - u) * p[1][k] + (u - t[1]) * p[2][k]) / (t[2] - t[1]);
-        double a3 = ((t[3] - u) * p[2][k] + (u - t[2]) * p[3][k]) / (t[3] - t[2]);
-        double b1 = ((t[2] - u) * a1 + (u - t[0]) * a2) / (t[2] - t[0]);
-        double b2 = ((t[3] - u) * a2 + (u - t[1]) * a3) / (t[3] - t[1]);
-        out[k] = ((t[2] - u) * b1 + (u - t[1]) * b2) / (t[2] - t[1]);
-    }
-}
-
-// The pieces segment s is cut into: all of them, or with a bend angle the
-// fewest whose turn each allows the turn from the way into s to the way
-// out of s + 1.
-static int32_t PiecesOf(const Chain* chain, int32_t s)
-{
-    const mvfxCompiledEmitter* compiled = chain->compiled;
-    int32_t most = chain->link ? 1 : compiled->ribbonPieces;
-    if (most == 1 || compiled->ribbonCosLimits[0] < -1.5f)
-    {
-        return most;
-    }
-    double p[4][3];
-    for (int32_t i = 0; i < 4; ++i)
-    {
-        PlaceOf(chain, s - 1 + i, p[i]);
-    }
-    double in[3];
-    double out[3];
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        in[k] = p[1][k] - p[0][k];
-        out[k] = p[3][k] - p[2][k];
-    }
-    double lengths = Distance(p[0], p[1]) * Distance(p[2], p[3]);
-    if (lengths == 0.0)
-    {
-        return 1;
-    }
-    float cosine = (float)((in[0] * out[0] + in[1] * out[1] + in[2] * out[2]) / lengths);
-    for (int32_t k = 1; k < most; ++k)
-    {
-        if (cosine >= compiled->ribbonCosLimits[k - 1])
-        {
-            return k;
-        }
-    }
-    return most;
-}
-
-static Walk FirstWalk(const Chain* chain)
-{
-    return (Walk){.s = 0, .q = 0, .pieces = PiecesOf(chain, 0)};
-}
-
-// The next place along; past the last particle, s is count.
-static void Advance(const Chain* chain, Walk* walk)
-{
-    if (walk->s == chain->count - 1)
-    {
-        walk->s = chain->count;
-        return;
-    }
-    walk->q += 1;
-    if (walk->q == walk->pieces)
-    {
-        walk->s += 1;
-        walk->q = 0;
-        walk->pieces = walk->s < chain->count - 1 ? PiecesOf(chain, walk->s) : 1;
-    }
-}
-
-static double FractionOf(const Walk* walk)
-{
-    return (double)walk->q / (double)walk->pieces;
-}
-
-static void WalkPlace(const Chain* chain, const Walk* walk, double out[3])
-{
-    if (walk->q == 0)
-    {
-        PlaceOf(chain, walk->s, out);
-        return;
-    }
-    SplinePlace(chain, walk->s, FractionOf(walk), out);
-}
-
-// Counts a chain's points and its length over them.
-static void MeasureChain(Chain* chain)
-{
-    chain->points = 0;
-    chain->length = 0.0;
-    double before[3] = {0.0, 0.0, 0.0};
-    double here[3];
-    for (Walk walk = FirstWalk(chain); walk.s < chain->count; Advance(chain, &walk))
-    {
-        WalkPlace(chain, &walk, here);
-        chain->length += chain->points > 0 ? Distance(before, here) : 0.0;
-        chain->points += 1;
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            before[k] = here[k];
-        }
-    }
-}
 
 static void Normalize(const double v[3], float out[3])
 {
@@ -276,7 +35,7 @@ static void Cross(const double a[3], const double b[3], double out[3])
 
 // A point's tangent (from the place before to the one after), side and
 // face normal.
-static void FrameAt(const Chain* chain, const double before[3], const double here[3],
+static void FrameAt(const mvfxChain* chain, const double before[3], const double here[3],
                     const double after[3], mvfxRibbonPoint* point)
 {
     double way[3];
@@ -315,20 +74,21 @@ static void FrameAt(const Chain* chain, const double before[3], const double her
 
 // Point j's distance stored at birth; the head's, the youngest's and the
 // gap to it in the particles' space.
-static float DistanceAt(const Chain* chain, const float* distances, int32_t j)
+static float DistanceAt(const mvfxChain* chain, const float* distances, int32_t j)
 {
-    float distance = distances[ParticleAt(chain, j)];
+    float distance = distances[mvfxChainParticle(chain, j)];
     if (j < chain->particleCount)
     {
         return distance;
     }
     double youngest[3];
-    PointPlace(chain, j - 1, youngest);
-    return distance + (float)Distance(youngest, chain->headPlace) * chain->source->map.sigma;
+    mvfxChainPlace(chain, j - 1, youngest);
+    return distance +
+           (float)mvfxPlaceDistance(youngest, chain->headPlace) * chain->source->map.sigma;
 }
 
 // The texture coordinate along at a place a fraction t of the length.
-static float AlongAt(const Chain* chain, const Walk* walk, float t)
+static float AlongAt(const mvfxChain* chain, const mvfxWalk* walk, float t)
 {
     const mvfxCompiledEmitter* compiled = chain->compiled;
     const mvfxInstance* instance = chain->source->instance;
@@ -339,7 +99,7 @@ static float AlongAt(const Chain* chain, const Walk* walk, float t)
     }
     if (compiled->ribbonTexture == mvfx_ribbonTilePerSegment)
     {
-        along = (float)walk->s + (float)FractionOf(walk);
+        along = (float)walk->s + (float)mvfxWalkFraction(walk);
     }
     else if (compiled->ribbonTexture == mvfx_ribbonTileByDistance)
     {
@@ -347,7 +107,8 @@ static float AlongAt(const Chain* chain, const Walk* walk, float t)
                                                     mvfx_attributeRibbonDistance);
         float first = DistanceAt(chain, distances, walk->s);
         float second = walk->q == 0 ? first : DistanceAt(chain, distances, walk->s + 1);
-        along = (first + (second - first) * (float)FractionOf(walk)) / compiled->ribbonTileLength;
+        along =
+            (first + (second - first) * (float)mvfxWalkFraction(walk)) / compiled->ribbonTileLength;
     }
     double seconds = (double)instance->clock / (double)MVFX_TICKS_PER_SECOND;
     return along + (float)((double)compiled->ribbonScroll * seconds);
@@ -369,6 +130,11 @@ typedef struct Sink
     uint32_t* indices;
     int64_t indexCapacity;
     uint32_t* scratch;
+    // The points or strips' vertices gathered; NULL for tubes.
+    mvfxRibbonRun* run;
+    // Whether the points' directions and coordinates along are read.
+    bool framed;
+    bool coordinates;
 } Sink;
 
 // What the chains of an emitter wrote and count: records (points or
@@ -397,7 +163,7 @@ static int64_t TubeIndices(const Sink* sink, int64_t points)
 
 // A tube's point g: its ring and, but for the last, the quads to the
 // next; at either end its cap after all the rings.
-static void WriteTubePoint(const Chain* chain, const Sink* sink, const mvfxTubeFrame* frame,
+static void WriteTubePoint(const mvfxChain* chain, const Sink* sink, const mvfxTubeFrame* frame,
                            const mvfxTubePoint* point, int64_t g, const Totals* at)
 {
     const mvfxTubeSink tube = {
@@ -426,18 +192,17 @@ static void WriteTubePoint(const Chain* chain, const Sink* sink, const mvfxTubeF
 // A point's record, or in a strip its two vertices across its width (0
 // on the side's back, 1 on it) and from all but the last the indices of
 // the two triangles to the next; or a tube's ring.
-static void WritePoint(const Chain* chain, const Sink* sink, const Walk* walk, const double here[3],
-                       mvfxRibbonPoint* point, int64_t g, const Totals* at, mvfxTubeFrame* frame)
+static void WritePoint(const mvfxChain* chain, const Sink* sink, const mvfxWalk* walk,
+                       const double here[3], mvfxRibbonPoint* point, int64_t g, const Totals* at,
+                       mvfxTubeFrame* frame)
 {
     const mvfxRecordSource* source = chain->source;
-    int32_t first = ParticleAt(chain, walk->s);
-    int32_t second = walk->q == 0 ? first : ParticleAt(chain, walk->s + 1);
-    float fraction = (float)FractionOf(walk);
-    int64_t stride = (int64_t)sink->layout->stride;
+    int32_t first = mvfxChainParticle(chain, walk->s);
+    int32_t second = walk->q == 0 ? first : mvfxChainParticle(chain, walk->s + 1);
+    float fraction = (float)mvfxWalkFraction(walk);
     if (!sink->strips)
     {
-        mvfxWriteRibbonRecord(source, sink->layout, first, second, fraction, here, point,
-                              sink->records + (at->recordsWritten + g) * stride);
+        mvfxAddRibbonPoint(sink->run, first, second, fraction, here, point);
         return;
     }
     float a[3];
@@ -468,8 +233,7 @@ static void WritePoint(const Chain* chain, const Sink* sink, const Walk* walk, c
         }
         point->corner[0] = point->along;
         point->corner[1] = (float)v;
-        mvfxWriteRibbonRecord(source, sink->layout, first, second, fraction, place, point,
-                              sink->records + (base + v) * stride);
+        mvfxAddRibbonPoint(sink->run, first, second, fraction, place, point);
     }
     if (g + 1 < chain->points)
     {
@@ -482,17 +246,17 @@ static void WritePoint(const Chain* chain, const Sink* sink, const Walk* walk, c
 }
 
 // Writes a chain's points after those written.
-static void WriteChain(const Chain* chain, const Sink* sink, const Totals* at)
+static void WriteChain(const mvfxChain* chain, const Sink* sink, const Totals* at)
 {
     const mvfxCompiledEmitter* compiled = chain->compiled;
-    Walk walk = FirstWalk(chain);
-    Walk ahead = walk;
-    Advance(chain, &ahead);
+    mvfxWalk walk = mvfxFirstWalk(chain);
+    mvfxWalk ahead = walk;
+    mvfxAdvanceWalk(chain, &ahead);
     double before[3];
     double here[3];
     double after[3];
-    WalkPlace(chain, &walk, here);
-    WalkPlace(chain, &ahead, after);
+    mvfxPointPlace(chain, &walk, 0, here);
+    mvfxPointPlace(chain, &ahead, 1, after);
     for (int32_t k = 0; k < 3; ++k)
     {
         before[k] = here[k];
@@ -501,24 +265,27 @@ static void WriteChain(const Chain* chain, const Sink* sink, const Totals* at)
     mvfxTubeFrame frame = {.started = false};
     for (int64_t g = 0; g < chain->points; ++g)
     {
-        walked += Distance(before, here);
+        walked += mvfxPlaceDistance(before, here);
         // Along the length, or by points where the chain has none.
         float t = chain->length > 0.0 ? (float)(walked / chain->length)
                                       : (float)((double)g / (double)(chain->points - 1));
         mvfxRibbonPoint point = {.length = t,
-                                 .along = AlongAt(chain, &walk, t),
+                                 .along = sink->coordinates ? AlongAt(chain, &walk, t) : 0.0f,
                                  .width = chain->link ? compiled->plexus.width
                                                       : mvfxLifeAt(&compiled->ribbonWidth, t),
                                  .color = {1.0f, 1.0f, 1.0f, chain->link ? chain->fade : 1.0f},
                                  .ribbon = (uint32_t)at->ribbonsWritten};
-        FrameAt(chain, before, here, after, &point);
+        if (sink->framed)
+        {
+            FrameAt(chain, before, here, after, &point);
+        }
         if (!chain->link && compiled->ribbonColor != nullptr)
         {
             mvfxGradientTableAt(compiled->ribbonColor, t, point.color);
         }
         WritePoint(chain, sink, &walk, here, &point, g, at, &frame);
         walk = ahead;
-        Advance(chain, &ahead);
+        mvfxAdvanceWalk(chain, &ahead);
         for (int32_t k = 0; k < 3; ++k)
         {
             before[k] = here[k];
@@ -526,13 +293,13 @@ static void WriteChain(const Chain* chain, const Sink* sink, const Totals* at)
         }
         if (ahead.s < chain->count)
         {
-            WalkPlace(chain, &ahead, after);
+            mvfxPointPlace(chain, &ahead, g + 2, after);
         }
     }
 }
 
 // Counts a chain and writes it where it fits whole after those written.
-static void TakeChain(const Chain* chain, uint32_t id, const Sink* sink, Totals* totals)
+static void TakeChain(const mvfxChain* chain, uint32_t id, const Sink* sink, Totals* totals)
 {
     int64_t records = sink->sides > 0 ? TubeRecords(sink, chain->points)
                       : sink->strips  ? 2 * chain->points
@@ -586,21 +353,23 @@ static Totals WriteChains(const mvfxInstance* instance, int32_t emitter, const m
         {
             ++end;
         }
-        PlaceCache cache = {.points = {-1, -1, -1, -1, -1, -1, -1, -1}};
-        Chain chain = {.source = &source,
-                       .compiled = &instance->effect->emitters[emitter],
-                       .view = view,
-                       .particles = indices + start,
-                       .particleCount = end - start,
-                       .count = end - start,
-                       .cache = &cache};
+        mvfxStretch stretch = {.segment = -1};
+        double kept[MVFX_CHAIN_KEPT][3];
+        mvfxChain chain = {.source = &source,
+                           .compiled = &instance->effect->emitters[emitter],
+                           .view = view,
+                           .particles = indices + start,
+                           .particleCount = end - start,
+                           .count = end - start,
+                           .stretch = &stretch,
+                           .kept = kept};
         // The current ribbon by the counter takes the pinned head.
         chain.head = keys[start] == instance->emitters[emitter].ribbonCounter &&
                      mvfxRibbonHeadPlace(instance, emitter, chain.headPlace);
         chain.count += chain.head ? 1 : 0;
         if (chain.count >= 2)
         {
-            MeasureChain(&chain);
+            mvfxMeasureChain(&chain);
             TakeChain(&chain, keys[start], sink, &totals);
         }
         start = end;
@@ -636,17 +405,46 @@ static Totals WriteLinks(const mvfxInstance* instance, int32_t emitter, const mv
         // At least 0: a link is shorter than the distance, and the square
         // root is correctly rounded.
         float fade = 1.0f - sqrtf(square) / compiled->plexus.distance;
-        Chain chain = {.source = &source,
-                       .compiled = compiled,
-                       .view = view,
-                       .particles = particles,
-                       .particleCount = 2,
-                       .count = 2,
-                       .link = true,
-                       .fade = compiled->plexus.fade ? fade : 1.0f};
-        MeasureChain(&chain);
+        mvfxChain chain = {.source = &source,
+                           .compiled = compiled,
+                           .view = view,
+                           .particles = particles,
+                           .particleCount = 2,
+                           .count = 2,
+                           .link = true,
+                           .fade = compiled->plexus.fade ? fade : 1.0f};
+        mvfxMeasureChain(&chain);
         TakeChain(&chain, (uint32_t)l, sink, &totals);
     }
+    return totals;
+}
+
+// Whether a layout reads a field.
+MVFX_NODISCARD static bool Reads(const mvfxOutputLayout* layout, mvfxRecordField field)
+{
+    bool reads = false;
+    for (int32_t f = 0; f < layout->fieldCount; ++f)
+    {
+        reads = reads || layout->fields[f].field == field;
+    }
+    return reads;
+}
+
+// Writes an emitter's ribbons or plexus links to a sink.
+static Totals WriteAll(const mvfxInstance* instance, int32_t emitter, const mvfxView* view,
+                       const Sink* asked, bool plexus)
+{
+    Sink sink = *asked;
+    const mvfxRecordSource source = mvfxOpenRecordSource(instance, emitter, view->origin);
+    mvfxRibbonRun run;
+    mvfxOpenRibbonRun(&run, &source, sink.layout, sink.records);
+    sink.run = &run;
+    sink.framed = sink.strips || Reads(sink.layout, mvfx_recordTangent) ||
+                  Reads(sink.layout, mvfx_recordSide) || Reads(sink.layout, mvfx_recordFaceNormal);
+    sink.coordinates = sink.strips || Reads(sink.layout, mvfx_recordAlong);
+    Totals totals = plexus ? WriteLinks(instance, emitter, view, &sink)
+                           : WriteChains(instance, emitter, view, &sink);
+    mvfxWriteRibbonRun(&run);
     return totals;
 }
 
@@ -750,8 +548,7 @@ static mvfxResult TryWritePoints(mvfxContext* context, mvfxInstanceId instance, 
                        .ribbons = buffers->ribbons,
                        .ribbonCapacity = buffers->ribbonCapacity,
                        .scratch = buffers->scratch};
-    Totals totals =
-        plexus ? WriteLinks(live, emitter, view, &sink) : WriteChains(live, emitter, view, &sink);
+    Totals totals = WriteAll(live, emitter, view, &sink, plexus);
     *pointCountOut = totals.records;
     *ribbonCountOut = totals.ribbons;
     return mvfx_success;
@@ -812,8 +609,7 @@ static mvfxResult TryWriteStrips(mvfxContext* context, mvfxInstanceId instance, 
                        .indices = buffers->indices,
                        .indexCapacity = buffers->indexCapacity,
                        .scratch = buffers->scratch};
-    Totals totals =
-        plexus ? WriteLinks(live, emitter, view, &sink) : WriteChains(live, emitter, view, &sink);
+    Totals totals = WriteAll(live, emitter, view, &sink, plexus);
     *vertexCountOut = totals.records;
     *indexCountOut = totals.indices;
     return mvfx_success;
