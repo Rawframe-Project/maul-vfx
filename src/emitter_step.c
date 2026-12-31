@@ -121,34 +121,40 @@ static void RemoveEnded(mvfxInstance* instance, int32_t emitter)
     state->count = kept * points;
 }
 
+// The binary32 value `by` values above a positive one, or below.
+static float ValueBeside(float value, int32_t by)
+{
+    uint32_t bits = 0;
+    memcpy(&bits, &value, sizeof bits);
+    bits += (uint32_t)by;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
 int64_t mvfxDeathTick(int64_t birth, float inverseLife)
 {
-    // The binary64 life's end is the binary32 age's to a tick for a life of
-    // seconds and off by 60,000 for one of 1e6. The age only rises, so the
-    // end lies between a tick alive and one ended, found by steps that
-    // double and then halved.
-    double life = 1.0 / (double)inverseLife;
-    int64_t span = (int64_t)ceil(life * (double)MVFX_TICKS_PER_SECOND);
-    int64_t ended = birth + (span > 1 ? span : 1);
-    int64_t alive = ended - 1;
-    for (int64_t step = 1; AgeAt(ended, birth) * inverseLife < 1.0f; step *= 2)
+    // The least binary32 age that ends the life: a value or two from its
+    // binary64 length.
+    float age = (float)(1.0 / (double)inverseLife);
+    if (age < (float)SECONDS_PER_TICK)
     {
-        alive = ended;
-        ended += step;
+        return birth + 1;
     }
-    for (int64_t step = 1; alive > birth && AgeAt(alive, birth) * inverseLife >= 1.0f; step *= 2)
+    while (ValueBeside(age, -1) * inverseLife >= 1.0f)
     {
-        ended = alive;
-        alive = alive - step > birth ? alive - step : birth;
+        age = ValueBeside(age, -1);
     }
-    while (ended - alive > 1)
+    while (age * inverseLife < 1.0f)
     {
-        int64_t middle = alive + (ended - alive) / 2;
-        bool over = AgeAt(middle, birth) * inverseLife >= 1.0f;
-        ended = over ? middle : ended;
-        alive = over ? alive : middle;
+        age = ValueBeside(age, 1);
     }
-    return ended;
+    // The ticks whose ages round to it begin halfway from the value below,
+    // where a tick may round to either. For a life of 1e6 s 2^16 ticks have
+    // one age, too many to walk.
+    double halfway = 0.5 * ((double)ValueBeside(age, -1) + (double)age);
+    int64_t span = (int64_t)ceil(halfway * (double)MVFX_TICKS_PER_SECOND);
+    int64_t tick = birth + (span > 1 ? span : 1);
+    return AgeAt(tick, birth) * inverseLife >= 1.0f ? tick : tick + 1;
 }
 
 // The units an emitter holds at most, and those alive: its particles for

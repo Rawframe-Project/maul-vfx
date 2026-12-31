@@ -203,19 +203,49 @@ static void TestDeathAgainstBisection(void)
     }
 }
 
-static void TestLongLives(void)
+// Whether a life's death tick is the bisection's, born at tick birth.
+static bool DiesOnTime(int64_t birth, float inverseLife)
 {
-    // Lives up to the longest, whose binary32 ages lie up to 2^16 ticks
-    // apart, from births early and late: the death tick is the bisection's.
-    bool same = true;
-    for (int32_t i = 0; i < 4000; ++i)
+    return mvfxDeathTick(birth, inverseLife) == DeathOracle(birth, inverseLife);
+}
+
+static void TestEveryLife(void)
+{
+    // Inverse lives from the longest life's to a sixteenth of a tick's: a
+    // fixed sequence spread over their binary32 values, and at each power
+    // of two, where the values' spacing changes, the eight about it. The
+    // ages of the long ones lie up to 2^16 ticks apart. Births early and
+    // late.
+    const float longest = 1.0f / MVFX_MAX_LIFETIME;
+    uint32_t low = 0;
+    memcpy(&low, &longest, sizeof low);
+    const float shortest = 0x1p24f;
+    uint32_t high = 0;
+    memcpy(&high, &shortest, sizeof high);
+    bool same = DiesOnTime(0, longest) && DiesOnTime(0, shortest);
+    uint32_t state = 11;
+    for (int32_t i = 0; i < 200000; ++i)
     {
-        float life = ldexpf(1.0f + (float)(i % 101) / 101.0f, i % 20);
-        int64_t birth = i % 3 == 0 ? 0 : ((int64_t)1 << (i % 41)) + i;
-        float inverse = 1.0f / fminf(life, MVFX_MAX_LIFETIME);
-        same = same && mvfxDeathTick(birth, inverse) == DeathOracle(birth, inverse);
+        state = state * 1664525u + 1013904223u;
+        uint32_t bits = low + (uint32_t)(((uint64_t)state * (high - low)) >> 32u);
+        float inverse = 0.0f;
+        memcpy(&inverse, &bits, sizeof inverse);
+        same = same && DiesOnTime(i % 3 == 0 ? 0 : ((int64_t)1 << (i % 41)) + i, inverse);
     }
-    CHECK(same, "the death ticks of long lives against the bisection");
+    for (int32_t exponent = -19; exponent < 24; ++exponent)
+    {
+        const float power = ldexpf(1.0f, exponent);
+        uint32_t about = 0;
+        memcpy(&about, &power, sizeof about);
+        for (uint32_t k = 0; k < 8; ++k)
+        {
+            uint32_t bits = about + k - 4u;
+            float inverse = 0.0f;
+            memcpy(&inverse, &bits, sizeof inverse);
+            same = same && DiesOnTime(k, inverse);
+        }
+    }
+    CHECK(same, "every kind of life ends at the bisection's tick");
 }
 
 static void TestLivesPastTwoToThe32(void)
@@ -246,7 +276,7 @@ static void TestLivesPastTwoToThe32(void)
 int main(void)
 {
     TestDeathAgainstBisection();
-    TestLongLives();
+    TestEveryLife();
     TestLivesPastTwoToThe32();
     return s_failures == 0 ? 0 : 1;
 }
