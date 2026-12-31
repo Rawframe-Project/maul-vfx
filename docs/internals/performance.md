@@ -41,7 +41,7 @@ On both the library's side and the plain loop's, size and colour over life are m
 | Sprite update, baked turbulence | 53.77 ns (799.3) | 70 ns | met |
 | Collision with 3 planes and a sphere, the extra | 12.70 ns (209.0) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 | Packing records | 4.54 ns (121.5) | 3 ns | not met ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
-| Radix sort for a view, the extra | 9.06 ns (151.6) | 10 ns | met, by little |
+| Radix sort for a view, the extra | 9.1 to 12.6 ns (151.6) | 10 ns | not met in every run ([#359](https://github.com/Rawframe-Project/maul-vfx/issues/359)) |
 | Ribbon output, 2 pieces a segment | 52.08 ns (991.8) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
 | An idle emitter | 15.89 ns (372.2) a step | 50 ns | met |
 | A finished instance | 12.21 ns (316.2) a step | 20 ns | met |
@@ -49,6 +49,8 @@ On both the library's side and the plain loop's, size and colour over life are m
 | An instance's fixed memory, one emitter | 4,032 bytes | 1,024 bytes | not met ([#361](https://github.com/Rawframe-Project/maul-vfx/issues/361)) |
 | The compiled effect's memory | 13,200 bytes | 16,384 bytes | met |
 | A rigid body's step, growth from 1,001 to 15,626 bodies of mixed sizes | 0.98 times the instructions (18,189.2 to 17,891.9 a body) | 1.25 times | met |
+
+The sort's extra is counted over packing without a sort. It rose from 133.0 instructions when packing was made to copy particles that lie together: sorted ones are still gathered one by one, and that is now part of the sort's price. The sort is the same, and packing with it fell from 521 instructions to 273.
 
 ### The GPU part
 
