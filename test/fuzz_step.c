@@ -117,8 +117,9 @@ static void CutBodies(mvfxEmitterDef* emitters, int32_t count)
         mvfxEmitterDef* e = &emitters[i];
         if (e->rigid.enable && e->capacity > MOST_BODIES)
         {
-            // The rooms for births with it: a def with one above its
-            // capacity is refused.
+            // The host's room for births with it: a def with that above its
+            // capacity is refused. The room for births from events may be
+            // above a body's, and is cut to match all the same.
             e->capacity = MOST_BODIES;
             e->hostSpawnCapacity = Least(e->hostSpawnCapacity, MOST_BODIES);
             e->eventSpawn.capacity = Least(e->eventSpawn.capacity, MOST_BODIES);
