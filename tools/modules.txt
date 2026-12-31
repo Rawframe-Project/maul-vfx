@@ -57,7 +57,7 @@ integrate: bounce collide depth direction drag effect elementary event force gas
 hold_speed:
 host_module: appearance effect instance random rigid_shape
 hull: allocator
-appearance: effect gradient instance life over_life
+appearance: curve effect gradient instance layout life over_life
 way: curve_integral effect
 instance: allocator collide cover depth effect force gas gas_pressure gas_splat kill rigid_shape way
 death_heap: invariant
@@ -125,6 +125,6 @@ force: direction elementary field_path gas_lattice grid noise random refusal val
 plan_resolved: beam collide depth force instance kill liquid_kernel steer velocity_modules water
 gas_plan: context force fpenv gas gas_api gas_solid instance instance_api plan_resolved water_plan
 water_plan: box context effect effect_api force fpenv instance instance_api plan_resolved water water_api water_ground water_shallow water_step
-gradient: field_path refusal
+gradient: curve field_path refusal
 elementary:
 test_hooks: collide convex effect gas gas_liquid grid_api instance instance_api plexus water

@@ -34,8 +34,16 @@ void mvfxReleaseLayout(mvfxOutputLayout* layout, const mvfxAllocator* allocator)
 void mvfxWriteField(const mvfxLayoutField* field, const float values[4], const uint32_t words[4],
                     unsigned char* record);
 
-// Writes a field of n records stride bytes apart, record j's from values
-// and words j.
+// The most records a run of the functions below writes.
+#define MVFX_LAYOUT_RUN 64
+
+// Writes a field of floats (mvfx_formatFloat32) of n records stride bytes
+// apart, component k of record j from lane k's value j.
+void mvfxWriteLanes(const mvfxLayoutField* field, const float lanes[][MVFX_LAYOUT_RUN], int32_t n,
+                    unsigned char* records, int32_t stride);
+
+// Writes a field of n records, at most MVFX_LAYOUT_RUN, stride bytes
+// apart, record j's from values and words j.
 void mvfxWriteFieldRun(const mvfxLayoutField* field, const float values[][4],
                        const uint32_t words[][4], int32_t n, unsigned char* records,
                        int32_t stride);

@@ -9,26 +9,50 @@
 #define MAUL_VFX_SRC_APPEARANCE_H
 
 #include "instance.h"
+#include "layout.h"
+
+#include <string.h>
 
 // Particle i's normalized age at the instance's clock, held to [0, 1].
 float mvfxNormalizedAge(const mvfxInstance* instance, int32_t emitter, int32_t i);
 
 // The most particles a run of the functions below takes.
-#define MVFX_APPEARANCE_RUN 64
+#define MVFX_APPEARANCE_RUN MVFX_LAYOUT_RUN
 
-// The normalized ages of a run of n particles, at most
-// MVFX_APPEARANCE_RUN, given by index.
-void mvfxNormalizedAges(const mvfxInstance* instance, int32_t emitter, const int32_t* run,
-                        int32_t n, float out[]);
+// A run of particles: their indices, and whether these follow each other.
+typedef struct mvfxParticleRun
+{
+    int32_t indices[MVFX_APPEARANCE_RUN];
+    int32_t count;
+    bool together;
+} mvfxParticleRun;
 
-// The colours (red, green, blue, alpha) of a run of particles of those
-// ages (NULL: each taken where needed).
-void mvfxColorsOf(const mvfxInstance* instance, int32_t emitter, const int32_t* run, int32_t n,
+// A stored attribute of a run's particles.
+static inline void mvfxGatherFloats(const float values[], const mvfxParticleRun* run, float out[])
+{
+    if (run->together)
+    {
+        memcpy(out, values + run->indices[0], (size_t)run->count * sizeof out[0]);
+        return;
+    }
+    for (int32_t j = 0; j < run->count; ++j)
+    {
+        out[j] = values[run->indices[j]];
+    }
+}
+
+// The normalized ages of a run's particles.
+void mvfxNormalizedAges(const mvfxInstance* instance, int32_t emitter, const mvfxParticleRun* run,
+                        float out[]);
+
+// The colours (red, green, blue, alpha) of a run's particles of those ages
+// (NULL: each taken where needed).
+void mvfxColorsOf(const mvfxInstance* instance, int32_t emitter, const mvfxParticleRun* run,
                   const float ages[], float out[][4]);
 
-// Their sizes along X, Y and Z, in the first three of each four.
-void mvfxSizesOf(const mvfxInstance* instance, int32_t emitter, const int32_t* run, int32_t n,
-                 const float ages[], float out[][4]);
+// Their sizes along the first axes of X, Y and Z, a lane for each axis.
+void mvfxSizesOf(const mvfxInstance* instance, int32_t emitter, const mvfxParticleRun* run,
+                 const float ages[], int32_t axes, float out[][MVFX_APPEARANCE_RUN]);
 
 // Its colour (red, green, blue, alpha).
 void mvfxColorOf(const mvfxInstance* instance, int32_t emitter, int32_t i, float out[4]);
