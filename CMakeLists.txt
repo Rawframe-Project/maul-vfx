@@ -164,6 +164,7 @@ add_library(maul-vfx ${MAUL_LIBRARY_KIND}
     src/rigid_shape.c
     src/rigid_sleep.c
     src/rigid_wake.c
+    src/rigid_way.c
     src/scene_query.c
     src/self.c
     src/shape.c
@@ -241,6 +242,7 @@ if(MAUL_VFX_BUILD_TESTS)
     maul_add_test(liquid)
     maul_add_test(liquid_flow)
     maul_add_test(elementary WHITEBOX)
+    maul_add_test(rigid_way WHITEBOX)
     maul_add_test(elementary_bits)
     maul_add_test(emitter_step WHITEBOX)
     maul_add_test(plan WHITEBOX)

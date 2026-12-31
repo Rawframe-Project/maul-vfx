@@ -8,6 +8,7 @@
 #include "direction.h"
 #include "rigid_box.h"
 #include "rigid_polytope.h"
+#include "rigid_way.h"
 
 #include <math.h>
 #include <string.h>
@@ -201,11 +202,9 @@ static void CoreContact(const mvfxBodyPose* b, const mvfxBodyShape* s,
 }
 
 // A sphere or a capsule kept out of a box: its core's ends and its
-// deepest point between (the box's signed distance is convex along the
-// core, so a ternary search finds it) where clearly deeper than both ends:
-// along a face the distance is linear and its least is at an end, so
-// there the deepest point is any point of a flat run, which rounding
-// picked, and a capsule lying on a box rocked on it.
+// deepest point between (the middle of the stretch as deep, mvfxDeepestOnWay)
+// where clearly deeper than both ends: a capsule lying on a box is held by
+// its ends and where it crosses the box's edges.
 static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
                             const mvfxResolvedCollider* c, mvfxBodyContacts* list)
 {
@@ -214,25 +213,20 @@ static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
         CoreContact(b, s, c, 0.5f, list);
         return;
     }
-    float low = 0.0f;
-    float high = 1.0f;
-    for (int32_t pass = 0; pass < 32; ++pass)
+    float ends[2][3];
+    float depths[2];
+    float world[3];
+    float n[3];
+    for (int32_t e = 0; e < 2; ++e)
     {
-        float t0 = low + (high - low) / 3.0f;
-        float t1 = high - (high - low) / 3.0f;
-        float world[3];
-        float n[3];
-        bool lower = CoreDistance(b, s, c, t0, world, n) <= CoreDistance(b, s, c, t1, world, n);
-        high = lower ? t1 : high;
-        low = lower ? low : t0;
+        depths[e] = CoreDistance(b, s, c, (float)e, world, n);
+        ToBox(c, world, ends[e]);
     }
-    float deepest = 0.5f * (low + high);
-    float point[3];
-    float way[3];
-    float endDepth =
-        fminf(CoreDistance(b, s, c, 0.0f, point, way), CoreDistance(b, s, c, 1.0f, point, way));
-    bool clear = CoreDistance(b, s, c, deepest, point, way) <
-                 endDepth - MVFX_DEEPEST_MARGIN * (s->half[1] + s->radius);
+    const float along[3] = {ends[1][0] - ends[0][0], ends[1][1] - ends[0][1],
+                            ends[1][2] - ends[0][2]};
+    float margin = MVFX_DEEPEST_MARGIN * (s->half[1] + s->radius);
+    float deepest = mvfxDeepestOnWay(c->halfExtents, ends[0], along, margin);
+    bool clear = CoreDistance(b, s, c, deepest, world, n) < fminf(depths[0], depths[1]) - margin;
     CoreContact(b, s, c, 0.0f, list);
     CoreContact(b, s, c, 1.0f, list);
     if (clear && deepest > 1e-3f && deepest < 1.0f - 1e-3f)
@@ -241,20 +235,11 @@ static void CoreBoxContacts(const mvfxBodyPose* b, const mvfxBodyShape* s,
     }
     // Where the core crosses the box's faces' planes, so a capsule lying
     // on a box rests on a line, not a point.
-    float ends[2][3];
-    for (int32_t e = 0; e < 2; ++e)
-    {
-        float world[3];
-        float n[3];
-        (void)CoreDistance(b, s, c, (float)e, world, n);
-        ToBox(c, world, ends[e]);
-    }
     for (int32_t f = 0; f < 6; ++f)
     {
         int32_t k = f / 2;
-        float span = ends[1][k] - ends[0][k];
         float plane = f % 2 == 0 ? c->halfExtents[k] : -c->halfExtents[k];
-        float at = span != 0.0f ? (plane - ends[0][k]) / span : -1.0f;
+        float at = along[k] != 0.0f ? (plane - ends[0][k]) / along[k] : -1.0f;
         if (at > 1e-3f && at < 1.0f - 1e-3f)
         {
             CoreContact(b, s, c, at, list);

@@ -265,50 +265,186 @@ fn coreContact(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider, t: f32) {
     addContact(contactAt(point, world + inward, n, distance - s.radius));
 }
 
+// How far the point t of the way from a, d long, lies past the farthest of
+// a box's faces: negative within it.
+fn pastFaces(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, t: f32) -> f32 {
+    let past = abs(a + t * d) - h;
+    return max(max(past.x, past.y), past.z);
+}
+
+// How far the point t lies past the box's faces on each axis.
+fn overFaces(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, t: f32) -> vec3<f32> {
+    let p = a + t * d;
+    return p - min(max(p, -h), h);
+}
+
+// The square of the point t's distance from the box, 0 within it.
+fn squareOut(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, t: f32) -> f32 {
+    let over = overFaces(h, a, d, t);
+    return dot3(over, over);
+}
+
+// Half that square's slope at t, axis `plane` (3 for none) left out, as the
+// core's SlopeOut.
+fn slopeOut(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, t: f32, plane: u32) -> f32 {
+    var over = overFaces(h, a, d, t);
+    if (plane < 3u) {
+        over[plane] = 0.0;
+    }
+    return dot3(over, d);
+}
+
+// Where the way crosses the plane of the box's face f of six; -1 where it
+// runs along it.
+fn crossingOf(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, f: u32) -> f32 {
+    let k = f / 2u;
+    if (d[k] == 0.0) {
+        return -1.0;
+    }
+    return (select(-h[k], h[k], f % 2u == 0u) - a[k]) / d[k];
+}
+
+// A place nearest to a box the way does not enter, as the core's
+// NearestOnWay.
+fn nearestOnWay(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>) -> f32 {
+    var low = 0.0;
+    var high = 1.0;
+    var falls = slopeOut(h, a, d, low, 3u);
+    var rises = slopeOut(h, a, d, high, 3u);
+    if (falls >= 0.0 || rises <= 0.0) {
+        return select(high, low, falls >= 0.0);
+    }
+    for (var f = 0u; f < 6u; f++) {
+        let t = crossingOf(h, a, d, f);
+        if (!(t > low && t < high)) {
+            continue;
+        }
+        let slope = slopeOut(h, a, d, t, f / 2u);
+        if (slope <= 0.0) {
+            low = t;
+            falls = slope;
+        } else {
+            high = t;
+            rises = slope;
+        }
+    }
+    return low + (high - low) * (-falls / (rises - falls));
+}
+
+// The farthest place from start toward finish (0 or 1) that keeps to a
+// distance's square, as the core's KeptToward.
+fn keptToward(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, start: f32, finish: f32,
+              square: f32) -> f32 {
+    var near = start;
+    var far = finish;
+    if (squareOut(h, a, d, far) <= square) {
+        return far;
+    }
+    for (var f = 0u; f < 6u; f++) {
+        let t = crossingOf(h, a, d, f);
+        if ((t - near) * (far - t) > 0.0) {
+            if (squareOut(h, a, d, t) <= square) {
+                near = t;
+            } else {
+                far = t;
+            }
+        }
+    }
+    let outside = abs(a + 0.5 * (near + far) * d) > h;
+    let along = select(vec3<f32>(0.0), d, outside);
+    let slope = dot3(overFaces(h, a, d, near), along);
+    let room = max(square - squareOut(h, a, d, near), 0.0);
+    let under = abs(slope) + sqrt(slope * slope + room * dot3(along, along));
+    var step = 0.0;
+    if (under > 0.0) {
+        step = min(room / under, abs(far - near));
+    }
+    return select(near - step, near + step, far > near);
+}
+
+// Where the way from a, d long, lies deepest in a box or nearest to it: the
+// middle of the stretch within slack of the deepest, as the core's
+// mvfxDeepestOnWay.
+fn deepestOnWay(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, slack: f32) -> f32 {
+    let start = select(a, -a, d > vec3<f32>(0.0));
+    let still = d == vec3<f32>(0.0);
+    let falling = select(start, abs(a), still) - h;
+    let rising = select(-start, abs(a), still) - h;
+    var at = 0.0;
+    var least = pastFaces(h, a, d, 0.0);
+    for (var i = 0u; i < 10u; i++) {
+        var t = 1.0;
+        if (i < 9u) {
+            let closing = abs(d[i / 3u]) + abs(d[i % 3u]);
+            t = -1.0;
+            if (closing > 0.0) {
+                t = (falling[i / 3u] - rising[i % 3u]) / closing;
+            }
+        }
+        if (t >= 0.0 && t <= 1.0) {
+            let past = pastFaces(h, a, d, t);
+            at = select(at, t, past < least);
+            least = min(least, past);
+        }
+    }
+    if (least > 0.0) {
+        at = nearestOnWay(h, a, d);
+        least = sqrt(squareOut(h, a, d, at));
+    }
+    let most = least + slack;
+    // The stretch's lower end, then its upper: in one loop, so that a
+    // driver compiles the search once.
+    var ends = vec2<f32>(0.0, 1.0);
+    if (most > 0.0) {
+        for (var e = 0u; e < 2u; e++) {
+            ends[e] = keptToward(h, a, d, at, f32(e), most * most);
+        }
+        return 0.5 * (ends.x + ends.y);
+    }
+    for (var k = 0u; k < 3u; k++) {
+        if (d[k] != 0.0) {
+            let t0 = (-(h[k] + most) - a[k]) / d[k];
+            let t1 = (h[k] + most - a[k]) / d[k];
+            ends = vec2<f32>(max(ends.x, min(t0, t1)), min(ends.y, max(t0, t1)));
+        }
+    }
+    return 0.5 * (ends.x + ends.y);
+}
+
 // A sphere or a capsule kept out of a box: its core's ends and its
-// deepest point between (a ternary search), and where the core crosses the
-// box's faces' planes.
+// deepest point between, and where the core crosses the box's faces'
+// planes.
 fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     if (s.kind == RIGID_SPHERE) {
         coreContact(x, q, s, c, 0.5);
         return;
     }
-    var low = 0.0;
-    var high = 1.0;
+    var ends = array<vec3<f32>, 2>();
+    var depths = array<f32, 2>();
     var world = vec3<f32>(0.0);
     var n = vec3<f32>(0.0);
-    for (var round = 0u; round < 32u; round++) {
-        let t0 = low + (high - low) / 3.0;
-        let t1 = high - (high - low) / 3.0;
-        let lower = coreDistance(x, q, s, c, t0, &world, &n) <=
-                    coreDistance(x, q, s, c, t1, &world, &n);
-        high = select(high, t1, lower);
-        low = select(t0, low, lower);
+    for (var e = 0u; e < 2u; e++) {
+        depths[e] = coreDistance(x, q, s, c, f32(e), &world, &n);
+        ends[e] = rotate(conjugate(c.rotation), world - c.center.xyz);
     }
-    let deepest = 0.5 * (low + high);
+    let along = ends[1] - ends[0];
+    let margin = DEEPEST_MARGIN * (s.half.y + s.radius);
+    let deepest = deepestOnWay(c.halfExtents.xyz, ends[0], along, margin);
     // Met only where clearly deeper than both ends, as the core's: along a
     // face the least distance is at an end.
-    let endDepth = min(coreDistance(x, q, s, c, 0.0, &world, &n),
-                       coreDistance(x, q, s, c, 1.0, &world, &n));
     let clear = coreDistance(x, q, s, c, deepest, &world, &n) <
-                endDepth - DEEPEST_MARGIN * (s.half.y + s.radius);
+                min(depths[0], depths[1]) - margin;
     coreContact(x, q, s, c, 0.0);
     coreContact(x, q, s, c, 1.0);
     if (clear && deepest > 1e-3 && deepest < 1.0 - 1e-3) {
         coreContact(x, q, s, c, deepest);
     }
-    var ends = array<vec3<f32>, 2>();
-    for (var e = 0u; e < 2u; e++) {
-        _ = coreDistance(x, q, s, c, f32(e), &world, &n);
-        ends[e] = rotate(conjugate(c.rotation), world - c.center.xyz);
-    }
     for (var f = 0u; f < 6u; f++) {
         let k = f / 2u;
-        let span = ends[1][k] - ends[0][k];
         let plane = select(-c.halfExtents[k], c.halfExtents[k], f % 2u == 0u);
         var at = -1.0;
-        if (span != 0.0) {
-            at = (plane - ends[0][k]) / span;
+        if (along[k] != 0.0) {
+            at = (plane - ends[0][k]) / along[k];
         }
         if (at > 1e-3 && at < 1.0 - 1e-3) {
             coreContact(x, q, s, c, at);
