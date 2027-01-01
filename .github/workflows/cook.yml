@@ -1,0 +1,105 @@
+# Cooks kernel containers from a branch's WGSL with the tools the build's
+# Maul RHI release pins (docs/operations/kernels.md): a cook takes a PC ten
+# minutes of every core, and here none. It commits nothing. The run's
+# artifact holds the containers and their stamps, for the branch's author to
+# copy over the tree and commit, where gen_kernels.py --check holds them to
+# their sources. With suites named, each then runs on lavapipe with those
+# containers, on a runner of its own, as the nightly run has them.
+name: cook
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernels:
+        description: The kernels to cook, by name, apart by spaces; every one when empty, "none" for none
+        type: string
+        default: ""
+      suites:
+        description: The suites to run on lavapipe then, as JSON, such as ["rhi_rigid", "rhi_pairs"]
+        type: string
+        default: "[]"
+
+permissions: {}
+
+concurrency:
+  group: cook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cook:
+    if: inputs.kernels != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      NAGA_VERSION: 30.0.1
+      NAGA_SHA256: 45283c11b8b1da1936214eefc9caf9c1bc74ae5c090023eaea84ba317a194c8c
+      KERNELS: ${{ inputs.kernels }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Maul RHI's tools, by its pinned SHA-256, and the shader tools it pins
+        run: |
+          version=$(sed -n 's/^set(MAUL_VFX_RHI_VERSION \(.*\))$/\1/p' cmake/Rhi.cmake)
+          digest=$(sed -n 's/^set(MAUL_VFX_RHI_SHA256 \(.*\))$/\1/p' cmake/Rhi.cmake)
+          archive="$RUNNER_TEMP/maul-rhi.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/Rawframe-Project/maul-rhi/releases/download/v$version/maul-rhi-$version.tar.gz"
+          echo "$digest  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "RHI_TREE=$RUNNER_TEMP/maul-rhi-$version" >> "$GITHUB_ENV"
+          python3 "$RUNNER_TEMP/maul-rhi-$version/tools/fetch_shader_tools.py" "$RUNNER_TEMP/shader-tools"
+      - name: naga, by its crate's SHA-256, its dependencies by its lock file's
+        run: |
+          crate="$RUNNER_TEMP/naga-cli.crate"
+          curl -fsSL --retry 3 -o "$crate" "https://static.crates.io/crates/naga-cli/naga-cli-$NAGA_VERSION.crate"
+          echo "$NAGA_SHA256  $crate" | sha256sum -c -
+          tar -xzf "$crate" -C "$RUNNER_TEMP"
+          cargo install --path "$RUNNER_TEMP/naga-cli-$NAGA_VERSION" --locked --root "$RUNNER_TEMP/naga"
+      - name: Cook
+        run: |
+          export PATH="$RUNNER_TEMP/naga/bin:$RUNNER_TEMP/shader-tools/bin:$PATH"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/shader-tools/lib"
+          read -ra names <<< "$KERNELS"
+          python3 tools/gen_kernels.py "$RHI_TREE" "${names[@]}"
+          python3 tools/gen_kernels.py --check
+          git status --short
+          sha256sum rhi/kernels/*.container test/kernels/*.container
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: containers
+          path: |
+            rhi/kernels/*.container
+            rhi/kernels/containers.stamp
+            test/kernels/*.container
+            test/kernels/containers.stamp
+          retention-days: 3
+
+  suites:
+    needs: cook
+    if: always() && (needs.cook.result == 'success' || needs.cook.result == 'skipped') && inputs.suites != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(inputs.suites) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container: ghcr.io/rawframe-project/ci-cpp:2026.12.26@sha256:6cd347e33cafa059755c6fcc80dfed8985e692df97c44153f0b705844a2d70e1
+    permissions:
+      contents: read
+    env:
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.cook.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: containers
+      - name: The suite on lavapipe
+        run: |
+          cmake --preset linux-rhi-lavapipe >/dev/null
+          cmake --build --preset linux-rhi-lavapipe --target "test_$SUITE"
+          ctest --preset linux-rhi-lavapipe -R "^$SUITE\$" --output-on-failure --verbose
