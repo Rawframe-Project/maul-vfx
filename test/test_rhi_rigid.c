@@ -215,6 +215,16 @@ static void TestFloor(Gpu* gpu, mvfxGpu* kernels)
     emitter = Thrown(mvfx_rigidHull, &floor, 1);
     Met(gpu, kernels, &(Run){.mostApart = 18, .emitters = &emitter, .mesh = &s_hull},
         "hulls bounced off a sloped floor");
+    // Turned at a rate falling over life from 2 to -1: the floor meets them
+    // as they turn.
+    static const mvfxCurveKey falling[2] = {
+        {.time = 0, .value = 2.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 1, .value = -1.0f, .interpolation = mvfx_interpolationLinear}};
+    emitter = Thrown(mvfx_rigidSphere, &floor, 1);
+    emitter.overLife.rotation = (mvfxRotationOverLife){
+        .enable = true, .scale = {.value = 1.0f, .curve = {.keys = falling, .keyCount = 2}}};
+    Met(gpu, kernels, &(Run){.mostApart = 5, .emitters = &emitter},
+        "spheres bounced off a sloped floor, turned at a rate over life");
     // Five floors through one line, each its own patch: a capsule lying on
     // them has ten contacts, two past the most.
     static const mvfxCollider floors[5] = {

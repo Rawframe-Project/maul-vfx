@@ -171,7 +171,12 @@ extern "C"
     // for its whole birth step (a newborn rope's or cloth's point or
     // liquid particle moves as a particle, and its unit or liquid is
     // solved from the next step). The CPU path and the GPU part alike. The
-    // scale changes the turn, not the spin or angular velocity stored.
+    // scale changes the turn, not the spin or angular velocity stored. A
+    // rigid body's contacts meet it as it turns, and what they change of
+    // that changes its own angular velocity by as much over the scale: a
+    // ball rolls without slipping as it is seen, and friction that stops a
+    // body leaves it no spin. Under a scale of 1/8 they change its own by
+    // less, and at 0 not at all.
     typedef struct mvfxRotationOverLife
     {
         bool enable;
