@@ -27,11 +27,12 @@
 
 // Boxes and capsules part by chance all the same once they lie on each
 // other: over 40 steps a run with its places shaken (tools/pair_budgets.py)
-// parts up to 69 of 120. So they run PILE_STEPS, where the most is 1, or 7
-// with sizes far apart. Four faults put into the CPU path on purpose show
-// what the bounds tell there: a contact left out each substep, one pair in 16
-// not found, the pairs' dynamic friction a twentieth low and the passes in
-// the wrong order part 31 bodies at least in each of these scenes.
+// parts up to 69 of 120. So they run PILE_STEPS, where the most is 1, or a
+// good third of them with sizes far apart. Four faults put into the CPU path
+// on purpose show what the bounds tell there: a contact left out each
+// substep, one pair in 16 not found, the pairs' dynamic friction a twentieth
+// low and the passes in the wrong order part 31 bodies at least in each of
+// these scenes.
 #define PILE_STEPS 15
 
 // Sprites as rigid bodies of a shape thrown down on a floor, sizes
