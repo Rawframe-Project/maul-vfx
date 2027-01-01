@@ -50,6 +50,12 @@ const POURED: u32 = 6u;
 
 // include: shared/finite.wgsl
 
+// A loop's count, which sim.wgsl hides from the drivers' compilers: what
+// calls it here is small.
+fn turns(count: u32) -> u32 {
+    return count;
+}
+
 // include: shared/grid_sample.wgsl
 
 // The coupled emitters' crossings (rhi/src/sim_water.c copies their lists

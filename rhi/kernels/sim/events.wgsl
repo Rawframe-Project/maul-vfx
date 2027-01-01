@@ -457,7 +457,8 @@ fn eventWrite(@builtin(local_invocation_index) local: u32,
         return;
     }
     var mine = eventPlaces(local, group.x);
-    for (var k = 0u; k < ITEMS; k++) {
+    let most = turns(ITEMS);
+    for (var k = 0u; k < most; k++) {
         let e = mine.first + k;
         if (writesAny(k, &mine)) {
             var made = Birth();
@@ -477,7 +478,8 @@ fn eventCollidingWrite(@builtin(local_invocation_index) local: u32,
         return;
     }
     var mine = eventPlaces(local, group.x);
-    for (var k = 0u; k < ITEMS; k++) {
+    let most = turns(ITEMS);
+    for (var k = 0u; k < most; k++) {
         let e = mine.first + k;
         if (writesAny(k, &mine)) {
             var made = Birth();
@@ -497,7 +499,8 @@ fn eventRigidWrite(@builtin(local_invocation_index) local: u32,
         return;
     }
     var mine = eventPlaces(local, group.x);
-    for (var k = 0u; k < ITEMS; k++) {
+    let most = turns(ITEMS);
+    for (var k = 0u; k < most; k++) {
         let e = mine.first + k;
         if (writesAny(k, &mine)) {
             var made = Birth();

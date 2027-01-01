@@ -107,6 +107,8 @@ source_checks() {
     python3 tools/check_host_calls.py
     python3 tools/check_nodiscard.py --self-test
     python3 tools/check_nodiscard.py
+    python3 tools/check_kernel_loops.py --self-test
+    python3 tools/check_kernel_loops.py
     step "generated files"
     python3 tools/gen_file.py --self-test
     python3 tools/gen_file.py --check

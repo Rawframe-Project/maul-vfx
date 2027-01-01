@@ -314,7 +314,8 @@ fn nearestOnWay(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>) -> f32 {
     if (falls >= 0.0 || rises <= 0.0) {
         return select(high, low, falls >= 0.0);
     }
-    for (var f = 0u; f < 6u; f++) {
+    let most = turns(6u);
+    for (var f = 0u; f < most; f++) {
         let t = crossingOf(h, a, d, f);
         if (!(t > low && t < high)) {
             continue;
@@ -340,7 +341,8 @@ fn keptToward(h: vec3<f32>, a: vec3<f32>, d: vec3<f32>, start: f32, finish: f32,
     if (squareOut(h, a, d, far) <= square) {
         return far;
     }
-    for (var f = 0u; f < 6u; f++) {
+    let most = turns(6u);
+    for (var f = 0u; f < most; f++) {
         let t = crossingOf(h, a, d, f);
         if ((t - near) * (far - t) > 0.0) {
             if (squareOut(h, a, d, t) <= square) {
@@ -439,7 +441,8 @@ fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     if (clear && deepest > 1e-3 && deepest < 1.0 - 1e-3) {
         coreContact(x, q, s, c, deepest);
     }
-    for (var f = 0u; f < 6u; f++) {
+    let most = turns(6u);
+    for (var f = 0u; f < most; f++) {
         let k = f / 2u;
         let plane = select(-c.halfExtents[k], c.halfExtents[k], f % 2u == 0u);
         var at = -1.0;
@@ -455,7 +458,8 @@ fn coreBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
 // A shape kept inside a box: each face a plane, each its own patch.
 fn insideBoxContacts(x: vec3<f32>, q: vec4<f32>, s: Shape, c: Collider) {
     let area = touching.collider;
-    for (var f = 0u; f < 6u; f++) {
+    let most = turns(6u);
+    for (var f = 0u; f < most; f++) {
         let k = f / 2u;
         var axis = vec3<f32>(0.0);
         axis[k] = select(-1.0, 1.0, f % 2u == 0u);

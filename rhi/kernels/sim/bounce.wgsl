@@ -143,7 +143,8 @@ fn followFlight(flight: Flight, start: vec3<f32>, place: ptr<function, vec3<f32>
     var leg = Leg(start, flight.velocity, flight.seconds, flight.moved);
     var contacts = 0u;
     var hit: Hit;
-    while (contacts < MAX_CONTACTS && firstHit(leg.start, *place, &hit)) {
+    let most = turns(MAX_CONTACTS);
+    while (contacts < most && firstHit(leg.start, *place, &hit)) {
         var a = flight.acceleration;
         let lay = liesFrom(leg, hit, a);
         if (!lay) {
@@ -199,7 +200,8 @@ fn slideAlong(start: vec3<f32>, place: ptr<function, vec3<f32>>) {
     var s = start;
     var touches = 0u;
     var hit: Hit;
-    while (touches < MAX_CONTACTS && firstHit(s, *place, &hit)) {
+    let most = turns(MAX_CONTACTS);
+    while (touches < most && firstHit(s, *place, &hit)) {
         let rest = (*place - s) * (1.0 - hit.t);
         s = hit.point + hairAt(hit.point) * hit.normal;
         *place = s + (rest - min(dot3(rest, hit.normal), 0.0) * hit.normal);

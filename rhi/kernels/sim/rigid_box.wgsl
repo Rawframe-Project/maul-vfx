@@ -39,7 +39,8 @@ fn separation(p: ptr<function, BoxPair>, l: vec3<f32>) -> f32 {
 fn leastAxis(p: ptr<function, BoxPair>, margin: f32, n: ptr<function, vec3<f32>>,
              axis: ptr<function, u32>) -> bool {
     var best = -LARGEST;
-    for (var i = 0u; i < 6u; i++) {
+    let most = turns(6u);
+    for (var i = 0u; i < most; i++) {
         var way = vec3<f32>(0.0);
         way[i % 3u] = 1.0;
         if (i >= 3u) {

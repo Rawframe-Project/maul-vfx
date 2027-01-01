@@ -26,8 +26,7 @@ double mvfxExpMinus(double x)
     return e;
 }
 
-// The drag factors over seconds: decay, carry and push (the integrator's
-// exact form).
+// The integrator's exact drag factors over seconds: decay, carry, push.
 static void DragFactors(double drag, double seconds, float out[3])
 {
     double x = drag * seconds;
@@ -167,6 +166,7 @@ void mvfxForceWords(const mvfxPlannedForce* forces, int32_t count, float sharedD
     words[0] = (uint32_t)count;
     words[1] = kills ? 1u : 0u;
     memcpy(&words[2], &sharedDrag, sizeof sharedDrag);
+    words[3] = 0; // Always: turns (sim.wgsl, gas.wgsl) adds it to loops' counts.
 }
 
 // The collision: a head (the colliders' count, whether a contact kills, or

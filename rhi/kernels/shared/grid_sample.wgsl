@@ -66,7 +66,8 @@ fn sampleGrid(grid: vec4<u32>, format: u32, components: u32, u: vec3<f32>, borde
         high[k] = h;
     }
     var sample = vec3<f32>(0.0);
-    for (var corner = 0u; corner < 8u; corner++) {
+    let most = turns(8u);
+    for (var corner = 0u; corner < most; corner++) {
         let i = (corner & 1u) != 0u;
         let j = (corner & 2u) != 0u;
         let k = (corner & 4u) != 0u;
