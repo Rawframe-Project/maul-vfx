@@ -91,7 +91,7 @@ enum
 // bodies meet each other (sim/rigid_pairs.wgsl): its fate over the step,
 // its solve, its contacts with the world and its info beside them
 // (FATE_WORDS, SOLID_WORDS, WORLD_WORDS, INFO_WORDS).
-#define MVFX_RIGID_BODY_WORDS (16u + 28u + 1u + 8u * 18u + 12u)
+#define MVFX_RIGID_BODY_WORDS (16u + 31u + 1u + 8u * 18u + 12u)
 
 // The words of a pair contact in the pool (sim/rigid_pairs.wgsl's
 // PAIR_WORDS).

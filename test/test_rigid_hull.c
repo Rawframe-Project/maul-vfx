@@ -959,14 +959,16 @@ static void TestThinNeedles(void)
     // their 12 faces. Its moments in binary32 lose the needle's inertia
     // about its length along a diagonal below 1e-3 of it, and it did not
     // turn at all from 1e-6 to 1e-4; the least inertia
-    // MVFX_MIN_INERTIA_SHARE gives both the same. Apart at most 0.016 of
-    // their length; without the share 0.33 from 3e-6 to 1e-4.
+    // MVFX_MIN_INERTIA_SHARE gives both the same. Apart at most 0.011 of
+    // their length; without the share 0.35 to 0.91 from 3e-6 to 1e-4. Not at
+    // 3e-4 and 1e-3: there a needle rolls off an edge to one side or the
+    // other by chance, and one 1e-4 wider parts from it by up to 0.25.
     const double r2 = sqrt(0.5);
     const double r3 = sqrt(1.0 / 3.0);
     const double r6 = sqrt(1.0 / 6.0);
     const double diagonal[3][3] = {{r3, r3, r3}, {r2, -r2, 0}, {r6, r6, -2 * r6}};
-    static const double widths[6] = {3e-6, 1e-5, 1e-4, 3e-4, 1e-3, 1e-2};
-    for (int32_t w = 0; w < 6; ++w)
+    static const double widths[4] = {3e-6, 1e-5, 1e-4, 1e-2};
+    for (int32_t w = 0; w < 4; ++w)
     {
         CHECK(Twins(diagonal, widths[w]) <= 0.07, "a needle along a diagonal turns as along X");
     }

@@ -433,9 +433,57 @@ static void Passes(const mvfxRigidSolve* s, int32_t first, int32_t end, mvfxCont
     }
 }
 
+// Foretells the touched bodies' places, as symplectic Euler (Muller): a
+// start place plus the velocity times h. The integrator's exact place is a
+// half acceleration short of it, and velocities from the place's change
+// then lost half of each substep's gain (a body could not start sliding
+// down a slope) and multipliers half their impulse. Their spin is kept
+// beside their mass until Correct.
+static void Predict(const mvfxRigidSolve* s, int32_t first, int32_t end)
+{
+    for (int32_t i = first; i < end; ++i)
+    {
+        if ((s->flags[i] & MVFX_RIGID_TOUCHED) != 0)
+        {
+            mvfxBody b = mvfxLoadBody(s, i);
+            float spin[3];
+            mvfxPredictBody(&b, s->h, spin);
+            for (int32_t k = 0; k < 3; ++k)
+            {
+                s->mass[(size_t)(MVFX_RIGID_SPIN + k) * s->stride + (size_t)i] = spin[k];
+            }
+            mvfxStoreBody(s, i, &b);
+        }
+    }
+}
+
+// Gives the touched bodies the velocities their contacts leave them.
+static void Correct(const mvfxRigidSolve* s, int32_t first, int32_t end)
+{
+    for (int32_t i = first; i < end; ++i)
+    {
+        if ((s->flags[i] & MVFX_RIGID_TOUCHED) != 0)
+        {
+            mvfxBody b = mvfxLoadBody(s, i);
+            float size[3];
+            mvfxBodyMass mass;
+            mvfxSizeOf(s->instance, s->emitter, i, size);
+            (void)mvfxBodyShapeOf(s->rigid, s->hull, size, &mass);
+            mvfxPrincipal principal = mvfxPrincipalOf(mass.inertia);
+            float spin[3];
+            for (int32_t k = 0; k < 3; ++k)
+            {
+                spin[k] = s->mass[(size_t)(MVFX_RIGID_SPIN + k) * s->stride + (size_t)i];
+            }
+            mvfxCorrectBody(&b, &principal, spin, s->h);
+            mvfxStoreBody(s, i, &b);
+        }
+    }
+}
+
 // Meets the bodies' contacts at their predicted poses: the world's and
-// each other's by position, velocities from the poses' change for those
-// touched, then restitution, then strikes.
+// each other's by position, velocities from what that moves and
+// turns those touched by, then restitution, then strikes.
 static void Meet(const mvfxRigidSolve* s, int32_t first, int32_t end, bool pairs)
 {
     for (int32_t i = first; i < end; ++i)
@@ -460,31 +508,10 @@ static void Meet(const mvfxRigidSolve* s, int32_t first, int32_t end, bool pairs
     {
         mvfxFindBodyPairs(s, end);
     }
-    // A touched body's prediction as symplectic Euler's (Muller's): its
-    // place its start's plus its velocity times h. The integrator's exact
-    // place is a half acceleration short of it, and velocities from the
-    // pose's change then lost half of each substep's gain (a body could
-    // not start sliding down a slope) and multipliers half their impulse.
-    for (int32_t i = first; i < end; ++i)
-    {
-        if ((s->flags[i] & MVFX_RIGID_TOUCHED) != 0)
-        {
-            mvfxBody b = mvfxLoadBody(s, i);
-            mvfxPredictBody(&b, s->h);
-            mvfxStoreBody(s, i, &b);
-        }
-    }
+    Predict(s, first, end);
     Passes(s, first, end, mvfx_stageStabilize, POSITION_PASSES);
     Passes(s, first, end, mvfx_stagePress, POSITION_PASSES);
-    for (int32_t i = first; i < end; ++i)
-    {
-        if ((s->flags[i] & MVFX_RIGID_TOUCHED) != 0)
-        {
-            mvfxBody b = mvfxLoadBody(s, i);
-            mvfxCorrectBody(&b, s->h);
-            mvfxStoreBody(s, i, &b);
-        }
-    }
+    Correct(s, first, end);
     Passes(s, first, end, mvfx_stageBounce, RESTITUTION_PASSES);
     for (int32_t i = first; i < end; ++i)
     {

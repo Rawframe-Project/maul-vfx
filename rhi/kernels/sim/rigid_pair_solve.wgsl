@@ -287,8 +287,12 @@ fn twistPair(a: ptr<function, Solid>, b: ptr<function, Solid>, n: vec3<f32>, lim
     *twisted += holding;
     let l = -turn / weight * n;
     let turning = pairTurning(*a, *b);
-    (*a).q = turnFirst((*a).q, turningTimes(*a, turning, l));
-    (*b).q = turnFirst((*b).q, turningTimes(*b, turning, -l));
+    let backA = turningTimes(*a, turning, l);
+    let backB = turningTimes(*b, turning, -l);
+    (*a).q = turnFirst((*a).q, backA);
+    (*b).q = turnFirst((*b).q, backB);
+    (*a).w += turnedFirst(backA);
+    (*b).w += turnedFirst(backB);
 }
 
 // A pair patch's spin slowed, as the core's mvfxUnspinPatch with b.
@@ -350,10 +354,10 @@ fn pairSolids(i: u32, j: u32, left: bool, a: ptr<function, Solid>, b: ptr<functi
 
 // Run r's bodies i and j after its solve: stored, or what they moved by
 // for a run without a colour (sim/rigid_pair_left.wgsl).
-fn storePairMoved(r: u32, i: u32, j: u32, a: Solid, b: Solid, left: bool, velocities: bool) {
+fn storePairMoved(r: u32, i: u32, j: u32, a: Solid, b: Solid, left: bool, stage: u32) {
     if (left) {
-        storeMove(blocks[runPriorityAt(r)], i, a, velocities);
-        storeMove(blocks[runNextAt(r)], j, b, velocities);
+        storeMove(blocks[runPriorityAt(r)], i, a, stage);
+        storeMove(blocks[runNextAt(r)], j, b, stage);
         return;
     }
     storeMoved(i, a);
@@ -419,7 +423,7 @@ fn solvePair(r: u32, first: u32, end: u32, start: bool, friction: bool, backward
         twistPair(&a, &b, area.n, pairTurnLimit(a, b, area.load, area.radius), &twisted);
         blocks[at + 16u] = bitcast<u32>(twisted);
     }
-    storePairMoved(r, head.a, head.b, a, b, left, false);
+    storePairMoved(r, head.a, head.b, a, b, left, select(1u, 0u, start));
 }
 
 // A pass of restitution over the run first to end, then its patch's
@@ -463,5 +467,5 @@ fn bouncePair(r: u32, first: u32, end: u32, backward: bool, left: bool, h: f32, 
                    pairTurnLimit(a, b, params.rigidContact.z * area.pressed, area.radius), &spun);
         blocks[at + 17u] = bitcast<u32>(spun);
     }
-    storePairMoved(r, head.a, head.b, a, b, left, true);
+    storePairMoved(r, head.a, head.b, a, b, left, 2u);
 }

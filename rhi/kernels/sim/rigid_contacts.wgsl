@@ -6,9 +6,9 @@
 // the shallowest past them dropped and counted; then, touched, its
 // prediction as symplectic Euler's, three passes stabilizing its start
 // pose, three pressing it out (static friction by patches from the
-// second), its velocities from its pose's change, eight passes of
-// restitution with dynamic friction, and its strike. Every step of it
-// moves the body alone, so a body is an invocation's, in the core's
+// second), its velocities from what that moves and turns it by, eight
+// passes of restitution with dynamic friction, and its strike. Every step
+// of it moves the body alone, so a body is an invocation's, in the core's
 // order. Spheres, capsules (a capsule's core between its two end points)
 // and boxes (their corners; kept out of a box by sim/rigid_box.wgsl).
 
@@ -82,7 +82,8 @@ struct Shape {
 // A body as its solve holds it (the core's mvfxBody): its pose, velocity
 // and angular velocity, its start pose, its inverse mass and inverse
 // inertia about its own axes in a mass unit of 2^massUnit and a length
-// unit of 2^lengthUnit (0 for both, the particles' own).
+// unit of 2^lengthUnit (0 for both, the particles' own), and its spin in its
+// own frame while its contacts move it (predictBody).
 struct Solid {
     x: vec3<f32>,
     v: vec3<f32>,
@@ -94,6 +95,7 @@ struct Solid {
     inverse: array<f32, 6>,
     massUnit: i32,
     lengthUnit: i32,
+    spin: vec3<f32>,
 }
 
 // A patch of a body's contacts with one collider: their center on the body
@@ -592,6 +594,24 @@ fn turnFirst(q: vec4<f32>, turn: vec3<f32>) -> vec4<f32> {
     return out / sqrt(out.x * out.x + out.y * out.y + out.z * out.z + out.w * out.w);
 }
 
+// What turnFirst turns a body by, as the core's TurnBy sums it: twice the
+// arc tangent of half the vector's length, about its axis.
+fn turnedFirst(turn: vec3<f32>) -> vec3<f32> {
+    let square = 0.25 * dot3(turn, turn);
+    let whole = 1.0 + sqrt(1.0 + square);
+    let z = square / (whole * whole);
+    var sum = 0.00292068766;
+    sum = sum * z - 0.0163679104;
+    sum = sum * z + 0.0432118326;
+    sum = sum * z - 0.0755221247;
+    sum = sum * z + 0.106660038;
+    sum = sum * z - 0.142110556;
+    sum = sum * z + 0.199937731;
+    sum = sum * z - 0.333331525;
+    sum = sum * z + 1.0;
+    return 2.0 * sum / whole * turn;
+}
+
 // The most exponent of a turn's component, as the core's MOST_TURN.
 const MOST_TURN: i32 = 60;
 
@@ -611,6 +631,8 @@ fn bodyPush(b: ptr<function, Solid>, q: vec4<f32>, on: vec3<f32>, p: vec3<f32>, 
     if (both) {
         (*b).q0 = turnFirst((*b).q0, turn);
         (*b).x0 += p * (*b).inverseMass;
+    } else {
+        (*b).w += turnedFirst(turn);
     }
 }
 
@@ -789,48 +811,62 @@ fn speedsOf(b: Solid) {
     }
 }
 
-// The constant angular velocity that turns a body from its start
-// orientation to its orientation over h, as the core's TurnRate: the
-// angle is four times the arc tangent of the quaternion's sine over 1
-// more than its cosine, by the core's polynomial.
-fn turnRate(b: Solid, h: f32) -> vec3<f32> {
-    let dq = multiplyRotations(b.q, conjugate(b.q0));
-    let whole = 1.0 + abs(dq.w);
-    let z = dot3(dq.xyz, dq.xyz) / (whole * whole);
-    var sum = 0.00292068766;
-    sum = sum * z - 0.0163679104;
-    sum = sum * z + 0.0432118326;
-    sum = sum * z - 0.0755221247;
-    sum = sum * z + 0.106660038;
-    sum = sum * z - 0.142110556;
-    sum = sum * z + 0.199937731;
-    sum = sum * z - 0.333331525;
-    sum = sum * z + 1.0;
-    let share = 4.0 * sum / (whole * h);
-    return select(share, -share, dq.w < 0.0) * dq.xyz;
-}
-
 // A body in contact before its contacts move it, as the core's
-// mvfxPredictBody: its place, and what its angular velocity holds past
-// its pose's change in that one's place, none past half a turn.
+// mvfxPredictBody: its place, its spin in its own frame, and in its
+// angular velocity's place what its contacts turn it by, none yet.
 fn predictBody(b: ptr<function, Solid>, h: f32) {
-    let tells = dot3((*b).w, (*b).w) * h * h <= 9.8696044;
     (*b).x = (*b).x0 + (*b).v * h;
-    (*b).w = select(vec3<f32>(0.0), (*b).w - turnRate(*b, h), tells);
+    (*b).spin = rotate(conjugate((*b).q), (*b).w);
+    (*b).w = vec3<f32>(0.0);
 }
 
-// Its velocities after, as the core's mvfxCorrectBody: its pose's change
-// over h, and what predictBody kept, less a whole turn too much.
-fn correctBody(b: ptr<function, Solid>, h: f32) {
-    (*b).v = ((*b).x - (*b).x0) / h;
-    let rate = turnRate(*b, h);
-    (*b).w += rate;
-    let length = sqrt(dot3(rate, rate));
-    let along = dot3((*b).w, rate);
-    if (abs(along) * h > 4.18879020 * length) {
-        let whole = 6.28318531 / (h * length);
-        (*b).w -= select(whole, -whole, along < 0.0) * rate;
+// What a body's spin in its principal frame is after its contacts turned
+// it (turn, unit) and pushed it along push, as the core's ShareMomentum:
+// its momentum kept, but for its part along the last axis, which that
+// axis keeps its own by as much as its moment is less than the next one's.
+fn shareMomentum(I: vec3<f32>, turn: vec4<f32>, push: vec3<f32>, spin: vec3<f32>) -> vec3<f32> {
+    let change = turnChange(conjugate(turn), I * spin);
+    let kept = (1.0 - I.z / I.y) * change.z;
+    let square = dot3(push, push);
+    let along = select(0.0, push.z / square, square > 0.0);
+    let share = kept / max(1.0 - along * push.z, 0.1);
+    return spin + vec3<f32>(change.xy + share * along * push.xy, change.z - kept) / I;
+}
+
+// What v changes by turned by unit rotation q.
+fn turnChange(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+    let once = cross3(q.xyz, v);
+    return 2.0 * (q.w * once + cross3(q.xyz, once));
+}
+
+// Its velocities after, as the core's mvfxCorrectBody: its place's change
+// over h, and its spin with what its contacts turned it by, its momentum
+// kept while they did.
+fn correctBody(b: ptr<function, Solid>, p: Principal, h: f32) {
+    let back = conjugate((*b).q);
+    let turned = rotate(back, (*b).w);
+    let moved = (*b).x - (*b).x0;
+    let push = moved - (*b).v * h;
+    (*b).v = moved / h;
+    let spin = (*b).spin + turned / h;
+    let angle = sqrt(dot3(turned, turned));
+    let half = sinCos(0.5 * angle);
+    var turn = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    if (angle > 0.0) {
+        turn = vec4<f32>(turned * (half.x / angle), half.y);
     }
+    var own = spin;
+    if (p.moments.z == p.moments.x) {
+        // Of one moment about every axis, or none: its spin stays as the
+        // world has it.
+        own += turnChange(conjugate(turn), spin);
+    } else {
+        let frame = conjugate(p.rotation);
+        own = rotate(p.rotation,
+                     shareMomentum(p.moments, vec4<f32>(rotate(frame, turn.xyz), turn.w),
+                                   rotate(frame, rotate(back, inLength(*b, push))), rotate(frame, spin)));
+    }
+    (*b).w = rotate((*b).q, own);
 }
 
 // The passes of a stage over the body's contacts with the world, forward
