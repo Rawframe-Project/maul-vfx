@@ -42,7 +42,7 @@ On both the library's side and the plain loop's, size and colour over life are m
 | Collision with 3 planes and a sphere, the extra | 12.70 ns (209.0) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 | Packing records | 4.54 ns (121.5) | 3 ns | not met ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
 | Radix sort for a view, the extra | 9.1 to 12.6 ns (151.6) | 10 ns | not met in every run ([#359](https://github.com/Rawframe-Project/maul-vfx/issues/359)) |
-| Ribbon output, 2 pieces a segment | 52.08 ns (991.8) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
+| Ribbon output, 2 pieces a segment | 47.25 ns (944.8) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
 | An idle emitter | 15.89 ns (372.2) a step | 50 ns | met |
 | A finished instance | 12.21 ns (316.2) a step | 20 ns | met |
 | A sprite particle's memory | 90 bytes | 64 bytes | not met ([#360](https://github.com/Rawframe-Project/maul-vfx/issues/360)) |

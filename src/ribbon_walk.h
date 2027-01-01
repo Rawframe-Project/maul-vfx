@@ -10,13 +10,14 @@
 #include "output.h"
 
 // The places about a segment, from the point before its start to the one
-// after its end, and their distances' square roots (once a spline has
+// after its end (each with a fourth number of 0, so that they are worked
+// on four at once), and their distances' square roots (once a spline has
 // needed them): the next segment's are these moved on by one.
 typedef struct mvfxStretch
 {
     int32_t segment;
     bool rooted;
-    double places[4][3];
+    double places[4][4];
     double roots[3];
 } mvfxStretch;
 

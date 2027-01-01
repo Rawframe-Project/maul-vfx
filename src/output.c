@@ -258,6 +258,14 @@ static void Between(mvfxRecordField field, float a[4], const float b[4], float f
         float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
         sign = dot < 0.0f ? -1.0f : 1.0f;
     }
+    else
+    {
+        for (int32_t k = 0; k < 4; ++k)
+        {
+            a[k] += (b[k] - a[k]) * fraction;
+        }
+        return;
+    }
     float square = 0.0f;
     for (int32_t k = 0; k < 4; ++k)
     {
@@ -549,16 +557,26 @@ MVFX_NODISCARD static bool LiesBetween(const mvfxRibbonRun* run, int32_t j)
 static void PointValuesOf(const mvfxRibbonRun* run, const mvfxLayoutField* f, float v[][4],
                           uint32_t w[][4])
 {
+    const double origin[3] = {run->source->viewOrigin[0], run->source->viewOrigin[1],
+                              run->source->viewOrigin[2]};
+    for (int32_t j = 0; j < run->count && f->field == mvfx_recordPosition; ++j)
+    {
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            v[j][k] = (float)(run->places[j][k] - origin[k]);
+        }
+    }
+    // The two most layouts read, as the loop after them gives.
+    for (int32_t j = 0; j < run->count && f->field == mvfx_recordAlong; ++j)
+    {
+        v[j][0] = run->points[j].along + (LiesBetween(run, j) ? 0.0f : -0.0f);
+    }
+    if (f->field == mvfx_recordPosition || f->field == mvfx_recordAlong)
+    {
+        return;
+    }
     for (int32_t j = 0; j < run->count; ++j)
     {
-        if (f->field == mvfx_recordPosition)
-        {
-            for (int32_t k = 0; k < 3; ++k)
-            {
-                v[j][k] = (float)(run->places[j][k] - run->source->viewOrigin[k]);
-            }
-            continue;
-        }
         RibbonValuesOf(run->source, f, 0, &run->points[j], v[j], w[j]);
         // Between two particles the blend of a value with itself, which
         // takes the sign off a zero.
