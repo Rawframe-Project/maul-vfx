@@ -30,8 +30,9 @@ static const PairBudget s_pairBudgets[] = {
     {"boxes meeting the floor and each other", 7},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"spheres meeting each other, some ending within the run", 4},
-    // 1 0 1 1 1 1 1 2 4 8 7 7 7 5 7 9 8 9 10 20 11 21 11 12 10 14 10 24 12 23 10 23 13
-    {"boxes of sizes apart meeting each other", 1000},
+    // 56 67 23 69 34 74 48 91 45 85 46 88 75 94 76 105 82 109 83 115 83 121 90 117 88 118 92 119 91
+    // 126 101 126 99
+    {"boxes of sizes apart meeting each other", 193},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"capsules meeting the floor and each other", 4},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

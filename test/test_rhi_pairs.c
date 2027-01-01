@@ -145,9 +145,9 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
     emitter.size = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0.1f, 0.1f, 0.1f}, .max = {1.0f, 0.6f, 0.8f}};
     // One contact that lets go moves a whole heap, and how near a heap is to
-    // that hangs on the seed: shaken, one seed parts none in most runs and 25
-    // in some. So the bound is on the bodies of eight seeds together, whose
-    // sum is steady.
+    // that hangs on the seed: shaken, one seed's 54 bodies may part none or
+    // more than half. So the bound is on the bodies of eight seeds together,
+    // and the four faults above part all but 2 of the 432 at least.
     int32_t apart = 0;
     for (uint32_t seed = 1; seed <= 8; ++seed)
     {

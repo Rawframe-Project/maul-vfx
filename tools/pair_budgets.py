@@ -161,8 +161,11 @@ def read():
                      for k in re.search(r"k = ([-\d., ]+?), times", prose).group(1).split(", ")]
     runs = {k: {} for k in perturbations}
     scenes = []
-    for m in re.finditer(r'// ([\d ]+)\n\s*\{"(.+?)",', text):
-        counts = [int(c) for c in m.group(1).split()]
+    # clang-format wraps a long row of counts.
+    for m in re.finditer(r'((?:// [\d ]+\n\s*)+)\{"(.+?)",', text):
+        counts = [int(c) for c in re.findall(r"\d+", m.group(1))]
+        if len(counts) != len(perturbations):
+            sys.exit(f"{m.group(2)}: {len(counts)} counts for {len(perturbations)} runs")
         scenes.append(m.group(2))
         for k, count in zip(perturbations, counts):
             runs[k][m.group(2)] = count
