@@ -235,7 +235,7 @@ static void TestFloor(Gpu* gpu, mvfxGpu* kernels)
     // contacts in their first step; living a fifth of a second, a tenth
     // of the bodies are newborns, their drops counted with the rest. Which
     // two are dropped is for the last place to say, so bodies part by
-    // chance: at most 43 over 33 runs on lavapipe, the CPU path's places
+    // chance: at most 49 over 33 runs on lavapipe, the CPU path's places
     // moved by k 2^-20 of themselves in each (MVFX_RHI_PERTURB, k from -2
     // to 2 by eighths). The bound is a quarter more.
     emitter = Thrown(mvfx_rigidCapsule, floors, 5);
@@ -252,7 +252,7 @@ static void TestFloor(Gpu* gpu, mvfxGpu* kernels)
         .kind = mvfx_sourceRange, .min = {0, 0, 1.5707963f}, .max = {0, 0, 1.5707963f}};
     emitter.angularVelocity = (mvfxVectorSource){0};
     emitter.velocity.speed = mvfxMakeRangeSource(0.1f, 0.2f);
-    Met(gpu, kernels, &(Run){.mostApart = 54, .emitters = &emitter, .leastRigidCapped = 1},
+    Met(gpu, kernels, &(Run){.mostApart = 62, .emitters = &emitter, .leastRigidCapped = 1},
         "capsules born lying on five floors, contacts dropped");
 }
 
@@ -473,7 +473,9 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
     // 16 across and 4 deep, its top face at 0: GJK's triangles of a box's
     // corners and a hull's, 10 and more reaches out, are slivers, whose
     // nearest point the GPU part takes as the origin's projection onto
-    // their plane.
+    // their plane. Of the 160 at most 6 went apart: 4 over 33 shaken runs on
+    // lavapipe, 5 over as many on an RTX 5080 with Direct3D 12, and 6 in
+    // one on it with Vulkan. The bound is a quarter more.
     mvfxCollider tables[4];
     for (int32_t b = 0; b < 4; ++b)
     {
@@ -490,7 +492,7 @@ static void TestColliders(Gpu* gpu, mvfxGpu* kernels)
     emitter.hostSpawnCapacity = 8;
     Met(gpu, kernels,
         &(Run){
-            .mostApart = 4, .emitters = &emitter, .spawn = &onTables, .least = -1, .mesh = &s_hull},
+            .mostApart = 8, .emitters = &emitter, .spawn = &onTables, .least = -1, .mesh = &s_hull},
         "hulls resting on the middles of boxes 8 in half size");
     // The suite's hulls at rest 0.3 above boxes the particles' space
     // turns, which both paths clip in the box's frame: one of half size 1e6
@@ -1238,12 +1240,12 @@ static void TestFloorNeedles(Gpu* gpu, mvfxGpu* kernels)
     // away from the floor too); 0.1 across, none or one does. Each bound is
     // half again the count measured, at least 4, but for those 4e-9 across
     // dropped upright, which every last place parts: a quarter more than
-    // the most over 33 runs shaken as the five floors' (136 capsules and
-    // 134 boxes).
+    // the most over 33 runs shaken as the five floors' (135 capsules and
+    // 139 boxes).
     static const mvfxCollider floor = {
         .kind = mvfx_colliderPlane, .center = {0, -0.7f, 0}, .normal = {0, 1, 0}};
     static const float across[2] = {0.1f, 4e-9f};
-    static const int32_t most[2][2][2] = {{{4, 4}, {131, 170}}, {{4, 4}, {14, 168}}};
+    static const int32_t most[2][2][2] = {{{4, 4}, {131, 170}}, {{4, 4}, {14, 174}}};
     for (int32_t shape = 1; shape < 3; ++shape)
     {
         for (int32_t w = 0; w < 2; ++w)

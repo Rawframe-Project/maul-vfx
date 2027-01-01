@@ -2600,7 +2600,10 @@ static uint32_t s_poolFull;
 // counted by the GPU, are the CPU path's within a hundredth of them (at
 // least one): a contact is one within the margin of a surface, decided on
 // places, so a corner at the margin may count on one path only, and the
-// counts sum over the run.
+// counts sum over the run. A body that went apart by chance drops contacts
+// of its own from then on, so then 3 more may: boxes on grids,
+// up to 18 of them apart, were at most 2 off over 33 runs on an RTX 5080
+// with Direct3D 12, shaken as tools/pair_budgets.py does.
 static bool SameRigidCapped(int32_t e)
 {
     mvfxEmitterStats stats;
@@ -2609,7 +2612,8 @@ static bool SameRigidCapped(int32_t e)
     uint64_t apart = capped > stats.rigidContactsDropped ? capped - stats.rigidContactsDropped
                                                          : stats.rigidContactsDropped - capped;
     uint64_t slack = stats.rigidContactsDropped / 100u;
-    same = same && apart <= (slack > 1u ? slack : 1u);
+    slack = slack > 1u ? slack : 1u;
+    same = same && apart <= slack + (ApartCount() > 0 ? 3u : 0u);
     // The searches stopped at their cap, alike (binary32 here: one near
     // its cap may stop on one path only, within the same slack).
     uint32_t searches = s_record[MVFX_GPU_RIGID_SEARCH_STOP_COUNT];
