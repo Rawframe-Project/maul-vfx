@@ -882,13 +882,41 @@ fn speedsOf(b: Solid) {
     }
 }
 
-// The velocities from the pose's change over h, as the core's
-// mvfxCorrectBody.
+// The constant angular velocity that turns a body from its start
+// orientation to its orientation over h, as the core's TurnRate: the
+// angle is four times the arc tangent of the quaternion's sine over 1
+// more than its cosine, by the core's polynomial.
+fn turnRate(b: Solid, h: f32) -> vec3<f32> {
+    let dq = multiplyRotations(b.q, conjugate(b.q0));
+    let whole = 1.0 + abs(dq.w);
+    let z = dot3(dq.xyz, dq.xyz) / (whole * whole);
+    var sum = 0.00292068766;
+    sum = sum * z - 0.0163679104;
+    sum = sum * z + 0.0432118326;
+    sum = sum * z - 0.0755221247;
+    sum = sum * z + 0.106660038;
+    sum = sum * z - 0.142110556;
+    sum = sum * z + 0.199937731;
+    sum = sum * z - 0.333331525;
+    sum = sum * z + 1.0;
+    let share = 4.0 * sum / (whole * h);
+    return select(share, -share, dq.w < 0.0) * dq.xyz;
+}
+
+// A body in contact before its contacts move it, as the core's
+// mvfxPredictBody: its place, and what its angular velocity holds past
+// its pose's change in that one's place, none past half a turn.
+fn predictBody(b: ptr<function, Solid>, h: f32) {
+    let tells = dot3((*b).w, (*b).w) * h * h <= 9.8696044;
+    (*b).x = (*b).x0 + (*b).v * h;
+    (*b).w = select(vec3<f32>(0.0), (*b).w - turnRate(*b, h), tells);
+}
+
+// Its velocities after, as the core's mvfxCorrectBody: its pose's change
+// over h, and what predictBody kept.
 fn correctBody(b: ptr<function, Solid>, h: f32) {
-    let dq = multiplyRotations((*b).q, conjugate((*b).q0));
-    let sign = select(1.0, -1.0, dq.w < 0.0);
     (*b).v = ((*b).x - (*b).x0) / h;
-    (*b).w = sign * 2.0 * dq.xyz / h;
+    (*b).w += turnRate(*b, h);
 }
 
 // The passes of a stage over the body's contacts with the world, forward

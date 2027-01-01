@@ -1432,6 +1432,74 @@ static void TestTwist(void)
     mvfxDestroyContext(s_scene.context);
 }
 
+// The momentum about the vertical of the first body, a box of these
+// sizes, over its mass.
+static float UprightMomentum(const float size[3])
+{
+    float sum = 0.0f;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        float axis[3];
+        Axis(k, axis);
+        float a = size[(k + 1) % 3];
+        float b = size[(k + 2) % 3];
+        sum += axis[1] * (axis[0] * W(0) + axis[1] * W(1) + axis[2] * W(2)) * (a * a + b * b);
+    }
+    return sum / 12.0f;
+}
+
+static void TestKeptSpin(void)
+{
+    // On a level floor without friction nothing turns a body about the
+    // vertical. A ball spun so keeps its spin, however few the substeps:
+    // taken as twice the sine of half its turn, 32 % of 80 rad/s was left
+    // after a second at one substep and 56 % at four.
+    static const float still[3] = {0, 0, 0};
+    static const double lying[3] = {0, 0.5, 0};
+    float least = 1.0f;
+    for (int32_t j = 0; j < 4; ++j)
+    {
+        float spin = j % 2 == 0 ? 10.0f : 80.0f;
+        mvfxEmitterDef emitter = Rigid(mvfx_rigidSphere, 1, 1, 1);
+        emitter.rigid.substeps = j < 2 ? 1 : 4;
+        emitter.rigid.staticFriction = 0.0f;
+        emitter.rigid.dynamicFriction = 0.0f;
+        emitter.angularVelocity =
+            (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, spin, 0}, .max = {0, spin, 0}};
+        Open(&emitter, lying, still);
+        Steps(60);
+        least = fminf(least, 1.0f - fabsf(W(1) / spin - 1.0f));
+        mvfxDestroyContext(s_scene.context);
+    }
+    printf("a ball's spin kept: %.5f\n", (double)least);
+    CHECK(least >= 0.999f, "a ball keeps its spin on a floor without friction");
+
+    // And a box of unequal moments its momentum, thrown tumbling: 0.4 %
+    // off in the mean of eight throws, and 4.5 % without what its velocity
+    // holds past its pose's change (mvfxPredictBody).
+    static const float size[3] = {1.0f, 0.6f, 0.3f};
+    static const double above[3] = {0, 1, 0};
+    float off = 0.0f;
+    for (int32_t j = 0; j < 8; ++j)
+    {
+        float x = (float)(j % 4) * 5.0f - 7.5f;
+        float z = (float)(j / 2) * 4.0f - 6.0f;
+        mvfxEmitterDef emitter = Rigid(mvfx_rigidBox, size[0], size[1], size[2]);
+        emitter.rigid.staticFriction = 0.0f;
+        emitter.rigid.dynamicFriction = 0.0f;
+        emitter.angularVelocity =
+            (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {x, 8, z}, .max = {x, 8, z}};
+        Open(&emitter, above, still);
+        Steps(1);
+        float was = UprightMomentum(size);
+        Steps(120);
+        off += fabsf(UprightMomentum(size) / was - 1.0f) / 8.0f;
+        mvfxDestroyContext(s_scene.context);
+    }
+    printf("a tumbling box's momentum about the vertical: %.4f off\n", (double)off);
+    CHECK(off <= 0.01f, "a tumbling box keeps its momentum about the vertical");
+}
+
 static void TestTipping(void)
 {
     // On a slope of 0.35 (tan 0.37, held from sliding by 0.6), a box 0.4
@@ -2297,6 +2365,7 @@ int main(void)
     TestThinBoxSpin();
     TestNearSquareNeedles();
     TestTwist();
+    TestKeptSpin();
     TestTipping();
     TestTippingAngle();
     TestUnits();

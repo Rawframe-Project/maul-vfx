@@ -254,14 +254,14 @@ fn isTouched(i: u32) -> bool {
     return worldCount(i) > 0u || blocks[infoAt(i) + 9u] != 0u;
 }
 
-// A touched body's prediction, symplectic Euler's (its start place plus
-// its velocity times h), as the core's Meet.
+// A touched body's prediction, symplectic Euler's (predictBody), as the
+// core's Meet.
 fn pairPredict(i: u32, h: f32) {
     if (!isTouched(i)) {
         return;
     }
     var body = loadSolid(i);
-    body.x = body.x0 + body.v * h;
+    predictBody(&body, h);
     storeSolid(i, body);
 }
 

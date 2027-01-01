@@ -477,7 +477,7 @@ fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick:
     var body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
                      mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit);
     speedsOf(body);
-    body.x = x0 + body.v * h;
+    predictBody(&body, h);
     stabilizePasses(&body);
     pressPasses(&body, h);
     correctBody(&body, h);

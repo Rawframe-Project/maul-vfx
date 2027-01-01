@@ -208,7 +208,19 @@ typedef enum mvfxContactStage
 // boxes turned a little the same way every substep and crept aside.
 int32_t mvfxPassIndex(int32_t first, int32_t end, int32_t step, bool backward);
 
-// A body in contact's velocities from its pose's change over the substep.
+// A body in contact, moved and turned over a substep of h, before its
+// contacts move it: its place its start's plus its velocity times h, and
+// in the place of its angular velocity, which nothing reads until
+// mvfxCorrectBody, what that holds past its pose's change over h. That is
+// 0 for a body of one moment about every axis. The axis another turns
+// about moves within the substep, so its velocity at the end is not the
+// mean one that its pose's change tells. None for a body that turns more
+// than half a turn in the substep: its pose does not tell how far it was.
+void mvfxPredictBody(mvfxBody* b, float h);
+
+// A body in contact's velocities, after its contacts moved it: its pose's
+// change over the substep, and what its angular velocity held past it
+// before (mvfxPredictBody). So a body keeps the spin its contacts leave it.
 void mvfxCorrectBody(mvfxBody* b, float h);
 
 // The normal speed restitution takes a contact to, from its speed before.
