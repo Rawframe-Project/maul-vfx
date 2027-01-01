@@ -91,6 +91,7 @@ def run(preset, k, jobs):
             continue
         m = APART.match(line)
         if m and scene is not None:
+            # The last: a scene run over several seeds prints their sum so far.
             counts[scene] = int(m.group(1))
             continue
         m = FAIL.match(line)

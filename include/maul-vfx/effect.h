@@ -739,7 +739,7 @@ extern "C"
     // boxes 1/40 of their length across landing on a floor by more than
     // 1e-3, and at most 7 of those 1/4 across. The CPU path and the GPU part
     // agree on such bodies only statistically: of 256 capsules and boxes
-    // 1e-8 of their length across landing on a floor, 9 to 102 part at
+    // 1e-8 of their length across landing on a floor, 23 to 102 part at
     // their first contacts, against none or one 1/4 across.
     typedef struct mvfxRigidDef
     {
@@ -758,7 +758,7 @@ extern "C"
         // wide 63 %, 27 %, 13 % and 7 % off. So give bodies that tumble
         // fast 4 or more. A ball keeps its spin at any. With friction 0.6
         // and 0.4 no box gains more than 0.1 % of its energy, and none of 1,000
-        // of the capsules any.
+        // of the capsules more than 1 %.
         int32_t substeps;
         // The share of the speed into a surface it bounces back with (none
         // below a strike's speed, so resting bodies do not jitter), 0 to 1;
