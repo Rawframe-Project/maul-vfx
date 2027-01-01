@@ -253,6 +253,11 @@ typedef struct Run
     // among particles' colliders, which this alone tells from a kernel that
     // misses it): rigid bodies' friction and strikes decided apart.
     int32_t mostApart;
+    // The bodies that went apart in the runs before this one that its bound
+    // is on together with it: a scene run over several seeds.
+    int32_t apartBefore;
+    // The instances' seed, 11 for 0.
+    uint32_t seed;
     // Both instances' scale (1 for 0), for an instance that stands still,
     // and the one the last step takes them to (none for 0).
     float scale;
