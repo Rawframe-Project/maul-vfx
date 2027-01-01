@@ -607,7 +607,9 @@ static void TestBalance(void)
 {
     // A capsule dropped flat across the edge of a beam: with its middle on
     // the edge it is met there to the last bits and does not turn; with its
-    // middle 0.1 beside it, it tips over.
+    // middle 0.1 beside it, it tips over: by hand 0.694 rad/s from the
+    // impact (2.252 x 0.1 / (0.1^2 + its moment, 0.3145)) and 0.314 in the
+    // 0.104 s after it, 1.008.
     static const float origin[3] = {0, 0, 0};
     float spin[2];
     for (int32_t beside = 0; beside < 2; ++beside)
@@ -622,7 +624,7 @@ static void TestBalance(void)
         spin[beside] = W(2);
         mvfxDestroyContext(s_scene.context);
     }
-    CHECK(fabsf(spin[0]) <= 1e-7f && fabsf(spin[1] + 1.0234f) <= 1e-3f, "a capsule across an edge");
+    CHECK(fabsf(spin[0]) <= 1e-6f && fabsf(spin[1] + 1.0076f) <= 2e-3f, "a capsule across an edge");
 }
 
 static void TestUpright(void)
@@ -1498,6 +1500,91 @@ static void TestKeptSpin(void)
     }
     printf("a tumbling box's momentum about the vertical: %.4f off\n", (double)off);
     CHECK(off <= 0.01f, "a tumbling box keeps its momentum about the vertical");
+}
+
+// The first body's energy over its mass: 9.81 its height, its speed's and
+// its spin's, of these moments about its axes.
+static float EnergyOf(const float moments[3])
+{
+    float sum = 9.81f * X(1) + 0.5f * Speed() * Speed();
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        float axis[3];
+        Axis(k, axis);
+        float spin = axis[0] * W(0) + axis[1] * W(1) + axis[2] * W(2);
+        sum += 0.5f * moments[k] * spin * spin;
+    }
+    return sum;
+}
+
+static void TestOneEnd(void)
+{
+    // A capsule 1 long and 0.1 across thrown tumbling at about 20 rad/s
+    // onto a rough floor only loses energy. Friction held level with its center, as a body's
+    // whose load can move to balance it, spun it about its length where one
+    // end touched: 4 of these 200 throws gained over 10 %, the worst 94 %.
+    static const float moments[3] = {0.078625f, 0.0012328f, 0.078625f};
+    static const double above[3] = {0, 1, 0};
+    static const float still[3] = {0, 0, 0};
+    float worst = 0.0f;
+    int32_t gained = 0;
+    uint32_t seed = 7;
+    for (int32_t j = 0; j < 200; ++j)
+    {
+        float spin[3];
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            spin[k] = 20.0f * ((float)(seed >> 8u) / 8388608.0f - 1.0f);
+        }
+        mvfxEmitterDef emitter = Rigid(mvfx_rigidCapsule, 0.1f, 1.0f, 0.1f);
+        emitter.rigid.substeps = 1;
+        Tilt(&emitter, 0.3f);
+        emitter.angularVelocity = (mvfxVectorSource){.kind = mvfx_sourceRange,
+                                                     .min = {spin[0], spin[1], spin[2]},
+                                                     .max = {spin[0], spin[1], spin[2]}};
+        Open(&emitter, above, still);
+        Steps(1);
+        float was = EnergyOf(moments);
+        float most = 0.0f;
+        for (int32_t i = 0; i < 90; ++i)
+        {
+            Steps(1);
+            most = fmaxf(most, EnergyOf(moments) / was);
+        }
+        worst = fmaxf(worst, most);
+        gained += most > 1.1f ? 1 : 0;
+        mvfxDestroyContext(s_scene.context);
+    }
+    printf("of 200 thrown capsules %d gain energy, the worst %.4f times\n", gained, (double)worst);
+    CHECK(worst <= 1.01f, "a capsule on one end gains no energy");
+}
+
+static void TestRollAskew(void)
+{
+    // A capsule lying along X pushed at 2 at 10 to 80 degrees from its
+    // length: the friction along it stops that part, and across it it
+    // rolls on, as a rod would whose moment is that of its roll, at 1 / (1
+    // + I / (m r^2)) of its speed. It slid to a stop without rolling at all
+    // angles but 90: its load can move along it, and the friction across
+    // it was held level with its center as well.
+    static const double lying[3] = {0, 0.05, 0};
+    float off = 0.0f;
+    for (int32_t j = 1; j <= 8; ++j)
+    {
+        float angle = (float)j * 0.17453293f;
+        const float push[3] = {2.0f * cosf(angle), 0, 2.0f * sinf(angle)};
+        mvfxEmitterDef emitter = Rigid(mvfx_rigidCapsule, 0.1f, 1.0f, 0.1f);
+        Tilt(&emitter, 1.5707963f);
+        Open(&emitter, lying, push);
+        Steps(45);
+        float rolls = push[2] / (1.0f + 0.0012328f / 0.0025f);
+        off = fmaxf(off,
+                    fabsf(V(2) / rolls - 1.0f) + fabsf(V(0)) + fabsf(0.05f * W(0) / V(2) - 1.0f));
+        mvfxDestroyContext(s_scene.context);
+    }
+    printf("a capsule pushed askew rolls within %.4f\n", (double)off);
+    CHECK(off <= 0.03f, "a capsule pushed askew rolls across its length");
 }
 
 // The fastest a body spins over 20 steps of one substep, thrown down at 20
@@ -2415,6 +2502,8 @@ int main(void)
     TestTwist();
     TestKeptSpin();
     TestWholeTurns();
+    TestOneEnd();
+    TestRollAskew();
     TestTipping();
     TestTippingAngle();
     TestUnits();

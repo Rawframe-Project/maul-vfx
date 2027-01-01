@@ -757,9 +757,8 @@ extern "C"
         // 2, 1.8 % at 4 and 0.9 % at 8, and capsules 10 times as long as
         // wide 63 %, 27 %, 13 % and 7 % off. So give bodies that tumble
         // fast 4 or more. A ball keeps its spin at any. With friction 0.6
-        // and 0.4 no box gains more than 0.1 % of its energy; of 1,000 of
-        // the capsules 23 to 31 gain over 10 %, at 1 substep as at 8, spun
-        // up about their length as one end touches.
+        // and 0.4 no box gains more than 0.1 % of its energy, and none of 1,000
+        // of the capsules any.
         int32_t substeps;
         // The share of the speed into a surface it bounces back with (none
         // below a strike's speed, so resting bodies do not jitter), 0 to 1;

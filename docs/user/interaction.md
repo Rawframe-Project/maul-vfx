@@ -146,9 +146,7 @@ A body's two largest principal moments are held equal when they are within 2^-21
 | 4 | 1.8 % | 13 % |
 | 8 | 0.9 % | 7 % |
 
-At twice the speed the boxes are off by about twice as much. Friction hides most of it: with coefficients of 0.6 and 0.4 no box gained more than 0.1 % of its energy at this speed.
-
-A long thin body can gain energy from friction, and substeps do not help there. Of 1,000 such capsules thrown onto a floor with those coefficients, 23 to 31 gained more than a tenth of their energy, at 1 substep as at 8: one end touched the floor and the capsule spun up about its length within one step, in those looked at from about 25 rad/s to 115. Where that shows, make the body thicker.
+At twice the speed the boxes are off by about twice as much. Friction only takes energy from them: with coefficients of 0.6 and 0.4 none of 1,000 of the capsules gained any, nor did a box more than 0.1 %.
 
 A body thinner than about 1/40 of its length takes its spin about its length from rounding once it meets something. A contact's turn is taken in the body's frame, so a capsule pushed along a normal through its axis is not turned about it. But friction holds or slides, and twists or not, by thresholds, and the body's small moment about its length turns any small torque into a large spin. One unit in the last place of a contact's lever then decides that spin. The CPU path and the GPU part agree on such bodies only statistically: of 256 capsules and boxes 1e-8 of their length across landing on a floor, 9 to 102 part at their first contacts, against at most one of those 1/4 of their length across.
 

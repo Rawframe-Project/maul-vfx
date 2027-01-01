@@ -1040,11 +1040,13 @@ static void TestHeldSpeed(Gpu* gpu, mvfxGpu* kernels)
     // its depth over a substep, held only after, and the paths' masses
     // (binary32 here) part it past the tolerance on a small component.
     emitter.events = mvfx_eventMaskBirth | mvfx_eventMaskDeath;
-    // A step at a time from the same state, within 3e-2: a velocity from a
+    // A step at a time from the same state, within 0.15: a velocity from a
     // pose's change at places near 2.5e5 rounds by their unit in the last
-    // place over the substep, about 7.5 at 1/480 seconds. On lavapipe the
-    // paths part by 5.3e-3 at most (by 14 or more where a pass does not
-    // hold), and none goes apart.
+    // place over the substep, about 7.5 at 1/480 seconds, and friction takes
+    // its share of that. Over 17 runs shaken by up to 2 2^-20 the paths part
+    // by 0.099 at most on an RTX 5080 with Direct3D 12 and by 0.012 with
+    // Vulkan (by 14 or more where a pass does not hold), and none goes
+    // apart.
     Run run = {.emitters = &emitter,
                .emitterCount = 1,
                .spawn = &placed,
@@ -1056,7 +1058,7 @@ static void TestHeldSpeed(Gpu* gpu, mvfxGpu* kernels)
                .laterHostColliderCount = 1,
                .colliding = true,
                .adopting = true,
-               .tolerance = 3e-2f,
+               .tolerance = 0.15f,
                .mostApart = 1};
     Compare(gpu, kernels, &run, "boxes large beside their instance's scale, held");
     emitter.rigid.maxBodyContacts = 8;
