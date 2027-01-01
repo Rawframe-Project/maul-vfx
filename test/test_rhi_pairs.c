@@ -135,8 +135,12 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         "spheres meeting each other, some ending within the run");
     // Sizes from 0.1 to 1: the pair grid has levels. Masses up to 500
     // times one another's part more bodies (the CPU path against itself,
-    // each body's size moved by a binary32 unit each step, parts 12).
-    emitter = Thrown(mvfx_rigidBox, &s_floor, 8);
+    // each body's size moved by a binary32 unit each step, parts 12). With
+    // room for all their contacts: this scene is about sizes, and at 8 a
+    // body the pool overflowed in one step of it and left a pile less
+    // steady (on an RTX 5080 with Direct3D 12, over 33 runs shaken as
+    // tools/pair_budgets.py does, up to 21 apart, and 9 with room).
+    emitter = Thrown(mvfx_rigidBox, &s_floor, 16);
     emitter.size = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0.1f, 0.1f, 0.1f}, .max = {1.0f, 0.6f, 0.8f}};
     Met(gpu, kernels, &(Run){.steps = PILE_STEPS, .least = 50, .emitters = &emitter},
