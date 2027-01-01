@@ -172,6 +172,17 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
     emitter = Thrown(mvfx_rigidHull, &s_floor, 8);
     Met(gpu, kernels, &(Run){.steps = 8, .least = 30, .emitters = &emitter, .mesh = &s_hull},
         "hulls meeting the floor and each other");
+    // Turned at a rate falling over life from 2 to -1: they meet as they
+    // turn. Every shake up that was tried parts the same 11: balls at a
+    // threshold, not chaos.
+    static const mvfxCurveKey falling[2] = {
+        {.time = 0, .value = 2.0f, .interpolation = mvfx_interpolationLinear},
+        {.time = 1, .value = -1.0f, .interpolation = mvfx_interpolationLinear}};
+    emitter = Thrown(mvfx_rigidSphere, &s_floor, 8);
+    emitter.overLife.rotation = (mvfxRotationOverLife){
+        .enable = true, .scale = {.value = 1.0f, .curve = {.keys = falling, .keyCount = 2}}};
+    Met(gpu, kernels, &(Run){.emitters = &emitter},
+        "spheres meeting each other, turned at a rate over life");
     // Sleeping, over two seconds on a level floor: 15 boxes a second,
     // spread over 3 and living 3 seconds, sleep by islands once still a
     // tenth of a second, and those landing on them wake them by touch (on

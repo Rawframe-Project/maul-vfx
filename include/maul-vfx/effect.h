@@ -807,8 +807,9 @@ extern "C"
         // part rounds it to shares of the point's own length.
         mvfxMeshId hull;
         // Sleeping: a body is still while its farthest point's speed (its
-        // speed plus its angular speed times its reach) is below sleepSpeed,
-        // in the particles' lengths a second, from 0 (never sleeps) to
+        // speed plus the angular speed it turns at, rotation speed over
+        // life counted, times its reach) is below sleepSpeed, in the
+        // particles' lengths a second, from 0 (never sleeps) to
         // MVFX_MAX_EXTENT; bodies joined by contacts sleep together once
         // all have been still sleepTime seconds, above 0 (when sleepSpeed
         // is) and at most MVFX_MAX_SLEEP_TIME. Asleep, a body keeps its

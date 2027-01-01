@@ -47,6 +47,11 @@ enum
     MVFX_RIGID_MASS_UNIT = 8,
     MVFX_RIGID_LENGTH_UNIT = 9,
     MVFX_RIGID_SPIN = 10,
+    // With a rotation speed over life, its own angular velocity while its
+    // contacts see the one it turns by, and that speed's scale.
+    MVFX_RIGID_OWN = 13,
+    MVFX_RIGID_SCALE = 16,
+    MVFX_RIGID_SCALED_ARRAYS = 17,
 };
 
 // A body's inverse mass, and its inertia and inverse inertia about its

@@ -4,6 +4,7 @@
 #include "rigid_sleep.h"
 
 #include "effect.h"
+#include "integrate.h"
 #include "rigid_wake.h"
 
 #include <math.h>
@@ -82,7 +83,8 @@ static void Join(int32_t* parent, int32_t a, int32_t b)
 }
 
 // A body's still time over the step: grown while its farthest point is
-// slower than the sleep speed, else back to 0.
+// slower than the sleep speed as the body turns, its rotation speed over
+// life taken at the step's end, else back to 0.
 static void Still(const mvfxRigidSolve* s, int32_t i, float seconds)
 {
     float v = 0.0f;
@@ -92,7 +94,8 @@ static void Still(const mvfxRigidSolve* s, int32_t i, float seconds)
         v += s->v[k][i] * s->v[k][i];
         w += s->w[k][i] * s->w[k][i];
     }
-    float speed = sqrtf(v) + sqrtf(w) * mvfxReachOf(s->instance, s->emitter, i);
+    float turning = sqrtf(w) * fabsf(mvfxTurnScale(s->instance, s->emitter, i, s->instance->clock));
+    float speed = sqrtf(v) + turning * mvfxReachOf(s->instance, s->emitter, i);
     s->sleep[i] = speed < s->rigid->sleepSpeed ? s->sleep[i] + seconds : 0.0f;
 }
 

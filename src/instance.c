@@ -137,8 +137,8 @@ static void AddRigid(mvfxLayout* layout, const mvfxCompiledEmitter* compiled, in
     size_t rigid = compiled->rigid.enable ? (size_t)capacity : 0u;
     size_t met = compiled->collision.enable ? rigid : 0u;
     at->rigidStart = mvfxLayoutAdd(layout, 7u * rigid, sizeof(float), alignof(float));
-    at->rigidMass = mvfxLayoutAdd(layout, (size_t)MVFX_RIGID_MASS_ARRAYS * rigid, sizeof(float),
-                                  alignof(float));
+    size_t arrays = compiled->overLife.rotation ? MVFX_RIGID_SCALED_ARRAYS : MVFX_RIGID_MASS_ARRAYS;
+    at->rigidMass = mvfxLayoutAdd(layout, arrays * rigid, sizeof(float), alignof(float));
     at->rigidFlags = mvfxLayoutAdd(layout, rigid, sizeof(uint8_t), alignof(uint8_t));
     size_t sleeping = compiled->rigid.sleepSpeed > 0.0f ? rigid : 0u;
     at->rigidIslands = mvfxLayoutAdd(layout, sleeping, sizeof(int32_t), alignof(int32_t));

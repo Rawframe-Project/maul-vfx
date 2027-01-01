@@ -338,6 +338,28 @@ fn isAsleep(b: Body) -> bool {
     return params.rigid.z != NONE && b.sleep < 0.0;
 }
 
+// A body's rotation speed over life at a tick of the plan, 1 without one,
+// as the core's mvfxTurnScale.
+fn turnScale(b: Body, tick: u32) -> f32 {
+    return lifeAt(LIFE_ROTATION, spanAge(planTick(tick), b.moving.birth, b.moving.inverseLife));
+}
+
+// A body's own angular velocity after its contacts, which met it as it
+// turned, by scale times its own, and left it turning by turned: what they
+// changed taken over the scale, as the core's TakeTurning.
+const LEAST_SCALE: f32 = 0.125;
+fn ownTurning(own: vec3<f32>, turned: vec3<f32>, scale: f32) -> vec3<f32> {
+    if (scale == 1.0) {
+        return turned;
+    }
+    let change = turned - own * scale;
+    if (abs(scale) >= LEAST_SCALE) {
+        return own + vec3<f32>(quotient(change.x, scale), quotient(change.y, scale),
+                               quotient(change.z, scale));
+    }
+    return own + change * scale / (LEAST_SCALE * LEAST_SCALE);
+}
+
 // A body moved as a particle over a substep since a tick of the plan for
 // ticks (moveState), then, awake, turned by its free flow from its
 // orientation q0 at the substep's start (flowBody) over the substep scaled
@@ -348,8 +370,8 @@ fn rigidMove(b: ptr<function, Body>, since: u32, ticks: u32, q0: vec4<f32>) {
     moveState(&moving, since, ticks);
     (*b).moving = moving;
     if (!isAsleep(*b)) {
-        let scale = lifeAt(LIFE_ROTATION, spanAge(planTick(since), moving.birth, moving.inverseLife));
-        flowBody(b, rigidMass(rigidSizeOf(*b)), q0, secondsOf(vec2<u32>(ticks, 0u)) * scale);
+        flowBody(b, rigidMass(rigidSizeOf(*b)), q0,
+                 secondsOf(vec2<u32>(ticks, 0u)) * turnScale(*b, since));
     }
 }
 
@@ -395,12 +417,13 @@ fn settleBody(b: ptr<function, Body>, seconds: f32) {
 }
 
 // An awake body's still time over the step's seconds, as the core's
-// Still: grown while its farthest point is slower than the sleep speed,
-// else 0.
+// Still: grown while its farthest point is slower than the sleep speed as
+// it turns at the step's end, else 0.
 fn stillBody(b: ptr<function, Body>, seconds: f32) {
     let v = (*b).moving.velocity;
     let w = (*b).moving.turning.angular;
-    let speed = sqrt(dot3(v, v)) + sqrt(dot3(w, w)) * rigidReach(rigidSizeOf(*b));
+    let turning = sqrt(dot3(w, w)) * abs(turnScale(*b, params.counts.z));
+    let speed = sqrt(dot3(v, v)) + turning * rigidReach(rigidSizeOf(*b));
     (*b).sleep = select(0.0, (*b).sleep + seconds, speed < params.rigidMass.y);
 }
 
@@ -428,7 +451,7 @@ fn rigidSubstep(b: ptr<function, Body>, since: u32, ticks: u32, hulls: bool) -> 
     if (params.collisionHead.z == 0u) {
         return Fate();
     }
-    return meetWorld(b, x0, q0, h, since + ticks, hulls);
+    return meetWorld(b, x0, q0, h, since, ticks, hulls);
 }
 
 // A body that struck the world at a tick of the plan, as the core's
@@ -462,8 +485,8 @@ fn strikeBody(b: ptr<function, Body>, c: Contact, tick: u32) -> Fate {
 // symplectic Euler's, then the stabilizing, pressing, its velocities from
 // what that moves and turns it by, restitution and its strike, its first
 // contact struck faster than twice gravity's speed over the substep.
-fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick: u32,
-             hulls: bool) -> Fate {
+fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, since: u32,
+             ticks: u32, hulls: bool) -> Fate {
     let size = rigidSizeOf(*b);
     let m = (*b).moving;
     gatherContacts(m.place, m.turning.orientation, x0, q0, shapeOf(size), rigidReach(size), hulls);
@@ -474,7 +497,8 @@ fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick:
         return fate;
     }
     let mass = rigidMass(size);
-    var body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
+    let scale = turnScale(*b, since);
+    var body = Solid(m.place, m.velocity, m.turning.angular * scale, x0, m.turning.orientation, q0,
                      mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit,
                      vec3<f32>(0.0));
     speedsOf(body);
@@ -486,12 +510,12 @@ fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick:
     bouncePasses(&body, h, still);
     (*b).moving.place = body.x;
     (*b).moving.velocity = body.v;
-    (*b).moving.turning.angular = body.w;
+    (*b).moving.turning.angular = ownTurning(m.turning.angular, body.w, scale);
     (*b).moving.turning.orientation = body.q;
     for (var j = 0u; j < touching.count; j++) {
         let c = touching.items[j];
         if (c.lambda > 0.0 && c.speed < -still) {
-            let struck = strikeBody(b, c, tick);
+            let struck = strikeBody(b, c, since + ticks);
             fate.contacts = struck.contacts;
             fate.contacted = true;
             fate.first = struck.first;
