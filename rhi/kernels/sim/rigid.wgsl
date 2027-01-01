@@ -460,8 +460,8 @@ fn strikeBody(b: ptr<function, Body>, c: Contact, tick: u32) -> Fate {
 // for a body without pairs: its contacts with the colliders at its shape
 // and size then (those past the most counted); touched, its prediction
 // symplectic Euler's, then the stabilizing, pressing, its velocities from
-// its pose's change, restitution and its strike, its first contact struck
-// faster than twice gravity's speed over the substep.
+// what that moves and turns it by, restitution and its strike, its first
+// contact struck faster than twice gravity's speed over the substep.
 fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick: u32,
              hulls: bool) -> Fate {
     let size = rigidSizeOf(*b);
@@ -475,12 +475,13 @@ fn meetWorld(b: ptr<function, Body>, x0: vec3<f32>, q0: vec4<f32>, h: f32, tick:
     }
     let mass = rigidMass(size);
     var body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
-                     mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit);
+                     mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit,
+                     vec3<f32>(0.0));
     speedsOf(body);
     predictBody(&body, h);
     stabilizePasses(&body);
     pressPasses(&body, h);
-    correctBody(&body, h);
+    correctBody(&body, principalOf(mass), h);
     let still = 2.0 * params.gravity.w * h;
     bouncePasses(&body, h, still);
     (*b).moving.place = body.x;

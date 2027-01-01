@@ -38,13 +38,15 @@ void mvfxShapePoint(const mvfxBodyShape* s, int32_t i, float out[3]);
 
 // A body's mass arrays, each of the stride: its inverse mass, its inverse
 // inertia's six, its reach, its mass unit's and its length unit's
-// exponents.
+// exponents, and the spin a body in contact was predicted with, in its
+// frame.
 enum
 {
-    MVFX_RIGID_MASS_ARRAYS = 10,
+    MVFX_RIGID_MASS_ARRAYS = 13,
     MVFX_RIGID_REACH = 7,
     MVFX_RIGID_MASS_UNIT = 8,
     MVFX_RIGID_LENGTH_UNIT = 9,
+    MVFX_RIGID_SPIN = 10,
 };
 
 // A body's inverse mass, and its inertia and inverse inertia about its

@@ -719,27 +719,24 @@ extern "C"
     // depth image with enableDepthImage (each point's way over the substep, and
     // killed outside the view with killOutsideView). Contacts push it out; friction holds or slows
     // each patch of contacts with one collider or one face of a box kept inside (at their center,
-    // PhysX's patch friction); its velocities gain its pose's change, then are turned back by
-    // restitution, which contacts struck at once share. A depth there at a substep's start is
-    // pushed out without becoming velocity, so bodies born into a surface, met by a moving collider
-    // or stepped by a single tick do not pop. A newborn takes what is left of its step's substeps.
-    // The collision def says whether it collides and with what, its kills, life loss and events,
-    // each for a strike (a contact met faster into the surface than twice gravity's speed over a
-    // substep), the event its first of a step; its restitution, friction,
-    // rest speed and radius are not read. A body takes at most
-    // MVFX_MAX_RIGID_CONTACTS contacts a substep, the shallowest past them
-    // dropped and counted (mvfxEmitterStats.rigidContactsDropped). A
-    // contact's turn is taken in the body's frame, from its point on the
-    // body, so a capsule's push along a normal through its axis turns it
-    // about none of it. Still, a body thinner than about 1/40 of its length
-    // takes its spin about its length on contact from rounding: friction
-    // holds or slides and twists or not by thresholds, and its small moment
-    // there turns a small torque into a large spin. One unit in the last
-    // place of every contact's lever parted 30 to 39 of 419 capsules and
+    // PhysX's patch friction); its velocities gain what that moves and turns it by, then are turned
+    // back by restitution, which contacts struck at once share. A depth there at a substep's start
+    // is pushed out without becoming velocity, so bodies born into a surface, met by a moving
+    // collider or stepped by a single tick do not pop. A newborn takes what is left of its step's
+    // substeps. The collision def says whether it collides and with what, its kills, life loss and
+    // events, each for a strike (a contact met faster into the surface than twice gravity's speed
+    // over a substep), the event its first of a step; its restitution, friction, rest speed and
+    // radius are not read. A body takes at most MVFX_MAX_RIGID_CONTACTS contacts a substep, the
+    // shallowest past them dropped and counted (mvfxEmitterStats.rigidContactsDropped). A contact's
+    // turn is taken in the body's frame, from its point on the body, so a capsule's push along a
+    // normal through its axis turns it about none of it. Still, a body thinner than about 1/40 of
+    // its length takes its spin about its length on contact from rounding: friction holds or slides
+    // and twists or not by thresholds, and its small moment there turns a small torque into a large
+    // spin. One unit in the last place of every contact's lever parted 30 to 39 of 419 capsules and
     // boxes 1/40 of their length across landing on a floor by more than
     // 1e-3, and at most 7 of those 1/4 across. The CPU path and the GPU part
     // agree on such bodies only statistically: of 256 capsules and boxes
-    // 1e-8 of their length across landing on a floor, 23 to 65 part at
+    // 1e-8 of their length across landing on a floor, 22 to 70 part at
     // their first contacts, against none or one 1/4 across.
     typedef struct mvfxRigidDef
     {
@@ -749,16 +746,15 @@ extern "C"
         mvfxRigidShape shape;
         // Mass a unit of volume, above 0, at most MVFX_MAX_EXTENT.
         float density;
-        // From 1 to MVFX_MAX_SUBSTEPS. A body of unequal moments that
-        // tumbles against a surface gains spin of first order in a
-        // substep: 200 boxes of 1 by 0.6 by 0.3 thrown at about 20 rad/s
-        // onto a floor without friction, stepped by 1/60 s, end 2 s later
-        // with 8.6 % more momentum about the vertical at 1 substep, 3.8 % at
-        // 2, 1.8 % at 4 and 0.9 % at 8, and capsules 10 times as long as
-        // wide 63 %, 27 %, 13 % and 7 % off. So give bodies that tumble
-        // fast 4 or more. A ball keeps its spin at any. With friction 0.6
-        // and 0.4 no box gains more than 0.1 % of its energy, and none of 1,000
-        // of the capsules more than 1 %.
+        // From 1 to MVFX_MAX_SUBSTEPS. A ball keeps its spin on a floor at
+        // any. A body of unequal moments that tumbles against a surface is
+        // off by a little: 200 boxes of 1 by 0.6 by 0.3 thrown at about
+        // 20 rad/s onto a floor without friction, stepped by 1/60 s, are
+        // 0.7 % from the momentum about the vertical they should have 2 s
+        // later at 1 substep and 0.1 % at 4, and capsules 10 times as long
+        // as wide 1.6 % and 0.3 %. With friction 0.6 and 0.4 no box gains
+        // more than 0.1 % of its energy, and none of 1,000 capsules more
+        // than 1 %.
         int32_t substeps;
         // The share of the speed into a surface it bounces back with (none
         // below a strike's speed, so resting bodies do not jitter), 0 to 1;

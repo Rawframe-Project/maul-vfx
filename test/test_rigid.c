@@ -1434,20 +1434,18 @@ static void TestTwist(void)
     mvfxDestroyContext(s_scene.context);
 }
 
-// The momentum about the vertical of the first body, a box of these
-// sizes, over its mass.
-static float UprightMomentum(const float size[3])
+// The momentum about the vertical of the first body, of these moments
+// about its axes.
+static float UprightMomentum(const float moments[3])
 {
     float sum = 0.0f;
     for (int32_t k = 0; k < 3; ++k)
     {
         float axis[3];
         Axis(k, axis);
-        float a = size[(k + 1) % 3];
-        float b = size[(k + 2) % 3];
-        sum += axis[1] * (axis[0] * W(0) + axis[1] * W(1) + axis[2] * W(2)) * (a * a + b * b);
+        sum += axis[1] * (axis[0] * W(0) + axis[1] * W(1) + axis[2] * W(2)) * moments[k];
     }
-    return sum / 12.0f;
+    return sum;
 }
 
 static void TestKeptSpin(void)
@@ -1476,30 +1474,40 @@ static void TestKeptSpin(void)
     printf("a ball's spin kept: %.5f\n", (double)least);
     CHECK(least >= 0.999f, "a ball keeps its spin on a floor without friction");
 
-    // And a box of unequal moments its momentum, thrown tumbling: 0.4 %
-    // off in the mean of eight throws, and 4.5 % without what its velocity
-    // holds past its pose's change (mvfxPredictBody).
-    static const float size[3] = {1.0f, 0.6f, 0.3f};
+    // And thrown tumbling at 8 to 13 rad/s, at one substep, a box and a
+    // capsule their momentum: 1.3 % and 0.1 % off in the mean of eight
+    // throws, and 5.4 % and 11 % where the contacts turn the spin with the
+    // body (ShareMomentum left out). Each body's moments are over its
+    // mass; the capsule is 1 long and 0.1 across.
+    static const float sizes[2][3] = {{1.0f, 0.6f, 0.3f}, {0.1f, 1.0f, 0.1f}};
+    static const float moments[2][3] = {{0.0375f, 0.0908333f, 0.1133333f},
+                                        {0.078625f, 0.0012328f, 0.078625f}};
     static const double above[3] = {0, 1, 0};
-    float off = 0.0f;
-    for (int32_t j = 0; j < 8; ++j)
+    float off[2] = {0.0f, 0.0f};
+    for (int32_t j = 0; j < 16; ++j)
     {
+        int32_t thin = j / 8;
+        const float* size = sizes[thin];
         float x = (float)(j % 4) * 5.0f - 7.5f;
-        float z = (float)(j / 2) * 4.0f - 6.0f;
-        mvfxEmitterDef emitter = Rigid(mvfx_rigidBox, size[0], size[1], size[2]);
+        float z = (float)(j % 8 / 2) * 4.0f - 6.0f;
+        mvfxEmitterDef emitter =
+            Rigid(thin != 0 ? mvfx_rigidCapsule : mvfx_rigidBox, size[0], size[1], size[2]);
+        emitter.rigid.substeps = 1;
         emitter.rigid.staticFriction = 0.0f;
         emitter.rigid.dynamicFriction = 0.0f;
+        Tilt(&emitter, 0.3f);
         emitter.angularVelocity =
             (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {x, 8, z}, .max = {x, 8, z}};
         Open(&emitter, above, still);
         Steps(1);
-        float was = UprightMomentum(size);
+        float was = UprightMomentum(moments[thin]);
         Steps(120);
-        off += fabsf(UprightMomentum(size) / was - 1.0f) / 8.0f;
+        off[thin] += fabsf(UprightMomentum(moments[thin]) / was - 1.0f) / 8.0f;
         mvfxDestroyContext(s_scene.context);
     }
-    printf("a tumbling box's momentum about the vertical: %.4f off\n", (double)off);
-    CHECK(off <= 0.01f, "a tumbling box keeps its momentum about the vertical");
+    printf("momentum about the vertical: a tumbling box %.4f off, a capsule %.4f\n", (double)off[0],
+           (double)off[1]);
+    CHECK(off[0] <= 0.02f && off[1] <= 0.05f, "tumbling bodies keep their momentum on ice");
 }
 
 // The first body's energy over its mass: 9.81 its height, its speed's and
@@ -1620,8 +1628,9 @@ static void TestWholeTurns(void)
     // in a substep, so its pose's change shows a turn the other way. A ball
     // spun at 95 rad/s and turned twice as far, 181 degrees, still keeps its
     // spin. Of boxes spun at 40 to 79 and turned three times as far, some
-    // are pushed back under half a turn by the floor: a whole turn too
-    // much, which is 377 rad/s here, is taken off (421 rad/s without it, 97 with).
+    // are pushed back under half a turn by the floor: with the spin read off
+    // the pose they had a whole turn too much, 377 rad/s here, and the
+    // fastest spun at 421 rad/s. Now it spins at 97.
     float ball = FastestSpin(mvfx_rigidSphere, (float[3]){1, 1, 1}, (float[3]){0, 0, 95}, 2.0f);
     float box = 0.0f;
     for (int32_t w = 40; w < 80; ++w)
