@@ -215,6 +215,54 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         "spheres born at one place, each meeting the first of those within reach");
 }
 
+// A row of sleeping boxes, each in the next one's reach, their order running
+// away from the box born beside the last after a second: all wake in the
+// step it is born in, as on the CPU path. Waking one body a round would
+// hold an Apple laptop for 4.4 s in that step at a row of 4,000.
+static void TestRow(Gpu* gpu, mvfxGpu* kernels)
+{
+    enum
+    {
+        ROW = 120
+    };
+    static double places[3 * ROW];
+    for (int32_t i = 0; i < ROW; ++i)
+    {
+        places[3 * i] = 0.55 * (ROW - i);
+        places[3 * i + 1] = -0.4;
+    }
+    static const mvfxBurst burst = {
+        .time = 1.0f, .minCount = 1, .maxCount = 1, .cycles = 1, .probability = 1.0f};
+    mvfxEmitterDef emitter = Thrown(mvfx_rigidBox, &s_level, 8);
+    emitter.rate = 0.0f;
+    emitter.bursts = &burst;
+    emitter.burstCount = 1;
+    emitter.capacity = ROW + 1;
+    emitter.hostSpawnCapacity = ROW;
+    emitter.shape = (mvfxShape){.kind = mvfx_shapeSphere,
+                                .rotation = {0, 0, 0, 1},
+                                .offset = {0, -0.45f, 0},
+                                .radius = 1e-3f};
+    emitter.size = (mvfxVectorSource){
+        .kind = mvfx_sourceRange, .min = {0.5f, 0.5f, 0.5f}, .max = {0.5f, 0.5f, 0.5f}};
+    emitter.orientationMode = mvfx_orientationNone;
+    emitter.angularVelocity = (mvfxVectorSource){0};
+    emitter.velocity.speed = mvfxMakeRangeSource(0.0f, 0.0f);
+    emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
+    emitter.rigid.sleepSpeed = 0.5f;
+    emitter.rigid.sleepTime = 0.1f;
+    const mvfxSpawnRequest row = {.count = ROW, .positions = places};
+    Met(gpu, kernels,
+        &(Run){.steps = 75,
+               .least = ROW,
+               .emitters = &emitter,
+               .spawn = &row,
+               .spawnsOnce = true,
+               .leastAsleep = ROW,
+               .leastWoken = ROW},
+        "a row of sleeping boxes woken from its end");
+}
+
 // More bodies on one than their pairs find colours for (rigid_colour.h):
 // 120 spheres of radius 0.1 just off one of radius 1, spread over half of
 // it by the golden angle, strike it at once; 88 pairs at least are solved
@@ -380,6 +428,7 @@ static void Suite(Gpu* gpu, mvfxGpu* kernels)
 {
     TestMeeting(gpu, kernels);
     TestMany(gpu, kernels);
+    TestRow(gpu, kernels);
     TestCrowd(gpu, kernels);
     TestDropped(gpu, kernels);
     TestUnits(gpu, kernels);
