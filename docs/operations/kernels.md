@@ -23,7 +23,7 @@ Maul RHI's container tools check the Metal code's text only, and no build cell m
 Needs, on the path:
 
 - `naga` (the WGSL compiler of the wgpu project; the committed containers were built with naga 30.0.1),
-- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.52.1, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
+- `spirv-cross` and `dxc` at the pins of the Maul RHI release the build uses, whose `tools/mrhi_dxil.py` and `tools/mrhi_msl.py` refuse any other (`python3 tools/mrhi_container.py --tools` in its tree prints them; for 0.53.1, those of Vulkan SDK 1.4.341.1, which its `tools/fetch_shader_tools.py` fetches); with DXC's validator `libdxil` beside it the DXIL is signed,
 - `spirv-val`, `spirv-opt` and `spirv-link` of that same SDK. naga gives workgroup arrays an `ArrayStride`, which Vulkan forbids there and this `spirv-val` refuses, so the cook takes it off Vulkan's module first with Maul RHI's `tools/spirv_layouts.py`,
 
 and a source tree of Maul RHI at the version the build uses (`MAUL_VFX_RHI_VERSION` in `cmake/Rhi.cmake`), for its container tools (`tools/mrhi_container.py`, `mrhi_dxil.py`, `mrhi_msl.py`, `mrhi_inline.py`).

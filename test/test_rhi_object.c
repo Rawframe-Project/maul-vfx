@@ -469,6 +469,14 @@ static void TestMended(void)
     CHECK(mvfxGpu_Notify(kernels, &failed) && Pump(&gpu, kernels, &mine) == 2 &&
               FailedAlone(kernels, context, ribbons, mvfx_errorPlatform, plain),
           "a failed build, the sprites untouched");
+    // Again, this time for want of memory, which the host may free.
+    CHECK(mvfxGpu_RequestEffect(kernels, context, ribbons) == mvfx_success &&
+              mrhiDevice_TakeNotification(gpu.device, &failed) == mrhi_success,
+          "its answer");
+    failed.outcome = mrhi_errorMemory;
+    CHECK(mvfxGpu_Notify(kernels, &failed) &&
+              FailedAlone(kernels, context, ribbons, mvfx_errorCapacity, plain),
+          "a build without memory told as room too small");
     CHECK(mvfxGpu_RequestEffect(kernels, context, ribbons) == mvfx_success &&
               Pump(&gpu, kernels, &mine) == 1 &&
               mvfxGpu_GetEffectReadiness(kernels, context, ribbons, NULL) == mvfx_gpuReady,

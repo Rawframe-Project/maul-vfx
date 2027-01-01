@@ -350,7 +350,8 @@ extern "C"
     ///         (mvfxGpu_GetEffectReadiness);
     ///         `mvfx_errorCapacity` when the allocator fails; when the
     ///         device refuses a buffer or a texture, Maul RHI's status
-    ///         where the family shares it (`mvfx_errorCapacity`,
+    ///         where the family shares it (`mvfx_errorCapacity` for a
+    ///         budget or memory that ran out,
     ///         `mvfx_errorUnsupported`, `mvfx_errorState` for a device not
     ///         ready yet, `mvfx_errorBusy` for a call from inside the
     ///         device's allocator), `mvfx_errorPlatform` otherwise.
