@@ -269,21 +269,12 @@ mvfxOwnColliders mvfxOwnCollidersOf(const mvfxInstance* instance, int32_t emitte
     };
 }
 
-// The colliders a run of particles may meet, as mvfxReachable gives them.
-typedef struct Reach
-{
-    mvfxResolvedCollider colliders[2 * MVFX_MAX_COLLIDERS];
-    int32_t count;
-} Reach;
-
 // Collides particle i, gone from start to place: its place and velocity
 // after its contacts, its count of them, and the life a contact takes;
-// whether a contact kills it. Where its run's reach is given, the
-// particle is tried against those colliders first: no contact there is no
-// contact at all, and one with a contact is followed against them all, so
-// the contacts are the same.
+// whether a contact kills it. Its run's reach where it has one
+// (mvfxFollowFlight).
 MVFX_NODISCARD static bool Collide(const Range* r, int32_t i, const mvfxFlight* flight,
-                                   const float start[3], float place[3], const Reach* reach)
+                                   const float start[3], float place[3], const mvfxReach* reach)
 {
     const mvfxCollision* collision = &r->compiled->collision;
     const mvfxEmitterState* state = &r->instance->emitters[r->emitter];
@@ -292,13 +283,8 @@ MVFX_NODISCARD static bool Collide(const Range* r, int32_t i, const mvfxFlight* 
     mvfxOwnColliders own =
         mvfxOwnCollidersOf(r->instance, r->emitter, i, r->modules->sigma, &plane);
     mvfxContact first = {0};
-    int32_t contacts = 0;
-    if (reach == nullptr || reach->count == state->colliderCount ||
-        mvfxFirstContact(reach->colliders, reach->count, &own, start, place, &first))
-    {
-        contacts = mvfxFollowFlight(state->colliders, state->colliderCount, &own, &r->surface,
-                                    flight, start, place, velocity, &first);
-    }
+    int32_t contacts = mvfxFollowFlight(state->colliders, state->colliderCount, reach, &own,
+                                        &r->surface, flight, start, place, velocity, &first);
     if (state->hasDepth && collision->killOutsideView && !mvfxDepthSees(&state->depth, place))
     {
         return true;
@@ -507,16 +493,15 @@ static void MovePlain(const Range* r, int32_t first, int32_t end, bool holds)
 // The colliders a run's segments, from their starts to their places, may
 // meet: those within reach of the box around them.
 static void ReachOf(const Range* r, const float starts[3][PLAIN_RUN], int32_t at, int32_t stop,
-                    Reach* reach)
+                    mvfxReach* reach)
 {
-    float lo[3];
-    float hi[3];
     for (int32_t k = 0; k < 3; ++k)
     {
-        mvfxSpanSegments(starts[k], r->p[k] + at, stop - at, &lo[k], &hi[k]);
+        mvfxSpanSegments(starts[k], r->p[k] + at, stop - at, &reach->lo[k], &reach->hi[k]);
     }
     const mvfxEmitterState* state = &r->instance->emitters[r->emitter];
-    reach->count = mvfxReachable(state->colliders, state->colliderCount, lo, hi, reach->colliders);
+    reach->count = mvfxReachable(state->colliders, state->colliderCount, reach->lo, reach->hi,
+                                 reach->colliders);
 }
 
 // Whether a range's particles have no colliders of their own (a scene
@@ -541,7 +526,7 @@ MVFX_NODISCARD static bool ContactsOnlyCount(const Range* r)
 // Whether the lying particles of a run are worth a loop of their own: one
 // plane alone in its reach, contacts that only count, and a quarter of the
 // run or more meeting it, since fewer cost less one by one.
-MVFX_NODISCARD static bool MayLieTogether(const Range* r, const Reach* reach, int32_t count,
+MVFX_NODISCARD static bool MayLieTogether(const Range* r, const mvfxReach* reach, int32_t count,
                                           const uint8_t marks[PLAIN_RUN])
 {
     int32_t met = 0;
@@ -554,8 +539,9 @@ MVFX_NODISCARD static bool MayLieTogether(const Range* r, const Reach* reach, in
 }
 
 // Whether the ways of a run's marked particles, from its starts to its
-// places, keep clear of every collider but one.
-MVFX_NODISCARD static bool ReachOne(const Range* r, const mvfxRun* run,
+// places, keep clear of every collider but the one in its reach: those in
+// the reach's box do.
+MVFX_NODISCARD static bool ReachOne(const Range* r, const mvfxReach* reach, const mvfxRun* run,
                                     const uint8_t marks[PLAIN_RUN])
 {
     const mvfxEmitterState* state = &r->instance->emitters[r->emitter];
@@ -563,21 +549,33 @@ MVFX_NODISCARD static bool ReachOne(const Range* r, const mvfxRun* run,
     {
         return true;
     }
-    float lo[3] = {INFINITY, INFINITY, INFINITY};
-    float hi[3] = {-INFINITY, -INFINITY, -INFINITY};
+    float lo[3];
+    float hi[3];
+    int32_t out = 0;
     for (int32_t k = 0; k < 3; ++k)
+    {
+        const float* restrict places = run->places[k];
+        float low = reach->lo[k];
+        float high = reach->hi[k];
+        for (int32_t j = 0; j < run->count; ++j)
+        {
+            int32_t past = (places[j] >= low ? 0 : 1) | (places[j] <= high ? 0 : 1);
+            out |= past & marks[j];
+        }
+        lo[k] = low;
+        hi[k] = high;
+    }
+    for (int32_t k = 0; out != 0 && k < 3; ++k)
     {
         for (int32_t j = 0; j < run->count; ++j)
         {
-            float a = marks[j] != 0 ? fminf(run->starts[k][j], run->places[k][j]) : INFINITY;
-            float b = marks[j] != 0 ? fmaxf(run->starts[k][j], run->places[k][j]) : -INFINITY;
-            lo[k] = a < lo[k] ? a : lo[k];
-            hi[k] = b > hi[k] ? b : hi[k];
+            float place = marks[j] != 0 ? run->places[k][j] : lo[k];
+            lo[k] = place < lo[k] ? place : lo[k];
+            hi[k] = place > hi[k] ? place : hi[k];
         }
     }
     mvfxResolvedCollider near[2 * MVFX_MAX_COLLIDERS];
-    return lo[0] <= hi[0] &&
-           mvfxReachable(state->colliders, state->colliderCount, lo, hi, near) == 1;
+    return out == 0 || mvfxReachable(state->colliders, state->colliderCount, lo, hi, near) == 1;
 }
 
 // Moves those of a run, from its starts and speeds, that lie on the plane in
@@ -585,7 +583,7 @@ MVFX_NODISCARD static bool ReachOne(const Range* r, const mvfxRun* run,
 // collider is in reach of their ways on it.
 static void MoveLying(const Range* r, const float starts[3][PLAIN_RUN],
                       const float speeds[3][PLAIN_RUN], int32_t at, int32_t count,
-                      const Reach* reach, uint8_t marks[PLAIN_RUN])
+                      const mvfxReach* reach, uint8_t marks[PLAIN_RUN])
 {
     if (!MayLieTogether(r, reach, count, marks))
     {
@@ -601,7 +599,7 @@ static void MoveLying(const Range* r, const float starts[3][PLAIN_RUN],
                          .places = {places[0], places[1], places[2]},
                          .velocities = {velocities[0], velocities[1], velocities[2]}};
     mvfxLieOnPlane(&reach->colliders[0], &r->surface, r->gravity, &run, lying);
-    if (!ReachOne(r, &run, lying))
+    if (!ReachOne(r, reach, &run, lying))
     {
         return;
     }
@@ -657,7 +655,7 @@ static void MovePlainColliding(const Range* r, int32_t first, int32_t end)
             }
         }
         MovePlain(r, at, stop, false);
-        Reach reach;
+        mvfxReach reach;
         ReachOf(r, starts, at, stop, &reach);
         uint8_t marks[PLAIN_RUN] = {0};
         bool lanes = HasNoOwnColliders(r);

@@ -269,10 +269,24 @@ MVFX_NODISCARD static bool PassTouch(const mvfxSurface* surface, const mvfxFligh
     return true;
 }
 
+// Whether a segment lies in a reach's box; false for a NaN.
+MVFX_NODISCARD static bool IsInReach(const mvfxReach* reach, const float s[3], const float e[3])
+{
+    int32_t out = 0;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        float lo = reach->lo[k];
+        float hi = reach->hi[k];
+        out |= (s[k] >= lo ? 0 : 1) | (s[k] <= hi ? 0 : 1) | (e[k] >= lo ? 0 : 1) |
+               (e[k] <= hi ? 0 : 1);
+    }
+    return out == 0;
+}
+
 int32_t mvfxFollowFlight(const mvfxResolvedCollider* colliders, int32_t count,
-                         const mvfxOwnColliders* own, const mvfxSurface* surface,
-                         const mvfxFlight* flight, const float start[3], float place[3],
-                         float velocity[3], mvfxContact* first)
+                         const mvfxReach* reach, const mvfxOwnColliders* own,
+                         const mvfxSurface* surface, const mvfxFlight* flight, const float start[3],
+                         float place[3], float velocity[3], mvfxContact* first)
 {
     Leg leg = {.left = (float)flight->seconds};
     for (int32_t k = 0; k < 3; ++k)
@@ -284,7 +298,11 @@ int32_t mvfxFollowFlight(const mvfxResolvedCollider* colliders, int32_t count,
     mvfxContact hit;
     for (int32_t contacts = 0; contacts < MVFX_MAX_CONTACTS; ++contacts)
     {
-        if (!mvfxFirstContact(colliders, count, own, leg.from, place, &hit))
+        // The whole flight is in the box, its parts after a contact perhaps.
+        bool near = reach != nullptr && reach->count < count &&
+                    (contacts == 0 || IsInReach(reach, leg.from, place));
+        if (!mvfxFirstContact(near ? reach->colliders : colliders, near ? reach->count : count, own,
+                              leg.from, place, &hit))
         {
             return contacts;
         }

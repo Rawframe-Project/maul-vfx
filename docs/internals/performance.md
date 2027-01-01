@@ -39,7 +39,7 @@ On both the library's side and the plain loop's, size and colour over life are m
 | Sprite update | 3.00 ns (63.2) a particle | 10 ns | met |
 | Sprite update, one octave of turbulence | 110.85 ns (2,155.1) | 150 ns | met |
 | Sprite update, baked turbulence | 53.77 ns (799.3) | 70 ns | met |
-| Collision with 3 planes and a sphere, the extra | 12.70 ns (209.0) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
+| Collision with 3 planes and a sphere, the extra | 9.52 ns (166.5) | 8 ns | not met ([#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)) |
 | Packing records | 4.54 ns (121.5) | 3 ns | not met ([#356](https://github.com/Rawframe-Project/maul-vfx/issues/356)) |
 | Radix sort for a view, the extra | 9.1 to 12.6 ns (151.6) | 10 ns | not met in every run ([#359](https://github.com/Rawframe-Project/maul-vfx/issues/359)) |
 | Ribbon output, 2 pieces a segment | 52.08 ns (991.8) a point | 15 ns | not met ([#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)) |
