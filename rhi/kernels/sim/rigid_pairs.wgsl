@@ -214,16 +214,16 @@ fn pairStart(i: u32, since: u32, ticks: u32, again: bool, hulls: bool) {
     if (asleep) {
         holdSleeping(&b, x0, q0, h);
     }
-    pairPrepare(i, b, x0, q0, hulls, &fate);
+    pairPrepare(i, b, x0, q0, turnScale(b, since), hulls, &fate);
     storeFate(i, fate);
     storeBody(i, b);
 }
 
 // Body i's preparing at its pose from the start pose, as the core's
 // Prepare: an awake one meeting the world gathers its contacts; its solve
-// stored (a sleeping body immovable), with its reach and whether it
-// sleeps.
-fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, hulls: bool,
+// stored (a sleeping body immovable), turning by scale times its own
+// angular velocity, with its reach and whether it sleeps.
+fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, scale: f32, hulls: bool,
                fate: ptr<function, Fate>) {
     let asleep = isAsleep(b);
     let size = rigidSizeOf(b);
@@ -240,7 +240,7 @@ fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, hulls: bool,
         mass.inverseMass = 0.0;
         mass.inverse = array<f32, 6>();
     }
-    let body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
+    let body = Solid(m.place, m.velocity, m.turning.angular * scale, x0, m.turning.orientation, q0,
                      mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit,
                      vec3<f32>(0.0));
     speedsOf(body);
@@ -338,10 +338,11 @@ fn pairStrike(i: u32, found: PairRuns, c: ptr<function, Contact>) -> bool {
     return true;
 }
 
-// A substep's end for body i, touched: its pose and velocities from its
-// solve, then its first contact with the world struck faster than still,
-// else its first pair contact, as meetWorld and the core's strikes.
-fn pairEnd(i: u32, tick: u32, still: f32, found: PairRuns) {
+// The end for body i, touched, of a substep of span: its pose and
+// velocities from its solve, then its first contact with the world struck
+// faster than still, else its first pair contact, as meetWorld and the
+// core's strikes.
+fn pairEnd(i: u32, span: vec2<u32>, still: f32, found: PairRuns) {
     if (!isTouched(i)) {
         return;
     }
@@ -350,10 +351,12 @@ fn pairEnd(i: u32, tick: u32, still: f32, found: PairRuns) {
     loadWorld(i);
     b.moving.place = body.x;
     b.moving.velocity = body.v;
-    b.moving.turning.angular = body.w;
+    b.moving.turning.angular =
+        ownTurning(b.moving.turning.angular, body.w, turnScale(b, span.x));
     b.moving.turning.orientation = body.q;
     var fate = loadFate(i);
     var struck = false;
+    let tick = span.x + span.y;
     for (var j = 0u; j < touching.count; j++) {
         let c = touching.items[j];
         if (c.lambda > 0.0 && c.speed < -still) {
@@ -578,7 +581,7 @@ fn rigidPairEnd(@builtin(local_invocation_index) t: u32) {
         pairStrikes(t, last, still);
         for (var i = t; i < live; i += PAIR_GROUP) {
             if (pairLive(i)) {
-                pairEnd(i, span.x + span.y, still, last);
+                pairEnd(i, span, still, last);
             }
         }
         pairWait();

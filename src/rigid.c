@@ -610,6 +610,49 @@ static mvfxRigidSolve SolveOf(mvfxInstance* instance, int32_t emitter)
     return s;
 }
 
+// Shows the contacts the bodies as they turn, by their angular velocities
+// times rotation speed over life from tick from on, their own kept aside.
+static void ShowTurning(const mvfxRigidSolve* s, int32_t first, int32_t end, int64_t from)
+{
+    float* own = s->mass + (size_t)MVFX_RIGID_OWN * s->stride;
+    float* scales = s->mass + (size_t)MVFX_RIGID_SCALE * s->stride;
+    for (int32_t i = first; i < end; ++i)
+    {
+        scales[i] = mvfxTurnScale(s->instance, s->emitter, i, from);
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            own[(size_t)k * s->stride + (size_t)i] = s->w[k][i];
+            s->w[k][i] *= scales[i];
+        }
+    }
+}
+
+// The least scale a change of a body's turning is taken over whole. Under
+// it the share falls to none at 0, so that a push is at most eight times
+// itself in a body's own spin, and a body that does not turn gains none.
+#define LEAST_SCALE 0.125f
+
+// Gives the bodies their own angular velocities back, with what their
+// contacts changed of the ones they turn by, over the scale.
+static void TakeTurning(const mvfxRigidSolve* s, int32_t first, int32_t end)
+{
+    const float* own = s->mass + (size_t)MVFX_RIGID_OWN * s->stride;
+    const float* scales = s->mass + (size_t)MVFX_RIGID_SCALE * s->stride;
+    for (int32_t i = first; i < end; ++i)
+    {
+        float scale = scales[i];
+        bool whole = fabsf(scale) >= LEAST_SCALE;
+        // At 1 the two are one, and nothing is to be rounded.
+        for (int32_t k = 0; k < 3 && scale != 1.0f; ++k)
+        {
+            float had = own[(size_t)k * s->stride + (size_t)i];
+            float change = s->w[k][i] - had * scale;
+            s->w[k][i] =
+                had + (whole ? change / scale : change * scale / (LEAST_SCALE * LEAST_SCALE));
+        }
+    }
+}
+
 // Moves bodies first to end over a substep from tick from to to, meeting
 // each other when pairs.
 static void Substep(mvfxRigidSolve* s, int32_t first, int32_t end, int64_t from, int64_t to,
@@ -638,7 +681,16 @@ static void Substep(mvfxRigidSolve* s, int32_t first, int32_t end, int64_t from,
     }
     if (s->collides)
     {
+        bool scaled = s->instance->effect->emitters[s->emitter].overLife.rotation;
+        if (scaled)
+        {
+            ShowTurning(s, first, end, from);
+        }
         Meet(s, first, end, pairs);
+        if (scaled)
+        {
+            TakeTurning(s, first, end);
+        }
     }
 }
 

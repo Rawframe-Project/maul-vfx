@@ -1511,8 +1511,9 @@ static void TestKeptSpin(void)
 }
 
 // The first body's energy over its mass: 9.81 its height, its speed's and
-// its spin's, of these moments about its axes.
-static float EnergyOf(const float moments[3])
+// that of its turning, scale times its spin, of these moments about its
+// axes.
+static float EnergyOf(const float moments[3], float scale)
 {
     float sum = 9.81f * X(1) + 0.5f * Speed() * Speed();
     for (int32_t k = 0; k < 3; ++k)
@@ -1520,50 +1521,62 @@ static float EnergyOf(const float moments[3])
         float axis[3];
         Axis(k, axis);
         float spin = axis[0] * W(0) + axis[1] * W(1) + axis[2] * W(2);
-        sum += 0.5f * moments[k] * spin * spin;
+        sum += 0.5f * moments[k] * spin * spin * scale * scale;
     }
     return sum;
 }
 
-static void TestOneEnd(void)
+// How many of count capsules 1 long and 0.1 across, thrown onto a rough
+// floor turning at about 20 rad/s by a rotation speed of scale, come to
+// over 1.1 times their energy, and the most one comes to.
+static int32_t Gaining(int32_t count, float scale, float* worst)
 {
-    // A capsule 1 long and 0.1 across thrown tumbling at about 20 rad/s
-    // onto a rough floor only loses energy. Friction held level with its center, as a body's
-    // whose load can move to balance it, spun it about its length where one
-    // end touched: 4 of these 200 throws gained over 10 %, the worst 94 %.
     static const float moments[3] = {0.078625f, 0.0012328f, 0.078625f};
     static const double above[3] = {0, 1, 0};
     static const float still[3] = {0, 0, 0};
-    float worst = 0.0f;
     int32_t gained = 0;
     uint32_t seed = 7;
-    for (int32_t j = 0; j < 200; ++j)
+    *worst = 0.0f;
+    for (int32_t j = 0; j < count; ++j)
     {
         float spin[3];
         for (int32_t k = 0; k < 3; ++k)
         {
             seed = seed * 1664525u + 1013904223u;
-            spin[k] = 20.0f * ((float)(seed >> 8u) / 8388608.0f - 1.0f);
+            spin[k] = 20.0f / scale * ((float)(seed >> 8u) / 8388608.0f - 1.0f);
         }
         mvfxEmitterDef emitter = Rigid(mvfx_rigidCapsule, 0.1f, 1.0f, 0.1f);
         emitter.rigid.substeps = 1;
+        emitter.overLife.rotation =
+            (mvfxRotationOverLife){.enable = scale != 1.0f, .scale = {.value = scale}};
         Tilt(&emitter, 0.3f);
         emitter.angularVelocity = (mvfxVectorSource){.kind = mvfx_sourceRange,
                                                      .min = {spin[0], spin[1], spin[2]},
                                                      .max = {spin[0], spin[1], spin[2]}};
         Open(&emitter, above, still);
         Steps(1);
-        float was = EnergyOf(moments);
+        float was = EnergyOf(moments, scale);
         float most = 0.0f;
         for (int32_t i = 0; i < 90; ++i)
         {
             Steps(1);
-            most = fmaxf(most, EnergyOf(moments) / was);
+            most = fmaxf(most, EnergyOf(moments, scale) / was);
         }
-        worst = fmaxf(worst, most);
+        *worst = fmaxf(*worst, most);
         gained += most > 1.1f ? 1 : 0;
         mvfxDestroyContext(s_scene.context);
     }
+    return gained;
+}
+
+static void TestOneEnd(void)
+{
+    // A capsule thrown tumbling onto a rough floor only loses energy.
+    // Friction held level with its center, as a body's whose load can move
+    // to balance it, spun it about its length where one end touched: 4 of
+    // these 200 throws gained over 10 %, the worst 94 %.
+    float worst = 0.0f;
+    int32_t gained = Gaining(200, 1.0f, &worst);
     printf("of 200 thrown capsules %d gain energy, the worst %.4f times\n", gained, (double)worst);
     CHECK(worst <= 1.01f, "a capsule on one end gains no energy");
 }
@@ -1593,6 +1606,56 @@ static void TestRollAskew(void)
     }
     printf("a capsule pushed askew rolls within %.4f\n", (double)off);
     CHECK(off <= 0.03f, "a capsule pushed askew rolls across its length");
+}
+
+static void TestScaledTurning(void)
+{
+    // A rotation speed over life turns a body faster than its spin, and its
+    // contacts meet it as it turns. So a ball pushed at 2 rolls on at 5/7
+    // of that without slipping whatever the scale, and a thrown capsule
+    // only loses energy. Seen by their spins alone, the balls' surfaces
+    // slipped by up to 4.3 and 20 of the 75 capsules gained energy.
+    static const float scales[6] = {2.0f, 4.0f, 0.5f, 0.125f, -1.0f, -2.0f};
+    static const float thrown[3] = {4.0f, 0.25f, -2.0f};
+    static const double lying[3] = {0, 0.5, 0};
+    static const float push[3] = {2, 0, 0};
+    static const float still[3] = {0, 0, 0};
+    float slips = 0.0f;
+    for (int32_t j = 0; j < 6; ++j)
+    {
+        mvfxEmitterDef emitter = Rigid(mvfx_rigidSphere, 1, 1, 1);
+        emitter.overLife.rotation =
+            (mvfxRotationOverLife){.enable = true, .scale = {.value = scales[j]}};
+        Open(&emitter, lying, push);
+        Steps(60);
+        slips = fmaxf(slips, fabsf(V(0) + 0.5f * W(2) * scales[j]) + fabsf(V(0) - 10.0f / 7.0f));
+        mvfxDestroyContext(s_scene.context);
+    }
+    int32_t gained = 0;
+    float most = 0.0f;
+    for (int32_t j = 0; j < 3; ++j)
+    {
+        float worst = 0.0f;
+        gained += Gaining(25, thrown[j], &worst);
+        most = fmaxf(most, worst);
+    }
+    // One that does not turn keeps its spin and sleeps all the same.
+    mvfxEmitterDef emitter = Rigid(mvfx_rigidBox, 1, 1, 1);
+    emitter.overLife.rotation = (mvfxRotationOverLife){.enable = true};
+    emitter.rigid.sleepSpeed = 0.1f;
+    emitter.rigid.sleepTime = 0.5f;
+    emitter.angularVelocity =
+        (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 5, 0}, .max = {0, 5, 0}};
+    Open(&emitter, lying, still);
+    Steps(10);
+    CHECK(W(1) == 5.0f, "a spin that turns nothing is kept");
+    Steps(110);
+    CHECK(W(1) == 0.0f && V(1) == 0.0f, "a body that does not turn sleeps");
+    mvfxDestroyContext(s_scene.context);
+    printf("turned by a scale: slips %.4f, %d of 75 gain energy, the worst %.4f times\n",
+           (double)slips, gained, (double)most);
+    CHECK(slips <= 0.02f, "a ball rolls as it turns");
+    CHECK(gained == 0, "a thrown body gains no energy by its rotation speed");
 }
 
 // The fastest a body spins over 20 steps of one substep, thrown down at 20
@@ -2513,6 +2576,7 @@ int main(void)
     TestWholeTurns();
     TestOneEnd();
     TestRollAskew();
+    TestScaledTurning();
     TestTipping();
     TestTippingAngle();
     TestUnits();

@@ -37,6 +37,8 @@ static const PairBudget s_pairBudgets[] = {
     {"capsules meeting the floor and each other", 6},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"hulls meeting the floor and each other", 4},
+    // 6 11 6 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 1 11 2
+    {"spheres meeting each other, turned at a rate over life", 21},
     // 1 1 1 1 1 2 1 2 1 1 1 1 1 1 1 1 2 1 4 3 4 3 4 5 5 4 5 5 6 5 6 5 6
     {"boxes meeting each other, sleeping by islands and woken by touch", 13},
     // 11 0 0 0 0 10 0 0 0 0 9 0 1 1 1 10 0 10 0 1 0 2 0 0 0 0 1 1 1 2 12 1 12

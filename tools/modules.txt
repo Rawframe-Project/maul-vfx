@@ -47,7 +47,7 @@ rigid_body: direction elementary event instance rigid_flow rigid_shape
 rigid_pair: appearance direction neighbor rigid_body rigid_colour rigid_contact rigid_sleep
 rigid_colour: instance random
 rigid_flow: elementary
-rigid_sleep: effect rigid_body rigid_wake
+rigid_sleep: effect integrate rigid_body rigid_wake
 rigid_wake: appearance collide effect instance rigid_shape
 rigid_box: collide convex direction rigid_shape
 rigid_contact: collide convex depth direction rigid_box rigid_polytope rigid_shape rigid_way
