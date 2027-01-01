@@ -46,8 +46,8 @@ static const PairBudget s_pairBudgets[] = {
     {"spheres striking one that more touch than there are colours", 4},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"boxes meeting each other, the pool's contacts dropped", 4},
-    // 12 12 0 12 0 12 0 13 0 13 0 13 0 15 0 13 0 13 0 13 0 13 0 13 0 13 0 13 0 13 2 13 2
-    {"spheres meeting each other at 2^-40", 27},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"spheres meeting each other at 2^-40", 4},
     // 1 0 0 1 1 0 0 1 1 1 0 1 1 1 0 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1
     {"capsules meeting each other at 2^-40", 7},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 0 1 0 1 1 1 1 1 1 1 0
