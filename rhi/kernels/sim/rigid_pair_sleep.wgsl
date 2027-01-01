@@ -1,16 +1,54 @@
 // The sim kernel's rigid pairs' sleeping (spliced into sim.wgsl beside
 // sim/rigid_pairs.wgsl), as the core's mvfxWakeTouching and
-// mvfxSettleBodies: sleepers an awake body reaches woken, in rounds until
-// none wakes; and at the step's end the islands of the last substep's
-// pairs, each asleep or awake whole.
+// mvfxSettleBodies: sleepers an awake body reaches woken, and those that
+// reach them through sleepers; and at the step's end the islands of the
+// last substep's pairs, each asleep or awake whole.
 
 var<workgroup> pairWoken: atomic<u32>;
 
-// Wakes the sleepers an awake body reaches, as the core's
-// mvfxWakeTouching: rounds until one wakes none (at most a round a
-// body), a body woken in one waking those it reaches in the next (the
-// same sleepers in any order); whether one woke. A woken body's sleep is
-// 0 and its flags say so.
+// Whether body i slept as the substep began, woken by touch since or not.
+fn hasSlept(i: u32) -> bool {
+    return (blocks[infoAt(i) + 1u] & (FLAG_ASLEEP | FLAG_WOKEN)) != 0u;
+}
+
+// Wakes a sleeping body by touch: its sleep 0, its flags say so.
+fn wakeBody(i: u32) {
+    let at = infoAt(i) + 1u;
+    blocks[at] = (blocks[at] & ~FLAG_ASLEEP) | FLAG_WOKEN;
+    source[params.rigid.z * params.counts.x + i] = bitcast<u32>(0.0);
+}
+
+// Lowers a body's label to one of its island, counting the change. Of two
+// bodies that lower one at once either may win: each label is below the
+// round's first, so a round that changes none is reached, and then all that
+// reach each other have one label.
+fn lowerLabel(i: u32, label: u32) {
+    let at = infoAt(i) + 10u;
+    if (blocks[at] > label) {
+        blocks[at] = label;
+        atomicAdd(&pairWoken, 1u);
+    }
+}
+
+// Joins two bodies that slept and reach each other: both and the bodies
+// their labels name take the least label of them all, so that islands join
+// whole and a long row takes few rounds, whatever its order.
+fn joinSleepers(a: u32, b: u32) {
+    let la = blocks[infoAt(a) + 10u];
+    let lb = blocks[infoAt(b) + 10u];
+    let least = min(min(la, lb), min(blocks[infoAt(la) + 10u], blocks[infoAt(lb) + 10u]));
+    lowerLabel(a, least);
+    lowerLabel(b, least);
+    lowerLabel(la, least);
+    lowerLabel(lb, least);
+}
+
+// Wakes the sleepers an awake body reaches and those that reach them
+// through sleepers, as the core's mvfxWakeTouching; whether one woke. A first
+// round over the bodies' searches wakes those an awake body reaches, and
+// most substeps end there with none. After it the bodies that slept are
+// joined into islands by labels, in rounds until none changes, and an
+// island with a woken body wakes whole.
 fn pairWake(t: u32, live: u32) -> bool {
     if (bodyContacts() == 0u) {
         return false;
@@ -23,8 +61,10 @@ fn pairWake(t: u32, live: u32) -> bool {
         if (!isEnded(i) && (blocks[infoAt(i) + 1u] & FLAG_ASLEEP) != 0u) {
             atomicAdd(&pairWoken, 1u);
         }
+        blocks[infoAt(i) + 10u] = i;
+        blocks[infoAt(i) + 11u] = 0u;
     }
-    workgroupBarrier();
+    pairWait();
     let asleep = pairUniform(t, atomicLoad(&pairWoken));
     if (asleep == 0u) {
         return false;
@@ -33,15 +73,14 @@ fn pairWake(t: u32, live: u32) -> bool {
     if (asleep == grid.count) {
         return false;
     }
-    // A round that goes on wakes a sleeper, so live rounds wake them all.
-    var woke = false;
-    for (var round = 0u; round < live; round++) {
+    // A round of labels that goes on lowers one, so this many end.
+    for (var round = 0u; round < live + 2u; round++) {
         if (t == 0u) {
             _ = atomicExchange(&pairWoken, 0u);
         }
         workgroupBarrier();
         for (var a = t; a < live; a += PAIR_GROUP) {
-            if (isEnded(a)) {
+            if (isEnded(a) || (round > 0u && !hasSlept(a))) {
                 continue;
             }
             var past = 0u;
@@ -51,25 +90,43 @@ fn pairWake(t: u32, live: u32) -> bool {
                     break;
                 }
                 past = b + 1u;
-                if (!pairWanted(a, b, true)) {
-                    continue;
-                }
-                let sleeper = select(b, a, (blocks[infoAt(a) + 1u] & FLAG_ASLEEP) != 0u);
-                let at = infoAt(sleeper) + 1u;
-                if ((blocks[at] & FLAG_ASLEEP) != 0u) {
-                    blocks[at] = (blocks[at] & ~FLAG_ASLEEP) | FLAG_WOKEN;
-                    source[params.rigid.z * params.counts.x + sleeper] = bitcast<u32>(0.0);
+                if (round > 0u) {
+                    if (hasSlept(b)) {
+                        joinSleepers(a, b);
+                    }
+                } else if (pairWanted(a, b, true)) {
+                    wakeBody(select(b, a, (blocks[infoAt(a) + 1u] & FLAG_ASLEEP) != 0u));
                     atomicAdd(&pairWoken, 1u);
                 }
             }
         }
         pairWait();
         if (pairUniform(t, atomicLoad(&pairWoken)) == 0u) {
+            if (round == 0u) {
+                return false;
+            }
             break;
         }
-        woke = true;
+        // Each label on to its own label's.
+        for (var i = t; i < live; i += PAIR_GROUP) {
+            blocks[infoAt(i) + 10u] = blocks[infoAt(blocks[infoAt(i) + 10u]) + 10u];
+        }
+        pairWait();
     }
-    return woke;
+    for (var i = t; i < live; i += PAIR_GROUP) {
+        if ((blocks[infoAt(i) + 1u] & FLAG_WOKEN) != 0u) {
+            blocks[infoAt(blocks[infoAt(i) + 10u]) + 11u] = 1u;
+        }
+    }
+    pairWait();
+    for (var i = t; i < live; i += PAIR_GROUP) {
+        if (!isEnded(i) && (blocks[infoAt(i) + 1u] & FLAG_ASLEEP) != 0u &&
+            blocks[infoAt(blocks[infoAt(i) + 10u]) + 11u] != 0u) {
+            wakeBody(i);
+        }
+    }
+    pairWait();
+    return true;
 }
 
 // Settles the step's bodies, as the core's mvfxSettleBodies: each awake
