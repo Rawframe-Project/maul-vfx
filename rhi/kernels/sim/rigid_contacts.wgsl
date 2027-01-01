@@ -913,10 +913,17 @@ fn predictBody(b: ptr<function, Solid>, h: f32) {
 }
 
 // Its velocities after, as the core's mvfxCorrectBody: its pose's change
-// over h, and what predictBody kept.
+// over h, and what predictBody kept, less a whole turn too much.
 fn correctBody(b: ptr<function, Solid>, h: f32) {
     (*b).v = ((*b).x - (*b).x0) / h;
-    (*b).w += turnRate(*b, h);
+    let rate = turnRate(*b, h);
+    (*b).w += rate;
+    let length = sqrt(dot3(rate, rate));
+    let along = dot3((*b).w, rate);
+    if (abs(along) * h > 4.18879020 * length) {
+        let whole = 6.28318531 / (h * length);
+        (*b).w -= select(whole, -whole, along < 0.0) * rate;
+    }
 }
 
 // The passes of a stage over the body's contacts with the world, forward

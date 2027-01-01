@@ -577,6 +577,20 @@ void mvfxCorrectBody(mvfxBody* b, float h)
         b->v[k] = (b->x[k] - b->x0[k]) / h;
         b->w[k] += rate[k];
     }
+    // A pose tells a turn but for whole ones. Turned past half a turn, by
+    // its rotation speed over life or an axis that moves, a body was held to
+    // have turned the other way; pushed back under it by its contacts, it
+    // has a whole turn too much.
+    float length = sqrtf(Dot(rate, rate));
+    float along = Dot(b->w, rate);
+    if (fabsf(along) * h > 4.0f / 3.0f * MVFX_HALF_TURN * length)
+    {
+        float whole = copysignf(2.0f * MVFX_HALF_TURN / (h * length), along);
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            b->w[k] -= whole * rate[k];
+        }
+    }
 }
 
 float mvfxBounceTarget(const mvfxRigidSolve* s, float speed)

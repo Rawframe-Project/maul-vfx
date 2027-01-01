@@ -1500,6 +1500,54 @@ static void TestKeptSpin(void)
     CHECK(off <= 0.01f, "a tumbling box keeps its momentum about the vertical");
 }
 
+// The fastest a body spins over 20 steps of one substep, thrown down at 20
+// onto a floor of friction 0.05, turned scale times as far as its spin.
+static float FastestSpin(mvfxRigidShape shape, const float size[3], const float spin[3],
+                         float scale)
+{
+    mvfxEmitterDef emitter = Rigid(shape, size[0], size[1], size[2]);
+    Tilt(&emitter, 0.3f);
+    emitter.rigid.substeps = 1;
+    emitter.rigid.staticFriction = 0.05f;
+    emitter.rigid.dynamicFriction = 0.05f;
+    emitter.overLife.rotation = (mvfxRotationOverLife){.enable = true, .scale = {.value = scale}};
+    emitter.angularVelocity = (mvfxVectorSource){.kind = mvfx_sourceRange,
+                                                 .min = {spin[0], spin[1], spin[2]},
+                                                 .max = {spin[0], spin[1], spin[2]}};
+    static const double above[3] = {0, 0.7, 0};
+    static const float falling[3] = {0, -20, 0};
+    Open(&emitter, above, falling);
+    float fastest = 0.0f;
+    for (int32_t s = 0; s < 20; ++s)
+    {
+        Steps(1);
+        fastest = fmaxf(fastest, sqrtf(W(0) * W(0) + W(1) * W(1) + W(2) * W(2)));
+    }
+    mvfxDestroyContext(s_scene.context);
+    return fastest;
+}
+
+static void TestWholeTurns(void)
+{
+    // A rotation speed over life may turn a body by more than half a turn
+    // in a substep, so its pose's change shows a turn the other way. A ball
+    // spun at 95 rad/s and turned twice as far, 181 degrees, still keeps its
+    // spin. Of boxes spun at 40 to 79 and turned three times as far, some
+    // are pushed back under half a turn by the floor: a whole turn too
+    // much, which is 377 rad/s here, is taken off (421 rad/s without it, 97 with).
+    float ball = FastestSpin(mvfx_rigidSphere, (float[3]){1, 1, 1}, (float[3]){0, 0, 95}, 2.0f);
+    float box = 0.0f;
+    for (int32_t w = 40; w < 80; ++w)
+    {
+        float spin[3] = {0.1f * (float)w, (float)w, 0.1f * (float)w};
+        box = fmaxf(box, FastestSpin(mvfx_rigidBox, (float[3]){1, 0.6f, 0.3f}, spin, 3.0f));
+    }
+    printf("the fastest of a ball turned past half a turn %.1f rad/s, of 40 boxes %.1f\n",
+           (double)ball, (double)box);
+    CHECK(ball <= 95.1f, "a ball turned past half a turn keeps its spin");
+    CHECK(box <= 150.0f, "no whole turn is added to a box's spin");
+}
+
 static void TestTipping(void)
 {
     // On a slope of 0.35 (tan 0.37, held from sliding by 0.6), a box 0.4
@@ -2366,6 +2414,7 @@ int main(void)
     TestNearSquareNeedles();
     TestTwist();
     TestKeptSpin();
+    TestWholeTurns();
     TestTipping();
     TestTippingAngle();
     TestUnits();

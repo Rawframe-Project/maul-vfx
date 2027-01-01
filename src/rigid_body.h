@@ -214,13 +214,15 @@ int32_t mvfxPassIndex(int32_t first, int32_t end, int32_t step, bool backward);
 // mvfxCorrectBody, what that holds past its pose's change over h. That is
 // 0 for a body of one moment about every axis. The axis another turns
 // about moves within the substep, so its velocity at the end is not the
-// mean one that its pose's change tells. None for a body that turns more
-// than half a turn in the substep: its pose does not tell how far it was.
+// mean one that its pose's change tells. None for a body whose velocity
+// turns it more than half a turn in the substep: its pose does not tell how
+// far it was.
 void mvfxPredictBody(mvfxBody* b, float h);
 
 // A body in contact's velocities, after its contacts moved it: its pose's
 // change over the substep, and what its angular velocity held past it
 // before (mvfxPredictBody). So a body keeps the spin its contacts leave it.
+// A whole turn too much is taken off again.
 void mvfxCorrectBody(mvfxBody* b, float h);
 
 // The normal speed restitution takes a contact to, from its speed before.
