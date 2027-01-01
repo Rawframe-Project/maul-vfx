@@ -236,8 +236,15 @@ fn pairColour(t: u32, live: u32, pool: u32) -> PairRuns {
     workgroupBarrier();
     for (var e = t; e < 2u * runs; e += PAIR_GROUP) {
         let r = blocks[bodyRunsAt() + 2u * e + 1u];
-        let ofA = blocks[bodyRunsAt() + 2u * e] == blocks[poolAt(blocks[runStartAt(r)])];
-        blocks[select(runNextAt(r), runPriorityAt(r), ofA)] = e;
+        // A run of a body with itself (pairVisit) has both its entries there.
+        let x = blocks[bodyRunsAt() + 2u * e];
+        let head = poolAt(blocks[runStartAt(r)]);
+        if (x == blocks[head]) {
+            blocks[runPriorityAt(r)] = e;
+        }
+        if (x == blocks[head + 1u]) {
+            blocks[runNextAt(r)] = e;
+        }
         blocks[moveAt(e)] = select(0u, 1u, blocks[runColourAt(r)] >= PAIR_COLOURS);
     }
     for (var r = t; r < runs; r += PAIR_GROUP) {

@@ -166,12 +166,12 @@ fn flowPieces(m: f32) -> f32 {
     return MOST_PIECES;
 }
 
-// rotation.md's residual(i, inv, tau): T turned by the residual's angle
-// about principal axis i, and the momentum's pair across i turned back,
-// held to its length.
-fn residualTurn(i: u32, inv: f32, invMid: f32, tau: f32, t: ptr<function, vec4<f32>>,
+// rotation.md's residual(i, inv, tau), given inv less the middle moment's
+// inverse: T turned by the residual's angle about principal axis i, and
+// the momentum's pair across i turned back, held to its length.
+fn residualTurn(i: u32, past: f32, tau: f32, t: ptr<function, vec4<f32>>,
                 l: ptr<function, vec3<f32>>) {
-    let angle = tau * (*l)[i] * (inv - invMid);
+    let angle = tau * (*l)[i] * past;
     let half = cosSin(0.5 * angle);
     *t = multiplyRotations(*t, vec4<f32>(select(0.0, half.y, i == 0u), 0.0,
                                          select(0.0, half.y, i == 2u), half.x));
@@ -214,33 +214,39 @@ fn flowBody(b: ptr<function, Body>, mass: Mass, q: vec4<f32>, t: f32) {
 // into out, as rotation.md's flow from its scale on; false for a body of
 // one moment about every axis and one it does not apply to (its least
 // moment, or its least over its largest, below binary32's least normal).
+// How far the largest moment's inverse lies under the middle one's comes
+// from the moments' gap, which binary32 holds exactly where they are near:
+// a device's quotient may be a unit off, 1 less an ulp for a moment over
+// itself, and the turn of that ulp, divided by a needle's least moment
+// (2^-18 of the largest), changed its spin by a thousandth a step.
 fn flowTurned(p: Principal, h: f32, q: vec4<f32>, w: vec3<f32>, out: ptr<function, Turning>) -> bool {
     let I = p.moments;
     if (!(isFinite(I.x) && I.z >= 1.17549435e-38 && I.z / I.x >= 1.17549435e-38)) {
         return false;
     }
-    let S = vec3<f32>(1.0, heldMiddle(I) / I.x, I.z / I.x);
-    if (S.y == 1.0 && S.z == 1.0) {
+    let middle = heldMiddle(I);
+    if (middle == I.x && I.z == I.x) {
         return false;
     }
+    let S = vec3<f32>(1.0, select(middle / I.x, 1.0, middle == I.x), I.z / I.x);
     let F = p.rotation;
     let invMid = 1.0 / S.y;
     let invMin = 1.0 / S.z;
-    let invMax = 1.0;
+    let under = (I.x - middle) / middle;
     let start = unitOf(multiplyRotations(q, F));
     let pw = turnVector(vec4<f32>(-start.xyz, start.w), w);
     var L = vec3<f32>(pw.x, S.y * pw.y, S.z * pw.z);
     var len = sqrt(dot3(L, L));
     let a = h * len * (invMin - invMid);
-    let b = h * len * (invMid - invMax);
+    let b = h * len * under;
     let m = select(a * b * b, a * a * b, a * a * b > a * b * b);
     let n = flowPieces(m);
     let t = h / n;
     var T = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     for (var k = 0.0; k < n; k += 1.0) {
-        residualTurn(2u, invMin, invMid, 0.5 * t, &T, &L);
-        residualTurn(0u, invMax, invMid, t, &T, &L);
-        residualTurn(2u, invMin, invMid, 0.5 * t, &T, &L);
+        residualTurn(2u, invMin - invMid, 0.5 * t, &T, &L);
+        residualTurn(0u, -under, t, &T, &L);
+        residualTurn(2u, invMin - invMid, 0.5 * t, &T, &L);
     }
     len = sqrt(dot3(L, L));
     if (len > 0.0) {
