@@ -6,6 +6,119 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.29.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.1...v0.29.0) (2027-01-01)
+
+**Spinning bodies keep their spin, and particles cost less on the CPU.** A ball
+spun fast on a smooth floor lost half its spin in a second by itself, and keeps
+all of it now. Moving a sprite and writing what a renderer draws takes 184
+instructions a particle, where 0.28.1 took 491 and a loop written by hand takes
+230.
+
+### Before you update
+
+- **Write your effect files again.** Their format is 11, and files of earlier
+  releases are refused with `mvfx_errorVersion`. A JSON form changes only the
+  number at its head, to `"format": 13`. Put the library's version into the key
+  of any cache of such files.
+- **Compile your program again.** `mvfxCoverCoupling` has a new field
+  `readOnly` between `covers` and `opacity`, so an initializer that names no
+  fields has to be adapted. `mvfxEmitterStats` has a new last field, and the GPU
+  part's statistics record 57 words instead of 56.
+- **Programs with their own GPU code for covers must honor `readOnly`:** an
+  emitter's particles are no part of the covers whose bits it sets.
+- **Effects with rigid bodies look a little different, so look at them once.**
+  Bodies that touch something keep the spin they used to lose. Where you set
+  less friction or angular drag to make up for that, set it back. Take
+  recorded states and hashes of every effect with rigid bodies that collide
+  anew. All other effects keep every bit on the CPU path. Play the same
+  version on every machine that has to get the same result.
+
+### Added
+
+- **An emitter may only read some of its covers**
+  ([#513](https://github.com/Rawframe-Project/maul-vfx/pull/513)). Leaves in
+  smoke can darken the ground under the sun and still take the sky's shade
+  without casting any there: `mvfxCoverCoupling.readOnly`, a bit a cover.
+- **Bodies that found their pool of contacts full are counted**
+  ([#527](https://github.com/Rawframe-Project/maul-vfx/pull/527)):
+  `mvfxEmitterStats.rigidPoolFullBodyCount`. Above 0, `maxBodyContacts` is too
+  small for the pile.
+
+### Fixed
+
+- **A rigid body no longer loses spin by touching something**
+  ([#534](https://github.com/Rawframe-Project/maul-vfx/pull/534)). What is left
+  after one second of a ball's spin on a floor without friction, at 60 steps a
+  second:
+
+  | Spin | 0.28.1, at 1, 2, 4 substeps | Now, at any |
+  |---|---|---|
+  | 10 rad/s | 94 %, 97 %, 98 % | 100 % |
+  | 40 rad/s | 55 %, 69 %, 80 % | 100 % |
+  | 80 rad/s | 31 %, 43 %, 56 % | 100 % |
+
+  A body of unequal sides still gains some while it tumbles, less the more
+  substeps it has: [the guide](https://rawframe-project.github.io/maul-vfx/) says
+  how much, and asks for 4 or more for bodies that tumble fast.
+- **Thin needles spin on the GPU as on the CPU**
+  ([#531](https://github.com/Rawframe-Project/maul-vfx/pull/531)). On some cards,
+  an RTX 5080 among them, their spin about their length drifted by a thousandth
+  a step.
+
+### Changed
+
+- **A sprite's step takes about half the time**
+  ([#525](https://github.com/Rawframe-Project/maul-vfx/pull/525)), and its
+  records a third
+  ([#526](https://github.com/Rawframe-Project/maul-vfx/pull/526)):
+
+  | About 100,000 sprites, instructions a particle | 0.28.1 | Now | By hand | Effekseer |
+  |---|---|---|---|---|
+  | The step | 111 | 63 | 47 | 1,294 |
+  | The step and the records | 491 | 184 | 230 | 1,819 |
+  | The same on a ground | 717 | 356 | 233 | 2,099 |
+
+  User instructions from the processor's counter, Clang 20, Release, counted by
+  `tools/effekseer_differential.cc`.
+- **The GPU part needs Maul RHI 0.52.1,** where it took 0.52.0
+  ([#514](https://github.com/Rawframe-Project/maul-vfx/pull/514)). A game no
+  longer stutters when a frame needs a little more memory than any before.
+  Your own shader containers stay good.
+- **Ribbons are written in half the time**
+  ([#522](https://github.com/Rawframe-Project/maul-vfx/pull/522)): 60 ns a
+  point instead of 140 for a ribbon of 40,000 points.
+- **A long row of sleeping boxes no longer stops the game when it wakes**
+  ([#519](https://github.com/Rawframe-Project/maul-vfx/pull/519)). When a row of
+  1,000 crates was touched at one end, that one frame took a third of a second,
+  and 4,000 took 5 seconds. Now 4,000 take 6 ms. This is the CPU path; the GPU
+  part still wakes them in rounds
+  ([#518](https://github.com/Rawframe-Project/maul-vfx/issues/518)).
+- **Emitters whose particles live for hours no longer slow down**
+  ([#520](https://github.com/Rawframe-Project/maul-vfx/pull/520)). A full
+  emitter of 100,000 with the longest life took a second a step and takes
+  1.3 ms.
+- **Capsules lie on boxes the same way on the CPU and on the GPU**
+  ([#516](https://github.com/Rawframe-Project/maul-vfx/pull/516)). Where one
+  rests is worked out now, not searched for.
+- **A pile of too many bodies costs the CPU what its pool holds**
+  ([#527](https://github.com/Rawframe-Project/maul-vfx/pull/527)). One effect file
+  of 4.7 KB made a step take 0.73 s; it takes 0.17 now.
+
+### Known
+
+- **A body of unequal sides gains some spin while it tumbles against a
+  surface** ([#535](https://github.com/Rawframe-Project/maul-vfx/issues/535)),
+  less with more substeps.
+- **A rotation speed over life above 1 turns a held rigid body's spin around**
+  ([#536](https://github.com/Rawframe-Project/maul-vfx/issues/536)). Leave it
+  at 1 for bodies that lie on something.
+- **A long thin body can spin up as one end touches a rough floor**
+  ([#533](https://github.com/Rawframe-Project/maul-vfx/issues/533)), about 3 of
+  100 capsules ten times as long as wide. Make it thicker where that shows.
+- **A very heavy effect can still hold a slow card until Windows resets it**
+  ([#523](https://github.com/Rawframe-Project/maul-vfx/issues/523)): 16,384 fast
+  particles in 16 distance grids did so on the Radeon of a Ryzen with Vulkan.
+
 ## [0.28.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.0...v0.28.1) (2026-12-31)
 
 **Cloth and rigid bodies start sooner on a GPU that has not compiled their
