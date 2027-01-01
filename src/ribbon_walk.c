@@ -74,6 +74,7 @@ static mvfxStretch* StretchAt(const mvfxChain* chain, int32_t s)
     for (int32_t i = kept; i < 4; ++i)
     {
         PlaceOf(chain, s - 1 + i, stretch->places[i]);
+        stretch->places[i][3] = 0.0;
     }
     if (kept > 0 && stretch->rooted)
     {
@@ -86,13 +87,23 @@ static mvfxStretch* StretchAt(const mvfxChain* chain, int32_t s)
     return stretch;
 }
 
+// (a's share of one point and b's of another) over a divisor.
+static void Step(const double a[4], const double b[4], double ofA, double ofB, double over,
+                 double out[4])
+{
+    for (int32_t k = 0; k < 4; ++k)
+    {
+        out[k] = (ofA * a[k] + ofB * b[k]) / over;
+    }
+}
+
 // The centripetal Catmull-Rom spline's place a fraction f along segment s
 // (Barry and Goldman's pyramid with knots at square roots of distance);
 // the straight line where two of its points meet.
 static void SplinePlace(const mvfxChain* chain, int32_t s, double f, double out[3])
 {
     mvfxStretch* stretch = StretchAt(chain, s);
-    const double (*p)[3] = (const double (*)[3])stretch->places;
+    const double (*p)[4] = (const double (*)[4])stretch->places;
     for (int32_t i = 0; i < 3 && !stretch->rooted; ++i)
     {
         stretch->roots[i] = sqrt(mvfxPlaceDistance(p[i], p[i + 1]));
@@ -111,16 +122,22 @@ static void SplinePlace(const mvfxChain* chain, int32_t s, double f, double out[
         }
         return;
     }
+    // Each step between two points, its weights and divisor the same for
+    // each axis; four at once, the last of them for nothing.
     double u = t[1] + (t[2] - t[1]) * f;
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        double a1 = ((t[1] - u) * p[0][k] + (u - t[0]) * p[1][k]) / (t[1] - t[0]);
-        double a2 = ((t[2] - u) * p[1][k] + (u - t[1]) * p[2][k]) / (t[2] - t[1]);
-        double a3 = ((t[3] - u) * p[2][k] + (u - t[2]) * p[3][k]) / (t[3] - t[2]);
-        double b1 = ((t[2] - u) * a1 + (u - t[0]) * a2) / (t[2] - t[0]);
-        double b2 = ((t[3] - u) * a2 + (u - t[1]) * a3) / (t[3] - t[1]);
-        out[k] = ((t[2] - u) * b1 + (u - t[1]) * b2) / (t[2] - t[1]);
-    }
+    double a1[4];
+    double a2[4];
+    double a3[4];
+    double b1[4];
+    double b2[4];
+    double at[4];
+    Step(p[0], p[1], t[1] - u, u - t[0], t[1] - t[0], a1);
+    Step(p[1], p[2], t[2] - u, u - t[1], t[2] - t[1], a2);
+    Step(p[2], p[3], t[3] - u, u - t[2], t[3] - t[2], a3);
+    Step(a1, a2, t[2] - u, u - t[0], t[2] - t[0], b1);
+    Step(a2, a3, t[3] - u, u - t[1], t[3] - t[1], b2);
+    Step(b1, b2, t[2] - u, u - t[1], t[2] - t[1], at);
+    memcpy(out, at, 3 * sizeof *out);
 }
 
 // The pieces segment s is cut into: all of them, or with a bend angle the
@@ -134,7 +151,7 @@ static int32_t PiecesOf(const mvfxChain* chain, int32_t s)
     {
         return most;
     }
-    const double (*p)[3] = (const double (*)[3])StretchAt(chain, s)->places;
+    const double (*p)[4] = (const double (*)[4])StretchAt(chain, s)->places;
     double in[3];
     double out[3];
     for (int32_t k = 0; k < 3; ++k)
