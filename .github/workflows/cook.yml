@@ -34,6 +34,7 @@ jobs:
       contents: read
     env:
       NAGA_VERSION: 30.0.1
+      NAGA_SHA256: 45283c11b8b1da1936214eefc9caf9c1bc74ae5c090023eaea84ba317a194c8c
       KERNELS: ${{ inputs.kernels }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,8 +50,13 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "RHI_TREE=$RUNNER_TEMP/maul-rhi-$version" >> "$GITHUB_ENV"
           python3 "$RUNNER_TEMP/maul-rhi-$version/tools/fetch_shader_tools.py" "$RUNNER_TEMP/shader-tools"
-      - name: naga
-        run: cargo install naga-cli --version "$NAGA_VERSION" --locked --root "$RUNNER_TEMP/naga"
+      - name: naga, by its crate's SHA-256, its dependencies by its lock file's
+        run: |
+          crate="$RUNNER_TEMP/naga-cli.crate"
+          curl -fsSL --retry 3 -o "$crate" "https://static.crates.io/crates/naga-cli/naga-cli-$NAGA_VERSION.crate"
+          echo "$NAGA_SHA256  $crate" | sha256sum -c -
+          tar -xzf "$crate" -C "$RUNNER_TEMP"
+          cargo install --path "$RUNNER_TEMP/naga-cli-$NAGA_VERSION" --locked --root "$RUNNER_TEMP/naga"
       - name: Cook
         run: |
           export PATH="$RUNNER_TEMP/naga/bin:$RUNNER_TEMP/shader-tools/bin:$PATH"

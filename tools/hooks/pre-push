@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sirac Ozmen
-# Runs the quick tier before every push: the source rules and the format,
-# which build nothing. CI builds and tests every push, and nothing merges
+# Runs the quick tier before every push (cook for a branch cook/...): the
+# source rules and the format, which build nothing. CI builds and tests every push, and nothing merges
 # until it is green. Install once per checkout:
 #   git config core.hooksPath tools/hooks
 # In the Rawframe workspace on Windows it runs on Linux, in the workspace's
@@ -25,10 +25,16 @@ while [ "$dir" != "$(dirname "$dir")" ]; do
     fi
 done
 cd "$root"
-tier=quick
-case "$(git branch --show-current)" in
-cook/*) tier=cook ;;
-esac
+# Git gives a line for each ref pushed, the remote one third. Only a push to
+# branches the cook workflow is to cook may carry old containers.
+tier=
+while read -r _ _ remote _; do
+    case "$remote" in
+    refs/heads/cook/*) tier=${tier:-cook} ;;
+    *) tier=quick ;;
+    esac
+done
+tier=${tier:-quick}
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*) [ -z "$workspace" ] || exec "$workspace/tools/linux.sh" tools/check.sh "$tier" ;;
 esac

@@ -117,13 +117,14 @@
     },
     {
       "name": "windows-ninja",
-      "displayName": "The clang-cl on PATH through Ninja, Release",
+      "displayName": "The clang-cl on PATH through Ninja, Release, the GPU part too",
       "inherits": "base",
       "generator": "Ninja",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_C_COMPILER": "clang-cl",
-        "CMAKE_CXX_COMPILER": "clang-cl"
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "MAUL_VFX_RHI": "ON"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
@@ -223,7 +224,13 @@
       "description": "The registered tests under Node, the toolchain's emulator; the manual sweeps are built but not registered."
     },
     { "name": "macos-clang", "inherits": "base", "configurePreset": "macos-clang" },
-    { "name": "windows-ninja", "inherits": "base", "configurePreset": "windows-ninja" },
+    {
+      "name": "windows-ninja",
+      "inherits": "base",
+      "configurePreset": "windows-ninja",
+      "description": "Every suite but those that drive a device: windows-rhi-d3d12 runs the one WARP can.",
+      "filter": { "exclude": { "label": "^integration$" } }
+    },
     {
       "name": "windows-clang-cl",
       "inherits": "base",
