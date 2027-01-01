@@ -31,6 +31,10 @@ var<workgroup> pairMost: atomic<u32>;
 var<workgroup> pairPresent: atomic<u32>;
 var<workgroup> pairCapped: atomic<u32>;
 var<workgroup> pairPast: atomic<u32>;
+// The contacts counted so far of each row of PAIR_GROUP bodies of a dispatch,
+// which takes MVFX_RIGID_PART_BODIES at most.
+const COUNT_ROWS: u32 = 16u;
+var<workgroup> pairRows: array<atomic<u32>, COUNT_ROWS>;
 
 // v of invocation 0, the same in every invocation (control flow uniform).
 fn pairUniform(t: u32, v: u32) -> u32 {
@@ -190,14 +194,22 @@ fn pairWanted(a: u32, b: u32, waking: bool) -> bool {
     return !select(both, !either || both, waking);
 }
 
-// a's least candidate from index past on, NONE for none: over the
-// levels from its own, each of the 27 cells about it there, the first
-// sorted entry of that cell's key not below from that passes.
-fn nextCandidate(a: u32, past: u32, grid: PairGrid) -> u32 {
+// The candidates nextCandidate found ahead, in index order, and how many
+// of them it has given.
+const NEAR_BATCH: u32 = 16u;
+var<private> near: array<u32, NEAR_BATCH>;
+var<private> nearCount: u32;
+var<private> nearGiven: u32;
+
+// Finds a's least NEAR_BATCH candidates from index past on: over the levels
+// from its own, each of the 27 cells about it there, the sorted entries of
+// that cell's key not below past, up to one past those held.
+fn findNear(a: u32, past: u32, grid: PairGrid) {
+    nearCount = 0u;
+    nearGiven = 0u;
     let own = blocks[infoAt(a) + 3u];
     let x = loadVector(solidAt(a));
     let entries = powerAbove(grid.live);
-    var best = NONE;
     for (var level = own; level < MOST_LEVELS; level++) {
         if (((grid.present >> level) & 1u) == 0u) {
             continue;
@@ -209,17 +221,38 @@ fn nextCandidate(a: u32, past: u32, grid: PairGrid) -> u32 {
             let key = levelKey(around, level);
             for (var e = sortedFrom(gridAt(), entries, key, past); e < entries; e++) {
                 let b = blocks[gridAt() + 2u * e + 1u];
-                if (blocks[gridAt() + 2u * e] != key || b >= best) {
+                if (blocks[gridAt() + 2u * e] != key ||
+                    (nearCount == NEAR_BATCH && b >= near[NEAR_BATCH - 1u])) {
                     break;
                 }
-                if (isCandidate(a, b, level, around, own)) {
-                    best = b;
-                    break;
+                if (!isCandidate(a, b, level, around, own)) {
+                    continue;
                 }
+                // Into its place, the greatest out where all are held.
+                var k = min(nearCount, NEAR_BATCH - 1u);
+                for (; k > 0u && near[k - 1u] > b; k--) {
+                    near[k] = near[k - 1u];
+                }
+                near[k] = b;
+                nearCount = min(nearCount + 1u, NEAR_BATCH);
             }
         }
     }
-    return best;
+}
+
+// a's least candidate from index past on, NONE for none; asked for a body's
+// in order, from 0 and then from one past the last. Found a batch at a time:
+// where many bodies share a cell and few are within reach, each sweep over
+// it is long.
+fn nextCandidate(a: u32, past: u32, grid: PairGrid) -> u32 {
+    if (past == 0u || (nearGiven == nearCount && nearCount == NEAR_BATCH)) {
+        findNear(a, past, grid);
+    }
+    if (nearGiven == nearCount) {
+        return NONE;
+    }
+    nearGiven += 1u;
+    return near[nearGiven - 1u];
 }
 
 // Two bodies' contacts, the lower against the higher, as the core's
@@ -405,9 +438,33 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
     }
 }
 
+// The contacts a dispatch counted.
+fn pairSum() -> u32 {
+    var sum = 0u;
+    for (var k = 0u; k < COUNT_ROWS; k++) {
+        sum += atomicLoad(&pairRows[k]);
+    }
+    return sum;
+}
+
+// Whether the bodies before those of a row are known to fill the pool: the
+// contacts of the dispatches before (summed where the places come to put the
+// pool's) and those counted so far in the rows before. Rows run at once, so
+// what is known hangs on their timing and is never more than there is. A
+// body past the pool has its place past it then whether it is counted or
+// not, and the result is the same.
+fn isPoolFull(row: u32, room: u32) -> bool {
+    var before = blocks[pairStateAt() + 3u];
+    for (var k = 0u; k < row; k++) {
+        before += atomicLoad(&pairRows[k]);
+    }
+    return before >= room;
+}
+
 // The pairs of the step's bodies, as the core's mvfxFindBodyPairs: each
 // body's candidates' contacts counted, their places in the pool by the
-// bodies' order, then each body's pairs in its candidates' order written
+// bodies' order, then each body's pairs in its candidates' order written;
+// a body known to lie past a full pool counts none
 // (one visit a body each round: lavapipe inlines every call, and the
 // pairs' contacts are the kernel's largest code). A dispatch counts, finds
 // the places and the pool's contacts, or writes (root.phase), or does all
@@ -420,6 +477,9 @@ fn pairFind(t: u32, live: u32, grid: PairGrid) {
     if (t == 0u) {
         _ = atomicExchange(&pairCapped, 0u);
         _ = atomicExchange(&pairPast, 0u);
+    }
+    if (t < COUNT_ROWS) {
+        _ = atomicExchange(&pairRows[t], 0u);
     }
     workgroupBarrier();
     let all = root.phase == FIND_ALL;
@@ -434,9 +494,22 @@ fn pairFind(t: u32, live: u32, grid: PairGrid) {
             }
         } else {
             for (var a = root.first + t; a < min(root.end, live); a += PAIR_GROUP) {
-                if (!isEnded(a)) {
-                    pairVisit(a, grid, part == FIND_WRITE, room);
+                if (isEnded(a)) {
+                    continue;
                 }
+                let row = (a - root.first) / PAIR_GROUP;
+                if (part == FIND_COUNT && isPoolFull(row, room)) {
+                    blocks[infoAt(a) + 7u] = 0u;
+                    continue;
+                }
+                pairVisit(a, grid, part == FIND_WRITE, room);
+                if (part == FIND_COUNT) {
+                    atomicAdd(&pairRows[row], blocks[infoAt(a) + 7u]);
+                }
+            }
+            workgroupBarrier();
+            if (part == FIND_COUNT && !all && t == 0u) {
+                blocks[pairStateAt() + 3u] += pairSum();
             }
         }
         pairWait();
