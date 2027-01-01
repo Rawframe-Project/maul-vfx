@@ -183,7 +183,9 @@ fn twistPatch(b: ptr<function, Solid>, n: vec3<f32>, limit: f32, twisted: ptr<fu
         return;
     }
     *twisted += holding;
-    (*b).q = turnFirst((*b).q, inverseInertiaTimes(*b, -turn / weight * n));
+    let back = inverseInertiaTimes(*b, -turn / weight * n);
+    (*b).q = turnFirst((*b).q, back);
+    (*b).w += turnedFirst(back);
 }
 
 fn unspinPatch(b: ptr<function, Solid>, n: vec3<f32>, limit: f32, spun: ptr<function, f32>) {

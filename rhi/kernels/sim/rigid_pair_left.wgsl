@@ -5,8 +5,10 @@
 // joined in a tree, so that no invocation walks the runs of one body, which
 // may be thousands.
 
-// The words a run moves a body by: its place (its start place by the same)
-// and its orientation and start orientation, or its velocities.
+// The words a run moves a body by: stabilizing, its place (its start place
+// by the same) and its orientation and start orientation; pressing, its
+// place, its orientation and what its contacts turned it by; else its
+// velocities.
 const MOVE_WORDS: u32 = 11u;
 // How a body's entries are joined: its moves summed, a count summed, the
 // least taken.
@@ -69,17 +71,21 @@ fn shareMass(x: u32, b: ptr<function, Solid>) {
 }
 
 // What a run left of body x moved it by, into its entry e.
-fn storeMove(e: u32, x: u32, b: Solid, velocities: bool) {
+fn storeMove(e: u32, x: u32, b: Solid, stage: u32) {
     let was = solidAt(x);
     let at = moveAt(e);
-    if (velocities) {
+    if (stage == 2u) {
         storeVector(at, b.v - loadVector(was + 3u));
         storeVector(at + 3u, b.w - loadVector(was + 6u));
         return;
     }
     storeVector(at, b.x - loadVector(was));
     storeRotation(at + 3u, b.q - loadRotation(was + 12u));
-    storeRotation(at + 7u, b.q0 - loadRotation(was + 16u));
+    if (stage == 0u) {
+        storeRotation(at + 7u, b.q0 - loadRotation(was + 16u));
+    } else {
+        storeVector(at + 7u, b.w - loadVector(was + 6u));
+    }
 }
 
 // Moves each body by the mean of its moves, as the core's MoveByMean.
@@ -99,12 +105,18 @@ fn moveByMeans(t: u32, live: u32, stage: u32) {
         } else {
             let place = loadVector(at) / n;
             b.x += place;
-            b.x0 += select(vec3<f32>(0.0), place, stage == 0u);
             b.q += loadRotation(at + 3u) / n;
-            b.q0 += loadRotation(at + 7u) / n;
             if (left > 1u) {
                 b.q /= sqrt(dot4(b.q, b.q));
-                b.q0 /= sqrt(dot4(b.q0, b.q0));
+            }
+            if (stage == 0u) {
+                b.x0 += place;
+                b.q0 += loadRotation(at + 7u) / n;
+                if (left > 1u) {
+                    b.q0 /= sqrt(dot4(b.q0, b.q0));
+                }
+            } else {
+                b.w += loadVector(at + 7u) / n;
             }
         }
         storeMoved(x, b);

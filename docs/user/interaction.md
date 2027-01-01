@@ -137,16 +137,16 @@ A thin body turns about its length as one of a least thickness does. Its least m
 
 A body's two largest principal moments are held equal when they are within 2^-21 of the larger, and their gap is ramped back to its own between 2^-21 and 2^-20, so the middle moment its turning takes is within about 2^-21 of its largest from its own (the ramp's last rounding adds under half a unit in the last place). A body symmetric about its least axis, such as a needle hull of a round or regular cross-section, has those two moments equal, and binary32 rounds its inertia only to a few units in the last place; a thin body's turning divides their gap by its least moment, so without the hold that rounding would steer its spin about its length, and differently on the CPU path and the GPU part.
 
-**Give bodies that tumble fast 4 substeps or more.** A ball keeps its spin on a floor at any number of substeps. A body of unequal sides gains some while it tumbles against a surface, and less the shorter the substeps. This is how far 200 of them, thrown at about 20 rad/s onto a floor without friction, were from the spin they should have kept after 2 s, at 60 steps a second:
+**A tumbling body keeps its spin at any number of substeps.** A ball keeps all of it on a floor. A body of unequal sides is off by a little while it tumbles against a surface, and less the shorter the substeps. This is how far 200 of them, thrown at about 20 rad/s onto a floor without friction, were from the spin they should have kept after 2 s, at 60 steps a second:
 
 | Substeps | Box of 1 by 0.6 by 0.3 | Capsule 10 times as long as wide |
 |---|---|---|
-| 1 | 8.6 % | 63 % |
-| 2 | 3.8 % | 27 % |
-| 4 | 1.8 % | 13 % |
-| 8 | 0.9 % | 7 % |
+| 1 | 0.7 % | 1.6 % |
+| 2 | 0.2 % | 0.7 % |
+| 4 | 0.1 % | 0.3 % |
+| 8 | under 0.1 % | 0.2 % |
 
-At twice the speed the boxes are off by about twice as much. Friction only takes energy from them: with coefficients of 0.6 and 0.4 none of 1,000 of the capsules gained more than 1 %, and no box more than 0.1 %.
+At twice the speed and at half of it none is off by more than 3 %. Friction only takes energy from them: with coefficients of 0.6 and 0.4 none of 1,000 of the capsules gained more than 1 %, and no box more than 0.1 %.
 
 A body thinner than about 1/40 of its length takes its spin about its length from rounding once it meets something. A contact's turn is taken in the body's frame, so a capsule pushed along a normal through its axis is not turned about it. But friction holds or slides, and twists or not, by thresholds, and the body's small moment about its length turns any small torque into a large spin. One unit in the last place of a contact's lever then decides that spin. The CPU path and the GPU part agree on such bodies only statistically: of 256 capsules and boxes 1e-8 of their length across landing on a floor, 23 to 65 part at their first contacts, against at most one of those 1/4 of their length across.
 

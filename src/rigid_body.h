@@ -8,6 +8,7 @@
 #define MAUL_VFX_SRC_RIGID_BODY_H
 
 #include "instance.h"
+#include "rigid_flow.h"
 #include "rigid_shape.h"
 
 // A body's flags in its emitter's rigidFlags: its collision event written
@@ -214,21 +215,16 @@ typedef enum mvfxContactStage
 int32_t mvfxPassIndex(int32_t first, int32_t end, int32_t step, bool backward);
 
 // A body in contact, moved and turned over a substep of h, before its
-// contacts move it: its place its start's plus its velocity times h, and
-// in the place of its angular velocity, which nothing reads until
-// mvfxCorrectBody, what that holds past its pose's change over h. That is
-// 0 for a body of one moment about every axis. The axis another turns
-// about moves within the substep, so its velocity at the end is not the
-// mean one that its pose's change tells. None for a body whose velocity
-// turns it more than half a turn in the substep: its pose does not tell how
-// far it was.
-void mvfxPredictBody(mvfxBody* b, float h);
+// contacts move it: its place its start's plus its velocity times h. Its
+// spin goes to spin, in its own frame, and its angular velocity holds what
+// its contacts turn it by until mvfxCorrectBody (mvfxBodyPush adds each
+// turn, in the world): its pose could not tell that past half a turn.
+void mvfxPredictBody(mvfxBody* b, float h, float spin[3]);
 
-// A body in contact's velocities, after its contacts moved it: its pose's
-// change over the substep, and what its angular velocity held past it
-// before (mvfxPredictBody). So a body keeps the spin its contacts leave it.
-// A whole turn too much is taken off again.
-void mvfxCorrectBody(mvfxBody* b, float h);
+// A body in contact's velocities, after its contacts moved it: its place's
+// change over the substep, and the spin it had with what the contacts
+// turned it by, its momentum kept while they turned it.
+void mvfxCorrectBody(mvfxBody* b, const mvfxPrincipal* principal, const float spin[3], float h);
 
 // The normal speed restitution takes a contact to, from its speed before.
 float mvfxBounceTarget(const mvfxRigidSolve* s, float speed);

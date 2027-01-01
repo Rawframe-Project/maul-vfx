@@ -4,13 +4,11 @@
 #include "rigid_body.h"
 
 #include "direction.h"
+#include "elementary.h"
 #include "event.h"
 
 #include <math.h>
 #include <string.h>
-
-// Half a turn, in radians.
-#define MVFX_HALF_TURN 3.14159265f
 
 static float Dot(const float a[3], const float b[3])
 {
@@ -177,9 +175,25 @@ float mvfxTurnLimit(const mvfxBody* a, const mvfxBody* b, float load, float radi
            Scale(radius, -least->lengthUnit);
 }
 
+// The arc tangent of t over t, for t's square z from 0 to 1: 1 for no
+// turn, and within 1e-7 of it (a polynomial fitted to the relative error).
+static float ArcTangentOver(float z)
+{
+    static const float c[] = {0.00292068766f, -0.0163679104f, 0.0432118326f,
+                              -0.0755221247f, 0.106660038f,   -0.142110556f,
+                              0.199937731f,   -0.333331525f,  1.0f};
+    float sum = c[0];
+    for (size_t k = 1; k < sizeof(c) / sizeof(c[0]); ++k)
+    {
+        sum = sum * z + c[k];
+    }
+    return sum;
+}
+
 // Turns q by a turn vector to first order (q + [turn, 0] q / 2),
-// normalized.
-static void TurnBy(float q[4], const float turn[3])
+// normalized, and adds to sum, unless it is NULL, what that turned it by:
+// twice the arc tangent of half the vector's length, about its axis.
+static void TurnBy(float q[4], const float turn[3], float* sum)
 {
     const float spin[4] = {turn[0], turn[1], turn[2], 0.0f};
     float dq[4];
@@ -194,6 +208,16 @@ static void TurnBy(float q[4], const float turn[3])
     for (int32_t k = 0; k < 4; ++k)
     {
         q[k] /= length;
+    }
+    if (sum != nullptr)
+    {
+        // As twice the arc tangent of t / (1 + sqrt(1 + t^2)), at most 1.
+        float whole = 1.0f + length;
+        float share = 2.0f * ArcTangentOver(0.25f * Dot(turn, turn) / (whole * whole)) / whole;
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            sum[k] += share * turn[k];
+        }
     }
 }
 
@@ -242,10 +266,10 @@ void mvfxBodyPush(mvfxBody* b, const float q[4], const float on[3], const float 
 {
     float turn[3];
     TurnOf(b, q, on, p, turn);
-    TurnBy(b->q, turn);
+    TurnBy(b->q, turn, both ? nullptr : b->w);
     if (both)
     {
-        TurnBy(b->q0, turn);
+        TurnBy(b->q0, turn, nullptr);
     }
     for (int32_t k = 0; k < 3; ++k)
     {
@@ -597,12 +621,12 @@ void mvfxTwistPatch(const mvfxRigidSolve* s, mvfxBody* a, mvfxBody* b, const flo
     float back[3];
     float l[3] = {-turn / weight * n[0], -turn / weight * n[1], -turn / weight * n[2]};
     TurningTimes(a, turning, l, back);
-    TurnBy(a->q, back);
+    TurnBy(a->q, back, a->w);
     if (b != nullptr)
     {
         const float m[3] = {-l[0], -l[1], -l[2]};
         TurningTimes(b, turning, m, back);
-        TurnBy(b->q, back);
+        TurnBy(b->q, back, b->w);
     }
 }
 
@@ -641,75 +665,107 @@ int32_t mvfxPassIndex(int32_t first, int32_t end, int32_t step, bool backward)
     return backward ? end - 1 - (step - first) : step;
 }
 
-// The arc tangent of t over t, for t's square z from 0 to 1: 1 for no
-// turn, and within 1e-7 of it (a polynomial fitted to the relative error).
-static float ArcTangentOver(float z)
+// What v changes by turned by unit rotation q, or by its inverse.
+static void TurnChange(const float q[4], const float v[3], bool back, float out[3])
 {
-    static const float c[] = {0.00292068766f, -0.0163679104f, 0.0432118326f,
-                              -0.0755221247f, 0.106660038f,   -0.142110556f,
-                              0.199937731f,   -0.333331525f,  1.0f};
-    float sum = c[0];
-    for (size_t k = 1; k < sizeof(c) / sizeof(c[0]); ++k)
-    {
-        sum = sum * z + c[k];
-    }
-    return sum;
-}
-
-// The constant angular velocity that turns a body from its start
-// orientation to its orientation over h, the shorter way: the turn's angle
-// a times its axis, over h. The turn's quaternion is the axis times
-// sin(a / 2), and cos(a / 2), and a is 4 atan(sin(a / 2) / (1 + cos(a / 2))).
-// Twice the sine for the angle would lose (w h)^2 / 24 of a body's spin in
-// each substep it touches something.
-static void TurnRate(const mvfxBody* b, float h, float out[3])
-{
-    const float inverse[4] = {-b->q0[0], -b->q0[1], -b->q0[2], b->q0[3]};
-    float dq[4];
-    mvfxMultiplyRotations(b->q, inverse, dq);
-    float whole = 1.0f + fabsf(dq[3]);
-    float share = 4.0f * ArcTangentOver(Dot(dq, dq) / (whole * whole)) / (whole * h);
+    float once[3];
+    float twice[3];
+    Cross(q, v, once);
+    Cross(q, once, twice);
+    float w = back ? -q[3] : q[3];
     for (int32_t k = 0; k < 3; ++k)
     {
-        out[k] = (dq[3] < 0.0f ? -share : share) * dq[k];
+        out[k] = 2.0f * (w * once[k] + twice[k]);
     }
 }
 
-void mvfxPredictBody(mvfxBody* b, float h)
+// v turned by unit rotation q, or by its inverse.
+static void Turn(const float q[4], const float v[3], bool back, float out[3])
 {
-    float rate[3];
-    TurnRate(b, h, rate);
-    bool tells = Dot(b->w, b->w) * h * h <= MVFX_HALF_TURN * MVFX_HALF_TURN;
+    float change[3];
+    TurnChange(q, v, back, change);
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        out[k] = v[k] + change[k];
+    }
+}
+
+void mvfxPredictBody(mvfxBody* b, float h, float spin[3])
+{
+    Turn(b->q, b->w, true, spin);
     for (int32_t k = 0; k < 3; ++k)
     {
         b->x[k] = b->x0[k] + b->v[k] * h;
-        b->w[k] = tells ? b->w[k] - rate[k] : 0.0f;
+        b->w[k] = 0.0f;
     }
 }
 
-void mvfxCorrectBody(mvfxBody* b, float h)
+// What a body's spin in its principal frame changes by as its contacts
+// turn it (turn, unit) and push it along push, its momentum kept: the new
+// pose shares the momentum out among the axes otherwise. But no push
+// through a thin body's length turns it about that, and what the turn puts
+// there its small moment would make a large spin. So that axis, the last,
+// keeps its own, by as much as its moment is less than the next one's, and
+// the others take its part across the push: the torque of a contact is
+// across its push, and the momentum along it stays.
+static void ShareMomentum(const float moments[3], const float turn[4], const float push[3],
+                          float spin[3])
 {
-    float rate[3];
-    TurnRate(b, h, rate);
+    const float momentum[3] = {moments[0] * spin[0], moments[1] * spin[1], moments[2] * spin[2]};
+    float change[3];
+    TurnChange(turn, momentum, true, change);
+    float kept = (1.0f - moments[2] / moments[1]) * change[2];
+    float length = Dot(push, push);
+    float along = length > 0.0f ? push[2] / length : 0.0f;
+    // Nearly along the push the axis leaves the others little room.
+    float share = kept / fmaxf(1.0f - along * push[2], 0.1f);
+    spin[0] += (change[0] + share * along * push[0]) / moments[0];
+    spin[1] += (change[1] + share * along * push[1]) / moments[1];
+    spin[2] += (change[2] - kept) / moments[2];
+}
+
+void mvfxCorrectBody(mvfxBody* b, const mvfxPrincipal* principal, const float spin[3], float h)
+{
+    float turned[3];
+    float push[3];
+    Turn(b->q, b->w, true, turned);
     for (int32_t k = 0; k < 3; ++k)
     {
-        b->v[k] = (b->x[k] - b->x0[k]) / h;
-        b->w[k] += rate[k];
+        float moved = b->x[k] - b->x0[k];
+        push[k] = moved - b->v[k] * h;
+        b->v[k] = moved / h;
+        b->w[k] = spin[k] + turned[k] / h;
     }
-    // A pose tells a turn but for whole ones. Turned past half a turn, by
-    // its rotation speed over life or an axis that moves, a body was held to
-    // have turned the other way; pushed back under it by its contacts, it
-    // has a whole turn too much.
-    float length = sqrtf(Dot(rate, rate));
-    float along = Dot(b->w, rate);
-    if (fabsf(along) * h > 4.0f / 3.0f * MVFX_HALF_TURN * length)
+    // The contacts' turn as a unit rotation, and all in the principal frame.
+    float angle = sqrtf(Dot(turned, turned));
+    float sine = 0.0f;
+    float turn[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    mvfxSinCos(0.5f * angle, &sine, &turn[3]);
+    for (int32_t k = 0; k < 3 && angle > 0.0f; ++k)
     {
-        float whole = copysignf(2.0f * MVFX_HALF_TURN / (h * length), along);
-        for (int32_t k = 0; k < 3; ++k)
-        {
-            b->w[k] -= whole * rate[k];
-        }
+        turn[k] = turned[k] * (sine / angle);
     }
+    float own[3];
+    if (principal->moments[2] == principal->moments[0])
+    {
+        // Of one moment about every axis, or none: its spin stays as the
+        // world has it.
+        Turn(turn, b->w, true, own);
+    }
+    else
+    {
+        float pushed[3];
+        float about[4] = {0.0f, 0.0f, 0.0f, turn[3]};
+        float held[3];
+        InLength(b, push, push);
+        Turn(b->q, push, true, pushed);
+        Turn(principal->rotation, pushed, true, push);
+        Turn(principal->rotation, turn, true, about);
+        Turn(principal->rotation, b->w, true, held);
+        ShareMomentum(principal->moments, about, push, held);
+        Turn(principal->rotation, held, false, own);
+    }
+    Turn(b->q, own, false, b->w);
 }
 
 float mvfxBounceTarget(const mvfxRigidSolve* s, float speed)

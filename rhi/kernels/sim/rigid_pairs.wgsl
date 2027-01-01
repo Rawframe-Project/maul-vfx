@@ -16,7 +16,7 @@ const PAIR_GROUP: u32 = 256u;
 const FATE_WORDS: u32 = 16u;
 // A touched body's solve (Solid) and its contacts with the world: their
 // count, then each contact's words.
-const SOLID_WORDS: u32 = 28u;
+const SOLID_WORDS: u32 = 31u;
 const WORLD_CONTACT_WORDS: u32 = 18u;
 const WORLD_WORDS: u32 = 1u + MOST_CONTACTS * WORLD_CONTACT_WORDS;
 
@@ -105,8 +105,8 @@ fn storeMoved(i: u32, b: Solid) {
     storeRotation(at + 16u, b.q0);
 }
 
-// Body i's solve, its units' exponents in its last word, the mass's in
-// the low 16 bits and the length's in the high 16.
+// Body i's solve, its units' exponents in a word, the mass's in the low
+// 16 bits and the length's in the high 16, its spin last.
 fn storeSolid(i: u32, solid: Solid) {
     var b = solid;
     let at = solidAt(i);
@@ -116,6 +116,7 @@ fn storeSolid(i: u32, solid: Solid) {
         blocks[at + 21u + k] = bitcast<u32>(b.inverse[k]);
     }
     blocks[at + 27u] = (bitcast<u32>(b.massUnit) & 0xFFFFu) | (bitcast<u32>(b.lengthUnit) << 16u);
+    storeVector(at + 28u, b.spin);
 }
 
 fn loadSolid(i: u32) -> Solid {
@@ -133,6 +134,7 @@ fn loadSolid(i: u32) -> Solid {
     }
     let units = bitcast<i32>(blocks[at + 27u]);
     b.massUnit = (units << 16u) >> 16u;
+    b.spin = loadVector(at + 28u);
     b.lengthUnit = units >> 16u;
     return b;
 }
@@ -239,7 +241,8 @@ fn pairPrepare(i: u32, b: Body, x0: vec3<f32>, q0: vec4<f32>, hulls: bool,
         mass.inverse = array<f32, 6>();
     }
     let body = Solid(m.place, m.velocity, m.turning.angular, x0, m.turning.orientation, q0,
-                     mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit);
+                     mass.inverseMass, mass.inverse, mass.massUnit, mass.lengthUnit,
+                     vec3<f32>(0.0));
     speedsOf(body);
     storeSolid(i, body);
     storeWorld(i);
@@ -272,7 +275,7 @@ fn pairWorldPass(i: u32, stage: u32, round: u32, h: f32, still: f32) {
     if (stage == 3u) {
         if (isTouched(i)) {
             var body = loadSolid(i);
-            correctBody(&body, h);
+            correctBody(&body, principalOf(rigidMass(rigidSizeOf(loadBody(i)))), h);
             storeSolid(i, body);
         }
         return;
