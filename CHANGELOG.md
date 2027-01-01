@@ -6,6 +6,39 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.29.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.1...v0.29.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **collide:** rigid bodies that spin while they touch something keep their spin, so effects with them give other results than before: take their recorded states and hashes anew, and look again at friction or drag that was set to make up for the lost spin.
+* **collide:** `mvfxEmitterStats` has the new field `rigidPoolFullBodyCount` and `MVFX_GPU_STATISTICS_WORDS` is 57, so compile against this release again. `rigidContactsDropped`, `rigidCandidateCappedBodyCount` and `rigidSearchStopCount` count less where a pool overflows, and effects whose pool overflows give other results than before: take their recorded states and hashes anew.
+* **collide:** capsules that meet a box collider move otherwise than before: they are met in the middle of the stretch of their core that lies within a small share (1e-4) of its deepest point, where rounding picked a point near that. Take recorded states and hashes of such effects anew, and take the same version on every machine that steps an effect for the same result.
+* **effect:** effect files have format 11. Files written by an earlier release are refused with `mvfx_errorVersion`, so write every effect file again with this release, and put the library's version into the key of any cache of them. A JSON form says `"format": 13`. `mvfxCoverCoupling` has a new field `readOnly` between `covers` and `opacity`: an initializer that names no fields has to be adapted, and a program compiled against an earlier release compiled again.
+
+### Added
+
+* **collide:** work out a capsule's deepest point against a box ([#516](https://github.com/Rawframe-Project/maul-vfx/issues/516)) ([55a4d9a](https://github.com/Rawframe-Project/maul-vfx/commit/55a4d9a7b5838f4aad639542f4f0dee16fee2f98)), refs [#429](https://github.com/Rawframe-Project/maul-vfx/issues/429)
+* **effect:** let an emitter only read some of its covers ([#513](https://github.com/Rawframe-Project/maul-vfx/issues/513)) ([f016c25](https://github.com/Rawframe-Project/maul-vfx/commit/f016c25c011218c435866628cdb4640832d5268b)), refs [#504](https://github.com/Rawframe-Project/maul-vfx/issues/504)
+
+
+### Fixed
+
+* **bench:** build the GPU benchmark with clang-cl again ([#529](https://github.com/Rawframe-Project/maul-vfx/issues/529)) ([cc61f4f](https://github.com/Rawframe-Project/maul-vfx/commit/cc61f4f9818ed1210e71cb816821601a9138b826))
+* **bench:** leave out a case a card cannot hold ([#524](https://github.com/Rawframe-Project/maul-vfx/issues/524)) ([79bc8a0](https://github.com/Rawframe-Project/maul-vfx/commit/79bc8a08c6298a32a62e16c332d8f423858fbbb2))
+* **collide:** keep the spin of a body that touches something ([#534](https://github.com/Rawframe-Project/maul-vfx/issues/534)) ([f09ada8](https://github.com/Rawframe-Project/maul-vfx/commit/f09ada8a51e8138dbabaad467c62ba4950cd9611))
+* **kernels:** turn a needle by the gap of its moments ([#531](https://github.com/Rawframe-Project/maul-vfx/issues/531)) ([98202f4](https://github.com/Rawframe-Project/maul-vfx/commit/98202f4e98f28697144a6031f7abb4fb583ed716))
+
+
+### Changed
+
+* **collide:** look for no pairs once their pool is full ([#527](https://github.com/Rawframe-Project/maul-vfx/issues/527)) ([7d8d845](https://github.com/Rawframe-Project/maul-vfx/commit/7d8d8458ffbf9b5d90377432f82e811dcd20a7bb))
+* **collide:** wake a long row of sleepers at once ([#519](https://github.com/Rawframe-Project/maul-vfx/issues/519)) ([f56bb12](https://github.com/Rawframe-Project/maul-vfx/commit/f56bb12f9592206d9f5c01c14a37f2763cdf65da)), refs [#518](https://github.com/Rawframe-Project/maul-vfx/issues/518)
+* **output:** write a sprite's records a value at a time ([#526](https://github.com/Rawframe-Project/maul-vfx/issues/526)) ([ad4a9c8](https://github.com/Rawframe-Project/maul-vfx/commit/ad4a9c8daf20bb62d5b49cbdd8732236de75f0b4)), refs [#356](https://github.com/Rawframe-Project/maul-vfx/issues/356) [#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)
+* **ribbon:** write a ribbon's points in runs and walk it once ([#522](https://github.com/Rawframe-Project/maul-vfx/issues/522)) ([89ca586](https://github.com/Rawframe-Project/maul-vfx/commit/89ca586c4101c9e68ca041b3910e18cfdd6ac815)), refs [#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)
+* **step:** move slow and far particles with less work ([#525](https://github.com/Rawframe-Project/maul-vfx/issues/525)) ([2e10bf9](https://github.com/Rawframe-Project/maul-vfx/commit/2e10bf919e5825cf5fc03fd989bff5ab57de7028)), refs [#364](https://github.com/Rawframe-Project/maul-vfx/issues/364) [#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)
+* **step:** work out a long life's end instead of counting ticks ([#520](https://github.com/Rawframe-Project/maul-vfx/issues/520)) ([d0e0f6e](https://github.com/Rawframe-Project/maul-vfx/commit/d0e0f6e7b37a7fea88ce91a66803804dbaa1ac44))
+
 ## [0.28.1](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.0...v0.28.1) (2026-12-31)
 
 **Cloth and rigid bodies start sooner on a GPU that has not compiled their
