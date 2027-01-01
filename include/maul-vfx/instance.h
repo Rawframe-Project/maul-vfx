@@ -724,6 +724,10 @@ extern "C"
         // Rigid particles with more bodies within reach to meet than
         // MVFX_MAX_BODY_CANDIDATES, once a substep each.
         uint64_t rigidCandidateCappedBodyCount;
+        // Rigid particles that looked for no other to meet, since those
+        // before them had filled the pool of contacts, once a substep each:
+        // mvfxRigidDef.maxBodyContacts is too small for the pile.
+        uint64_t rigidPoolFullBodyCount;
     } mvfxEmitterStats;
 
     /// Reads what an emitter of an instance has done.

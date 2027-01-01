@@ -299,6 +299,7 @@ typedef struct mvfxEmitterState
     uint64_t rigidContactsDropped;
     uint64_t rigidSearchStopCount;
     uint64_t rigidCandidateCappedBodyCount;
+    uint64_t rigidPoolFullBodyCount;
     // Its liquid's room.
     mvfxLiquidRoom liquid;
     // The id of its current ribbon by the counter: breaks advance it.

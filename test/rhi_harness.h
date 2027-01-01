@@ -219,6 +219,8 @@ typedef struct Run
     // with more candidates than MVFX_MAX_BODY_CANDIDATES the first emitter
     // must have counted over the run (none needed for 0).
     int32_t leastCandidatesCapped;
+    // And the bodies past a full pool of contacts, alike.
+    int32_t leastPoolFull;
     // For an emitter of rigid hulls, the hulls born past
     // MVFX_MAX_HULL_REACH the first emitter must have killed over the run
     // (none may be for 0), each step's count the CPU path's.

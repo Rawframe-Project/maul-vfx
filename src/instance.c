@@ -720,6 +720,7 @@ static void ResetEmitter(mvfxInstance* instance, int32_t e)
     state->rigidContactsDropped = 0;
     state->rigidSearchStopCount = 0;
     state->rigidCandidateCappedBodyCount = 0;
+    state->rigidPoolFullBodyCount = 0;
     state->hasBounds = false;
     state->ribbonCounter = 0;
     state->beamStrike = instance->effect->emitters[e].delay;
@@ -854,6 +855,8 @@ static uint64_t HashCounts(const mvfxEmitterState* state, uint64_t hash)
         mvfxHash64(hash, &state->rigidSearchStopCount, (int64_t)sizeof state->rigidSearchStopCount);
     hash = mvfxHash64(hash, &state->rigidCandidateCappedBodyCount,
                       (int64_t)sizeof state->rigidCandidateCappedBodyCount);
+    hash = mvfxHash64(hash, &state->rigidPoolFullBodyCount,
+                      (int64_t)sizeof state->rigidPoolFullBodyCount);
     return hash;
 }
 

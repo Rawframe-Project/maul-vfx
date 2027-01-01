@@ -88,8 +88,9 @@ fn turnAt(x: u32) -> u32 {
 
 // A round over the runs without a colour: a run takes the least colour
 // free at both its bodies once it is the first left at both, and none once
-// one of its bodies has given all it has. A body so gives one colour a
-// round, and what a round costs does not grow with the runs of one body.
+// one of its bodies has given all it has, nor for a body with itself
+// (pairVisit), which would move the colours of its others. A body so gives
+// one colour a round, and what a round costs does not grow with the runs of one body.
 fn colourRound(t: u32, live: u32, runs: u32) {
     for (var r = t; r < runs; r += PAIR_GROUP) {
         var next = NONE;
@@ -98,7 +99,7 @@ fn colourRound(t: u32, live: u32, runs: u32) {
             let a = turnAt(blocks[head]);
             let b = turnAt(blocks[head + 1u]);
             let taken = blocks[a] | blocks[b];
-            if (blocks[a] == NONE || blocks[b] == NONE) {
+            if (a == b || blocks[a] == NONE || blocks[b] == NONE) {
                 next = PAIR_COLOURS;
             } else if (blocks[bodyRunsAt() + 2u * blocks[a + 1u] + 1u] == blocks[runPriorityAt(r)] &&
                        blocks[bodyRunsAt() + 2u * blocks[b + 1u] + 1u] ==

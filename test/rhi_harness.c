@@ -2592,6 +2592,9 @@ static uint32_t s_rigidCapped;
 // the run's last step.
 static uint32_t s_candidatesCapped;
 
+// The bodies past a full pool, counted by the GPU, at the run's last step.
+static uint32_t s_poolFull;
+
 // Whether an emitter's rigid contacts dropped past the most, its searches
 // stopped at their cap and its bodies with more candidates than the most,
 // counted by the GPU, are the CPU path's within a hundredth of them (at
@@ -2623,8 +2626,15 @@ static bool SameRigidCapped(int32_t e)
                                    : stats.rigidCandidateCappedBodyCount - candidates;
     uint64_t candidatesSlack = stats.rigidCandidateCappedBodyCount / 100u;
     same = same && candidatesApart <= (candidatesSlack > 1u ? candidatesSlack : 1u);
+    uint32_t past = s_record[MVFX_GPU_RIGID_POOL_FULL_BODY_COUNT];
+    uint64_t pastApart = past > stats.rigidPoolFullBodyCount ? past - stats.rigidPoolFullBodyCount
+                                                             : stats.rigidPoolFullBodyCount - past;
+    uint64_t pastSlack = stats.rigidPoolFullBodyCount / 100u;
+    same = same && pastApart <= (pastSlack > 1u ? pastSlack : 1u);
     if (!same)
     {
+        printf("rigid bodies past a full pool: GPU %u, CPU %llu\n", past,
+               (unsigned long long)stats.rigidPoolFullBodyCount);
         printf("rigid contacts capped: GPU %u, the CPU path's %llu; searches GPU %u, CPU %llu; "
                "candidates capped GPU %u, CPU %llu\n",
                capped, (unsigned long long)stats.rigidContactsDropped, searches,
@@ -2633,6 +2643,7 @@ static bool SameRigidCapped(int32_t e)
     }
     s_rigidCapped = capped > s_rigidCapped ? capped : s_rigidCapped;
     s_candidatesCapped = candidates > s_candidatesCapped ? candidates : s_candidatesCapped;
+    s_poolFull = past > s_poolFull ? past : s_poolFull;
     return same;
 }
 
@@ -2777,7 +2788,7 @@ static bool SameSkipped(const mvfxEmitterDef* def, int32_t e)
         bool skipped;
         uint32_t word;
         uint64_t cpu;
-    } counts[17] = {
+    } counts[18] = {
         {def->events == 0, MVFX_GPU_EVENTS_WRITTEN, 0},
         {def->events == 0, MVFX_GPU_EVENTS_WRITTEN + 1, 0},
         {!def->eventSpawn.enable, MVFX_GPU_EVENT_SERIALS, 0},
@@ -2798,9 +2809,11 @@ static bool SameSkipped(const mvfxEmitterDef* def, int32_t e)
         {!rigid, MVFX_GPU_RIGID_SEARCH_STOP_COUNT, stats.rigidSearchStopCount},
         {!rigid || def->rigid.maxBodyContacts == 0, MVFX_GPU_RIGID_CANDIDATE_CAPPED_BODY_COUNT,
          stats.rigidCandidateCappedBodyCount},
+        {!rigid || def->rigid.maxBodyContacts == 0, MVFX_GPU_RIGID_POOL_FULL_BODY_COUNT,
+         stats.rigidPoolFullBodyCount},
         {!def->rigid.enable || def->rigid.shape != mvfx_rigidHull, MVFX_GPU_VALUE_KILL_COUNT, 0}};
     bool same = true;
-    for (int32_t c = 0; c < 17; ++c)
+    for (int32_t c = 0; c < 18; ++c)
     {
         if (counts[c].skipped && s_record[counts[c].word] != counts[c].cpu)
         {
@@ -3043,6 +3056,7 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
     s_rigidCapped = 0;
     s_hugeKilled = 0;
     s_candidatesCapped = 0;
+    s_poolFull = 0;
     s_mostAsleep = 0;
     s_woken = 0;
     memset(s_wasAsleep, 0, sizeof s_wasAsleep);
@@ -3344,6 +3358,9 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
                run->leastCandidatesCapped);
         CHECK(s_candidatesCapped >= (uint32_t)run->leastCandidatesCapped,
               "rigid candidates capped");
+        printf("  rigid bodies past a full pool: %u (at least %d)\n", s_poolFull,
+               run->leastPoolFull);
+        CHECK(s_poolFull >= (uint32_t)run->leastPoolFull, "rigid bodies past a full pool");
     }
     if (run->emitters[0].rigid.enable && run->emitters[0].rigid.shape == mvfx_rigidHull)
     {

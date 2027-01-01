@@ -21,12 +21,16 @@ const PAIR_GRID_SALT: u32 = 0x4E474244u;
 // the bodies with more (MVFX_GPU_RIGID_CANDIDATE_CAPPED_BODY_COUNT).
 const MOST_CANDIDATES: u32 = 64u;
 const STATISTICS_RIGID_CANDIDATES: u32 = 54u;
+// The word counting the bodies past a full pool
+// (MVFX_GPU_RIGID_POOL_FULL_BODY_COUNT).
+const STATISTICS_RIGID_POOL_FULL: u32 = 56u;
 
 var<workgroup> pairHeld: u32;
 var<workgroup> pairLeast: atomic<u32>;
 var<workgroup> pairMost: atomic<u32>;
 var<workgroup> pairPresent: atomic<u32>;
 var<workgroup> pairCapped: atomic<u32>;
+var<workgroup> pairPast: atomic<u32>;
 
 // v of invocation 0, the same in every invocation (control flow uniform).
 fn pairUniform(t: u32, v: u32) -> u32 {
@@ -322,13 +326,18 @@ fn pairLevels(t: u32, live: u32) -> PairGrid {
 // Body a's pairs, as the core's PairsOf, with its first MOST_CANDIDATES
 // candidates that are wanted: counting, their contacts summed into its
 // info; else written from its place in the pool, those past the room
-// dropped and counted against it, both bodies of a pair with contacts
-// touched, and a counted when it had more candidates. It writes to as many
-// places as it counted and no more: a driver that finds another contact
-// the second time must not write into the next body's, and a place left
-// over takes a contact of a with itself, which pushes nothing.
+// dropped and counted against it, both bodies of a contact the pool keeps
+// touched, and a counted when it had more candidates. Once the bodies
+// before it filled the pool it writes nothing and is counted. It writes to
+// as many places as it counted and no more: a driver that finds another
+// contact the second time must not write into the next body's, and a place
+// left over takes a contact of a with itself, which pushes nothing.
 fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
     var at = blocks[infoAt(a) + 8u];
+    if (writing && at >= room) {
+        atomicAdd(&pairPast, 1u);
+        return;
+    }
     let end = min(at + blocks[infoAt(a) + 7u], room);
     var count = 0u;
     var fate = loadFate(a);
@@ -357,7 +366,7 @@ fn pairVisit(a: u32, grid: PairGrid, writing: bool, room: u32) {
         }
         fate.capped += touching.capped;
         fate.searches += touching.searches;
-        if (touching.count > 0u) {
+        if (touching.count > 0u && at < end) {
             blocks[infoAt(low) + 9u] = 1u;
             blocks[infoAt(high) + 9u] = 1u;
         }
@@ -410,6 +419,7 @@ fn pairFind(t: u32, live: u32, grid: PairGrid) {
     let room = bodyContacts() * grid.count;
     if (t == 0u) {
         _ = atomicExchange(&pairCapped, 0u);
+        _ = atomicExchange(&pairPast, 0u);
     }
     workgroupBarrier();
     let all = root.phase == FIND_ALL;
@@ -433,5 +443,6 @@ fn pairFind(t: u32, live: u32, grid: PairGrid) {
     }
     if (t == 0u) {
         counts[STATISTICS_RIGID_CANDIDATES] += atomicLoad(&pairCapped);
+        counts[STATISTICS_RIGID_POOL_FULL] += atomicLoad(&pairPast);
     }
 }

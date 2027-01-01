@@ -300,6 +300,7 @@ static MVFX_NOINLINE mvfxResult mvfxInstance_GetEmitterStatsWork(mvfxContext* co
         .rigidContactsDropped = state->rigidContactsDropped,
         .rigidSearchStopCount = state->rigidSearchStopCount,
         .rigidCandidateCappedBodyCount = state->rigidCandidateCappedBodyCount,
+        .rigidPoolFullBodyCount = state->rigidPoolFullBodyCount,
     };
     return mvfx_success;
 }
