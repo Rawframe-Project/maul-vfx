@@ -7,7 +7,7 @@ Every fallible call says why it failed:
 | Result | Meaning |
 |---|---|
 | `mvfx_errorInvalid` | An argument the call can never take: a null pointer, NaN or an infinity, a value out of a range its documentation gives with no named constant, a def not made by its default function. It also counts one misuse on the context. A def an effect file holds that the library refuses, for what it asks of the program's assets, counts none: a file is untrusted data. |
-| `mvfx_errorCapacity` | Room is too small: a buffer the program gave (the call reports the size it needs), a table of the context's def (too many effects, instances, layouts, grids or meshes at once), or the allocator. |
+| `mvfx_errorCapacity` | Room is too small: a buffer the program gave (the call reports the size it needs), a table of the context's def (too many effects, instances, layouts, grids or meshes at once), or the allocator. From the GPU part also a full budget of the device, or memory of the card or the PC that ran out ([when a pipeline fails](gpu.md)). |
 | `mvfx_errorStale` | An id whose object was destroyed. |
 | `mvfx_errorUnsupported` | The object was made without what the call needs: a planned instance's fields, which its simulation holds; a plan of an instance that is not planned; an effect the GPU part does not run yet. |
 | `mvfx_errorPlatform` | A driver refused: the GPU part's device would not make a kernel's shader or pipeline, or a simulation's buffer, for a reason Maul RHI shares no other status for. |
