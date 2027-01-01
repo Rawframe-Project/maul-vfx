@@ -739,7 +739,7 @@ extern "C"
     // boxes 1/40 of their length across landing on a floor by more than
     // 1e-3, and at most 7 of those 1/4 across. The CPU path and the GPU part
     // agree on such bodies only statistically: of 256 capsules and boxes
-    // 1e-8 of their length across landing on a floor, 23 to 102 part at
+    // 1e-8 of their length across landing on a floor, 23 to 65 part at
     // their first contacts, against none or one 1/4 across.
     typedef struct mvfxRigidDef
     {

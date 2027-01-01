@@ -1236,18 +1236,16 @@ static void TestFloorNeedles(Gpu* gpu, mvfxGpu* kernels)
     // across: lying along X and rolling about it as they fall, or dropped
     // upright turning slowly. They agree step by step until they land.
     // There a needle takes its spin about its length from rounding
-    // (mvfxRigidDef), and up to 102 of 256 go apart (87 and 102 capsules,
-    // 23 and 89 boxes, measured on lavapipe; 185 to 256 with the contacts'
-    // turns taken in the world, and boxes 4e-9 across rolling then parted
-    // away from the floor too); 0.1 across, none or one does. Each bound is
-    // half again the count measured, at least 4, but for those 4e-9 across
-    // that every last place parts, all but the capsules rolling: a quarter
-    // more than the most over 33 runs shaken as the five floors' (135
-    // capsules and 139 boxes upright, 39 boxes rolling).
+    // (mvfxRigidDef), and 50 and 65 of 256 capsules and 23 and 48 boxes go
+    // apart, measured on lavapipe (185 to 256 with the contacts' turns taken
+    // in the world); 0.1 across, none or one does. There each bound is 4.
+    // Those 4e-9 across every last place parts, so theirs is a quarter more
+    // than the most over 33 runs shaken as the five floors': 75 and 108
+    // capsules, 39 and 105 boxes.
     static const mvfxCollider floor = {
         .kind = mvfx_colliderPlane, .center = {0, -0.7f, 0}, .normal = {0, 1, 0}};
     static const float across[2] = {0.1f, 4e-9f};
-    static const int32_t most[2][2][2] = {{{4, 4}, {131, 170}}, {{4, 4}, {49, 174}}};
+    static const int32_t most[2][2][2] = {{{4, 4}, {94, 135}}, {{4, 4}, {49, 132}}};
     for (int32_t shape = 1; shape < 3; ++shape)
     {
         for (int32_t w = 0; w < 2; ++w)
