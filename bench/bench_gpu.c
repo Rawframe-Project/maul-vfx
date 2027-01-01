@@ -29,6 +29,10 @@
 // the allowance and by the walk. A software adapter's figures say what
 // the GPU's work costs against itself, not what a GPU takes.
 
+// getenv and fopen (rhi_driver.h) are standard C; MSVC's runtime deprecates
+// them for its own.
+#define _CRT_SECURE_NO_WARNINGS
+
 #include "bench_clock.h"
 #include "rhi_driver.h"
 
