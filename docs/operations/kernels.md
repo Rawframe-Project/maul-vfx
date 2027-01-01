@@ -67,7 +67,7 @@ The Vulkan drivers of NVIDIA and AMD run a kernel's function calls as calls, whe
 
 ## Loops a compiler writes out
 
-A driver's compiler may write a loop whose count it knows out, once a turn, with all the loop calls and the known loops in it. On an integrated Radeon with Direct3D 12 (driver 32.0.11024.2) `eventWrite`, four births in a loop of four, ran out of 8 GB, and a dozen other kernels took 3 to 6 GB and up to a minute ([#416](https://github.com/Rawframe-Project/maul-vfx/issues/416)). With the counts hidden none takes more than 2.4 GB.
+A driver's compiler may write a loop whose count it knows out, once a turn, with all the loop calls and the known loops in it. On an integrated Radeon with Direct3D 12 (driver 32.0.11024.2) `eventWrite`, four births in a loop of four, ran out of 8 GB, and a dozen other kernels took 3 to 6 GB and up to a minute ([#416](https://github.com/Rawframe-Project/maul-vfx/issues/416)). With the counts hidden none took more than 2.4 GB (31 December 2026).
 
 - **A loop with much in it takes its count from `turns(count)`,** which adds a word of the constant buffer that is always 0, in a `let` before the loop (its bound stays still, see above). The turns are the same.
 - **`tools/check_kernel_loops.py` refuses one that does not:** it counts the statements each loop of up to 16 turns comes to written out, and `--list` shows the largest. One that may stay as it is says why on the line before it (`// written out: <why>`).

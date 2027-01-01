@@ -53,7 +53,9 @@ struct Gas {
     levels: array<Level, 10>,
     substeps: array<Substep, 8>,
     sources: array<Source, 8>,
-    // Its forces (mvfxForceWords): their count, unused; each force, each
+    // Its forces (mvfxForceWords): their count, two words unused, one that
+    // is always 0: turns in gas.wgsl adds it to loops' counts to hide them,
+    // so any other value runs those loops past their ends; each force, each
     // one's field.
     forceHead: vec4<u32>,
     forces: array<Force, 8>,

@@ -148,7 +148,8 @@ struct Step {
     toRotation: vec4<f32>,
     instanceVelocity: vec4<f32>,
     // the forces' count, whether any kills, the drag every particle has
-    // (binary32 bits), unused
+    // (binary32 bits); always 0: turns adds it to loops' counts to hide
+    // them, so any other value runs those loops past their ends
     forceHead: vec4<u32>,
     forces: array<Force, 8>,
     fields: array<Field, 8>,
