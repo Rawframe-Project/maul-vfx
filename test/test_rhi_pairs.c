@@ -320,15 +320,19 @@ static void TestUnits(Gpu* gpu, mvfxGpu* kernels)
     // Bodies meeting each other with the whole scene's lengths (sizes,
     // places, speeds, gravity) times 2^-40 at density 1e-30: a pair's
     // masses, in the particles' units, passed binary32's range; in the
-    // lighter body's units they are the scene at 1's, on both paths.
-    static const mvfxCollider floor = {
-        .kind = mvfx_colliderPlane, .center = {0, -0.7f * 0x1p-40f, 0}, .normal = {0, 1, 0.2f}};
+    // lighter body's units they are the scene at 1's, on both paths. The
+    // spheres' floor is at 0.72, where none part: at 0.7 one contact was a
+    // last place from its threshold, and 12 to 15 of them parted or none,
+    // by the way the places were shaken.
+    static const mvfxCollider floors[2] = {
+        {.kind = mvfx_colliderPlane, .center = {0, -0.72f * 0x1p-40f, 0}, .normal = {0, 1, 0.2f}},
+        {.kind = mvfx_colliderPlane, .center = {0, -0.7f * 0x1p-40f, 0}, .normal = {0, 1, 0.2f}}};
     static const char* const names[3] = {"spheres meeting each other at 2^-40",
                                          "capsules meeting each other at 2^-40",
                                          "boxes meeting each other at 2^-40"};
     for (int32_t shape = 0; shape < 3; ++shape)
     {
-        mvfxEmitterDef emitter = Thrown((mvfxRigidShape)shape, &floor, 8);
+        mvfxEmitterDef emitter = Thrown((mvfxRigidShape)shape, &floors[shape > 0], 8);
         for (int32_t k = 0; k < 3; ++k)
         {
             emitter.size.min[k] *= 0x1p-40f;

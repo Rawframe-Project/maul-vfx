@@ -491,8 +491,8 @@ static void TestCandidatesCapped(void)
     // Only a contact the pool keeps touches its two bodies: spun, the last
     // body that finds one keeps its contacts with the first of its 64
     // neighbors, and those it alone found and the pool dropped keep their
-    // spin to the bit, as the ones never looked at. A touched one takes it
-    // from its two poses, which a turn this fast does not give back.
+    // spin to the bit, as the ones never looked at. A touched one's comes
+    // back from its two poses a rounding off.
     emitter.angularVelocity =
         (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, 60}, .max = {0, 0, 60}};
     OpenHosted(&emitter, places, still, NULL, BURST, true);

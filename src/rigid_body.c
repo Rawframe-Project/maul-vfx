@@ -8,6 +8,9 @@
 
 #include <math.h>
 
+// Half a turn, in radians.
+#define MVFX_HALF_TURN 3.14159265f
+
 static float Dot(const float a[3], const float b[3])
 {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -519,16 +522,74 @@ int32_t mvfxPassIndex(int32_t first, int32_t end, int32_t step, bool backward)
     return backward ? end - 1 - (step - first) : step;
 }
 
-void mvfxCorrectBody(mvfxBody* b, float h)
+// The arc tangent of t over t, for t's square z from 0 to 1: 1 for no
+// turn, and within 1e-7 of it (a polynomial fitted to the relative error).
+static float ArcTangentOver(float z)
+{
+    static const float c[] = {0.00292068766f, -0.0163679104f, 0.0432118326f,
+                              -0.0755221247f, 0.106660038f,   -0.142110556f,
+                              0.199937731f,   -0.333331525f,  1.0f};
+    float sum = c[0];
+    for (size_t k = 1; k < sizeof(c) / sizeof(c[0]); ++k)
+    {
+        sum = sum * z + c[k];
+    }
+    return sum;
+}
+
+// The constant angular velocity that turns a body from its start
+// orientation to its orientation over h, the shorter way: the turn's angle
+// a times its axis, over h. The turn's quaternion is the axis times
+// sin(a / 2), and cos(a / 2), and a is 4 atan(sin(a / 2) / (1 + cos(a / 2))).
+// Twice the sine for the angle would lose (w h)^2 / 24 of a body's spin in
+// each substep it touches something.
+static void TurnRate(const mvfxBody* b, float h, float out[3])
 {
     const float inverse[4] = {-b->q0[0], -b->q0[1], -b->q0[2], b->q0[3]};
     float dq[4];
     mvfxMultiplyRotations(b->q, inverse, dq);
-    float sign = dq[3] < 0.0f ? -1.0f : 1.0f;
+    float whole = 1.0f + fabsf(dq[3]);
+    float share = 4.0f * ArcTangentOver(Dot(dq, dq) / (whole * whole)) / (whole * h);
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        out[k] = (dq[3] < 0.0f ? -share : share) * dq[k];
+    }
+}
+
+void mvfxPredictBody(mvfxBody* b, float h)
+{
+    float rate[3];
+    TurnRate(b, h, rate);
+    bool tells = Dot(b->w, b->w) * h * h <= MVFX_HALF_TURN * MVFX_HALF_TURN;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        b->x[k] = b->x0[k] + b->v[k] * h;
+        b->w[k] = tells ? b->w[k] - rate[k] : 0.0f;
+    }
+}
+
+void mvfxCorrectBody(mvfxBody* b, float h)
+{
+    float rate[3];
+    TurnRate(b, h, rate);
     for (int32_t k = 0; k < 3; ++k)
     {
         b->v[k] = (b->x[k] - b->x0[k]) / h;
-        b->w[k] = sign * 2.0f * dq[k] / h;
+        b->w[k] += rate[k];
+    }
+    // A pose tells a turn but for whole ones. Turned past half a turn, by
+    // its rotation speed over life or an axis that moves, a body was held to
+    // have turned the other way; pushed back under it by its contacts, it
+    // has a whole turn too much.
+    float length = sqrtf(Dot(rate, rate));
+    float along = Dot(b->w, rate);
+    if (fabsf(along) * h > 4.0f / 3.0f * MVFX_HALF_TURN * length)
+    {
+        float whole = copysignf(2.0f * MVFX_HALF_TURN / (h * length), along);
+        for (int32_t k = 0; k < 3; ++k)
+        {
+            b->w[k] -= whole * rate[k];
+        }
     }
 }
 

@@ -467,9 +467,11 @@ static void Meet(const mvfxRigidSolve* s, int32_t first, int32_t end, bool pairs
     // not start sliding down a slope) and multipliers half their impulse.
     for (int32_t i = first; i < end; ++i)
     {
-        for (int32_t k = 0; k < 3 && (s->flags[i] & MVFX_RIGID_TOUCHED) != 0; ++k)
+        if ((s->flags[i] & MVFX_RIGID_TOUCHED) != 0)
         {
-            s->x[k][i] = s->start[(size_t)k * s->stride + (size_t)i] + s->v[k][i] * s->h;
+            mvfxBody b = mvfxLoadBody(s, i);
+            mvfxPredictBody(&b, s->h);
+            mvfxStoreBody(s, i, &b);
         }
     }
     Passes(s, first, end, mvfx_stageStabilize, POSITION_PASSES);
@@ -507,7 +509,7 @@ static void Meet(const mvfxRigidSolve* s, int32_t first, int32_t end, bool pairs
 // a body of one moment about every axis, as the integrator turns other
 // particles. Either is over h scaled by rotation speed over life. Its
 // inertia is in the body's units, which cancel. A touched body's angular
-// velocity is then taken from its pose's change.
+// velocity then gains what its contacts turn it by (mvfxCorrectBody).
 static void Flow(const mvfxRigidSolve* s, int32_t first, int32_t end, int64_t from)
 {
     for (int32_t i = first; i < end; ++i)

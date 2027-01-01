@@ -719,7 +719,7 @@ extern "C"
     // depth image with enableDepthImage (each point's way over the substep, and
     // killed outside the view with killOutsideView). Contacts push it out; friction holds or slows
     // each patch of contacts with one collider or one face of a box kept inside (at their center,
-    // PhysX's patch friction); its velocities are its pose's change, then turned back by
+    // PhysX's patch friction); its velocities gain its pose's change, then are turned back by
     // restitution, which contacts struck at once share. A depth there at a substep's start is
     // pushed out without becoming velocity, so bodies born into a surface, met by a moving collider
     // or stepped by a single tick do not pop. A newborn takes what is left of its step's substeps.
@@ -749,7 +749,17 @@ extern "C"
         mvfxRigidShape shape;
         // Mass a unit of volume, above 0, at most MVFX_MAX_EXTENT.
         float density;
-        // From 1 to MVFX_MAX_SUBSTEPS.
+        // From 1 to MVFX_MAX_SUBSTEPS. A body of unequal moments that
+        // tumbles against a surface gains spin of first order in a
+        // substep: 200 boxes of 1 by 0.6 by 0.3 thrown at about 20 rad/s
+        // onto a floor without friction, stepped by 1/60 s, end 2 s later
+        // with 8.6 % more momentum about the vertical at 1 substep, 3.8 % at
+        // 2, 1.8 % at 4 and 0.9 % at 8, and capsules 10 times as long as
+        // wide 63 %, 27 %, 13 % and 7 % off. So give bodies that tumble
+        // fast 4 or more. A ball keeps its spin at any. With friction 0.6
+        // and 0.4 no box gains more than 0.1 % of its energy; of 1,000 of
+        // the capsules 23 to 31 gain over 10 %, at 1 substep as at 8, spun
+        // up about their length as one end touches.
         int32_t substeps;
         // The share of the speed into a surface it bounces back with (none
         // below a strike's speed, so resting bodies do not jitter), 0 to 1;
