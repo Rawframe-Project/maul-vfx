@@ -17,6 +17,7 @@
 // density 1e-30, in the lighter body's units.
 // Skips (77) without an adapter, unless MVFX_RHI_REQUIRED is set.
 
+#include "rhi_apart.h"
 #include "rhi_harness.h"
 #include "rhi_pair_budgets.h"
 #include "test_harness.h"
@@ -143,8 +144,22 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
     emitter = Thrown(mvfx_rigidBox, &s_floor, 16);
     emitter.size = (mvfxVectorSource){
         .kind = mvfx_sourceRange, .min = {0.1f, 0.1f, 0.1f}, .max = {1.0f, 0.6f, 0.8f}};
-    Met(gpu, kernels, &(Run){.steps = PILE_STEPS, .least = 50, .emitters = &emitter},
-        "boxes of sizes apart meeting each other");
+    // One contact that lets go moves a whole heap, and how near a heap is to
+    // that hangs on the seed: shaken, one seed's 54 bodies may part none or
+    // more than half. So the bound is on the bodies of eight seeds together,
+    // and the four faults above part all but 2 of the 432 at least.
+    int32_t apart = 0;
+    for (uint32_t seed = 1; seed <= 8; ++seed)
+    {
+        Met(gpu, kernels,
+            &(Run){.steps = PILE_STEPS,
+                   .least = 50,
+                   .emitters = &emitter,
+                   .seed = seed,
+                   .apartBefore = apart},
+            "boxes of sizes apart meeting each other");
+        apart += ApartCount();
+    }
     // Capsules by their cores (the CPU path against itself, sizes moved
     // by a binary32 unit each step, parts 17).
     emitter = Thrown(mvfx_rigidCapsule, &s_floor, 8);

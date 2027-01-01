@@ -146,7 +146,12 @@ typedef struct mvfxPatchSpread
 // that it acts at the patch, the contacts' pushes alone resisting, and a
 // tall body tips. Across 10% of the balance about it, it moves from one
 // to the other: switched whole, a body held at the limit could flip
-// between them each pass. A sphere (no spread) rolls. Sharing the
+// between them each pass. A load on one point, a sphere's or a capsule's on
+// its end, has nowhere to move to, and one on a line moves along it alone:
+// friction across the line turns the body, so a lying capsule rolls
+// however it is pushed, and friction along it is balanced, each a part of
+// its own. By one reach for both the capsule slid, and one that touched
+// with an end was spun about its length to twice its energy. Sharing the
 // friction between the two by the balance counted the loads' resistance
 // twice, and a tall box stood on a slope it tips on; by the contacts'
 // mean distance (the corners' for a square patch) a box tipped 8 degrees

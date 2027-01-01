@@ -24,34 +24,35 @@ typedef struct PairBudget
 } PairBudget;
 
 static const PairBudget s_pairBudgets[] = {
-    // 0 1 0 0 3 0 0 1 0 0 0 4 2 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 2 0 2
-    {"spheres meeting the floor and each other", 10},
-    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 1
-    {"boxes meeting the floor and each other", 6},
+    // 2 2 0 2 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 0 1 0 1 2 1 0
+    {"spheres meeting the floor and each other", 7},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 0 1 0 2 0 1 0 2 0 2 0 1 0 2
+    {"boxes meeting the floor and each other", 7},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"spheres meeting each other, some ending within the run", 4},
-    // 0 0 0 0 1 0 0 0 0 0 0 0 0 0 1 2 0 0 1 2 0 0 1 0 0 1 0 2 1 2 1 3 1
-    {"boxes of sizes apart meeting each other", 9},
-    // 0 1 1 1 1 1 1 1 1 1 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
-    {"capsules meeting the floor and each other", 6},
+    // 56 67 23 69 34 74 48 91 45 85 46 88 75 94 76 105 82 109 83 115 83 121 90 117 88 118 92 119 91
+    // 126 101 126 99
+    {"boxes of sizes apart meeting each other", 193},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"capsules meeting the floor and each other", 4},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"hulls meeting the floor and each other", 4},
-    // 3 2 4 2 2 1 2 4 1 4 2 2 5 3 5 4 5 6 3 5 5 5 4 3 6 5 6 5 6 6 7 5 7
-    {"boxes meeting each other, sleeping by islands and woken by touch", 15},
-    // 4 9 4 8 7 6 5 5 11 9 9 5 6 9 6 7 4 8 8 8 5 5 10 7 6 8 6 5 10 2 7 4 7
-    {"spheres born at one place, each meeting the first of those within reach", 21},
-    // 1 2 0 1 0 2 1 1 1 2 2 1 2 3 4 4 4 4 4 2 3 6 4 6 3 6 5 4 6 6 6 5 6
-    {"more spheres than one dispatch finds the pairs of", 13},
+    // 2 1 3 4 1 4 1 2 4 3 2 4 1 3 2 4 6 4 3 6 5 5 5 6 4 7 3 8 5 8 5 6 5
+    {"boxes meeting each other, sleeping by islands and woken by touch", 16},
+    // 2 2 4 1 4 4 3 5 2 1 4 3 2 0 3 3 2 5 4 5 5 4 3 2 5 3 4 1 5 2 1 0 2
+    {"spheres born at one place, each meeting the first of those within reach", 12},
+    // 0 0 0 1 1 0 0 0 0 0 0 1 0 0 0 0 0 0 0 2 1 0 0 0 0 0 0 0 2 0 1 1 1
+    {"more spheres than one dispatch finds the pairs of", 7},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"spheres striking one that more touch than there are colours", 4},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"boxes meeting each other, the pool's contacts dropped", 4},
     // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     {"spheres meeting each other at 2^-40", 4},
-    // 1 0 0 1 1 0 0 1 1 1 0 1 1 1 0 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1
-    {"capsules meeting each other at 2^-40", 7},
-    // 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 1 0 1 0 1 1 1 1 1 1 1 0
-    {"boxes meeting each other at 2^-40", 6},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    {"capsules meeting each other at 2^-40", 4},
+    // 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 1 0 1 0 1 0 1 0 2 0 1
+    {"boxes meeting each other at 2^-40", 7},
 };
 
 #endif

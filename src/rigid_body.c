@@ -7,6 +7,7 @@
 #include "event.h"
 
 #include <math.h>
+#include <string.h>
 
 // Half a turn, in radians.
 #define MVFX_HALF_TURN 3.14159265f
@@ -93,7 +94,16 @@ static void InverseInertiaTimes(const mvfxBody* b, const float v[3], float out[3
 // x times 2^k, exact while it stays in binary32's normal range.
 static float Scale(float x, int32_t k)
 {
-    return (float)ldexp((double)x, k);
+    // The power itself where binary64 has it as a normal number, far
+    // cheaper than ldexp and the same bits.
+    if (k < -1022 || k > 1023)
+    {
+        return (float)ldexp((double)x, k);
+    }
+    const uint64_t bits = (uint64_t)(k + 1023) << 52u;
+    double power;
+    memcpy(&power, &bits, sizeof power);
+    return (float)((double)x * power);
 }
 
 // v in the body's length unit.
@@ -325,6 +335,106 @@ static float Reach(const mvfxPatchSpread* spread, const float u[3], float sign)
     return reach;
 }
 
+// A patch's friction along unit u as parts along axes of its own: units
+// across its normal and their shares of u, and whether its load can move
+// along them to balance a push there.
+typedef struct FrictionParts
+{
+    int32_t count;
+    bool balances;
+    float axes[2][3];
+    float shares[2];
+} FrictionParts;
+
+// A patch's least spread across over its most, squared, under which it is
+// taken as a line.
+#define LINE_SPREAD 0.25f
+// And the most spread, squared, over its distance from the body's center,
+// squared, under which it is taken as a point.
+#define POINT_SPREAD 1e-6f
+
+// The parts of friction along unit u, across unit n. The load of a patch
+// that is a line, as a capsule's that lies or a box's on an edge, moves
+// along it and not across, so friction across it rolls the body while
+// friction along it is balanced; each has a part of its own. A point's, as
+// a capsule's on its end, does not move. Any other patch's is whole.
+static FrictionParts PartsOf(const mvfxBody* b, const mvfxPatchSpread* spread, const float u[3],
+                             const float n[3])
+{
+    FrictionParts parts = {.count = 1, .balances = true, .shares = {1.0f, 0.0f}};
+    memcpy(parts.axes[0], u, sizeof parts.axes[0]);
+    float aside[3];
+    Cross(n, u, aside);
+    // In the body's length unit, where no square leaves binary32's range.
+    float along[MVFX_MAX_RIGID_CONTACTS];
+    float across[MVFX_MAX_RIGID_CONTACTS];
+    float mean[2] = {0.0f, 0.0f};
+    float from = 0.0f;
+    for (int32_t i = 0; i < spread->count; ++i)
+    {
+        float offset[3];
+        InLength(b, spread->offsets[i], offset);
+        along[i] = Dot(offset, u);
+        across[i] = Dot(offset, aside);
+        mean[0] += along[i] / (float)spread->count;
+        mean[1] += across[i] / (float)spread->count;
+        from = fmaxf(from, Dot(offset, offset));
+    }
+    float uu = 0.0f;
+    float aa = 0.0f;
+    float ua = 0.0f;
+    for (int32_t i = 0; i < spread->count; ++i)
+    {
+        along[i] -= mean[0];
+        across[i] -= mean[1];
+        uu += along[i] * along[i];
+        aa += across[i] * across[i];
+        ua += along[i] * across[i];
+    }
+    // The spread's principal axes: the most and the least are middle +-
+    // apart, and the most's turned from u by half the angle of (half, ua).
+    float middle = 0.5f * (uu + aa);
+    float half = 0.5f * (uu - aa);
+    float apart = sqrtf(half * half + ua * ua);
+    if (!(middle + apart > POINT_SPREAD * from))
+    {
+        parts.balances = false;
+        return parts;
+    }
+    if (middle - apart >= LINE_SPREAD * (middle + apart))
+    {
+        return parts;
+    }
+    float c = sqrtf(fmaxf(0.5f + 0.5f * half / apart, 0.0f));
+    float s = copysignf(sqrtf(fmaxf(0.5f - 0.5f * half / apart, 0.0f)), ua);
+    parts.count = 2;
+    parts.shares[0] = c;
+    parts.shares[1] = -s;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        parts.axes[0][k] = c * u[k] + s * aside[k];
+        parts.axes[1][k] = c * aside[k] - s * u[k];
+    }
+    return parts;
+}
+
+// The impulse along a patch's friction's unit axis e that stops its slide
+// of size along it, and where it acts on each body (LeverOf).
+static float StopAlong(const mvfxBody* a, const float onA[3], const mvfxPatchSpread* spreadA,
+                       const mvfxBody* b, const float onB[3], const mvfxPatchSpread* spreadB,
+                       const float e[3], const float n[3], float load, float impulse, float size,
+                       float la[3], float lb[3])
+{
+    float way = size < 0.0f ? -1.0f : 1.0f;
+    // Each tips the way it is pushed: a along its slide, b against it.
+    LeverOf(a, onA, n, load * Reach(spreadA, e, way), impulse, la);
+    if (b != nullptr)
+    {
+        LeverOf(b, onB, n, load * Reach(spreadB, e, -way), impulse, lb);
+    }
+    return size / PatchWeight(a, la, b, lb, e);
+}
+
 void mvfxRubPatch(const mvfxRigidSolve* s, mvfxBody* a, const float onA[3], const float ra[3],
                   const float ra0[3], mvfxBody* b, const float onB[3], const float rb[3],
                   const float rb0[3], const float n[3], float load, const mvfxPatchSpread* spreadA,
@@ -357,21 +467,22 @@ void mvfxRubPatch(const mvfxRigidSolve* s, mvfxBody* a, const float onA[3], cons
         return;
     }
     *rubbed += holding;
-    float la[3];
-    float lb[3] = {0.0f, 0.0f, 0.0f};
-    // Each tips the way it is pushed: a along its slide, b against it.
-    LeverOf(a, onA, n, load * Reach(spreadA, u, 1.0f), *rubbed, la);
-    if (b != nullptr)
+    const FrictionParts parts = PartsOf(a, spreadA, u, n);
+    float held = parts.balances ? load : 0.0f;
+    for (int32_t i = 0; i < parts.count; ++i)
     {
-        LeverOf(b, onB, n, load * Reach(spreadB, u, -1.0f), *rubbed, lb);
-    }
-    float lambda = slid / PatchWeight(a, la, b, lb, u);
-    const float p[3] = {-lambda * u[0], -lambda * u[1], -lambda * u[2]};
-    mvfxBodyPush(a, a->q, la, p, false);
-    if (b != nullptr)
-    {
-        const float back[3] = {-p[0], -p[1], -p[2]};
-        mvfxBodyPush(b, b->q, lb, back, false);
+        const float* e = parts.axes[i];
+        float la[3];
+        float lb[3] = {0.0f, 0.0f, 0.0f};
+        float lambda = StopAlong(a, onA, spreadA, b, onB, spreadB, e, n, held,
+                                 *rubbed * fabsf(parts.shares[i]), slid * parts.shares[i], la, lb);
+        const float p[3] = {-lambda * e[0], -lambda * e[1], -lambda * e[2]};
+        mvfxBodyPush(a, a->q, la, p, false);
+        if (b != nullptr)
+        {
+            const float back[3] = {-p[0], -p[1], -p[2]};
+            mvfxBodyPush(b, b->q, lb, back, false);
+        }
     }
 }
 
@@ -403,23 +514,31 @@ void mvfxSlowPatch(mvfxBody* a, const float onA[3], const float ra[3], mvfxBody*
     }
     float u[3] = {v[0] / speed, v[1] / speed, v[2] / speed};
     float limit = coefficient * pressed;
-    float la[3];
-    float lb[3] = {0.0f, 0.0f, 0.0f};
-    LeverOf(a, onA, n, pressed * Reach(spreadA, u, 1.0f), limit, la);
-    if (b != nullptr)
+    const FrictionParts parts = PartsOf(a, spreadA, u, n);
+    float held = parts.balances ? pressed : 0.0f;
+    // Against the slide, as much as is left of the limit, each part's at
+    // most what stops it.
+    float left = fmaxf(limit - *slowed, 0.0f);
+    float taken = 0.0f;
+    for (int32_t i = 0; i < parts.count; ++i)
     {
-        LeverOf(b, onB, n, pressed * Reach(spreadB, u, -1.0f), limit, lb);
+        const float* e = parts.axes[i];
+        float most = left * fabsf(parts.shares[i]);
+        float la[3];
+        float lb[3] = {0.0f, 0.0f, 0.0f};
+        float stop = StopAlong(a, onA, spreadA, b, onB, spreadB, e, n, held,
+                               limit * fabsf(parts.shares[i]), speed * parts.shares[i], la, lb);
+        float part = fminf(fmaxf(stop, -most), most);
+        taken += part * part;
+        const float impulse[3] = {-part * e[0], -part * e[1], -part * e[2]};
+        mvfxBodyKick(a, la, impulse);
+        if (b != nullptr)
+        {
+            const float back[3] = {-impulse[0], -impulse[1], -impulse[2]};
+            mvfxBodyKick(b, lb, back);
+        }
     }
-    float stop = speed / PatchWeight(a, la, b, lb, u);
-    float j = fminf(stop, fmaxf(limit - *slowed, 0.0f));
-    *slowed += j;
-    const float impulse[3] = {-j * u[0], -j * u[1], -j * u[2]};
-    mvfxBodyKick(a, la, impulse);
-    if (b != nullptr)
-    {
-        const float back[3] = {-impulse[0], -impulse[1], -impulse[2]};
-        mvfxBodyKick(b, lb, back);
-    }
+    *slowed += sqrtf(taken);
 }
 
 // The body's turn over the substep about unit n (to first order).

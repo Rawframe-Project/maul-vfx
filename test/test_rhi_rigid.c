@@ -1040,11 +1040,13 @@ static void TestHeldSpeed(Gpu* gpu, mvfxGpu* kernels)
     // its depth over a substep, held only after, and the paths' masses
     // (binary32 here) part it past the tolerance on a small component.
     emitter.events = mvfx_eventMaskBirth | mvfx_eventMaskDeath;
-    // A step at a time from the same state, within 3e-2: a velocity from a
+    // A step at a time from the same state, within 0.15: a velocity from a
     // pose's change at places near 2.5e5 rounds by their unit in the last
-    // place over the substep, about 7.5 at 1/480 seconds. On lavapipe the
-    // paths part by 5.3e-3 at most (by 14 or more where a pass does not
-    // hold), and none goes apart.
+    // place over the substep, about 7.5 at 1/480 seconds, and friction takes
+    // its share of that. Over 17 runs shaken by up to 2 2^-20 the paths part
+    // by 0.099 at most on an RTX 5080 with Direct3D 12 and by 0.012 with
+    // Vulkan (by 14 or more where a pass does not hold), and none goes
+    // apart.
     Run run = {.emitters = &emitter,
                .emitterCount = 1,
                .spawn = &placed,
@@ -1056,7 +1058,7 @@ static void TestHeldSpeed(Gpu* gpu, mvfxGpu* kernels)
                .laterHostColliderCount = 1,
                .colliding = true,
                .adopting = true,
-               .tolerance = 3e-2f,
+               .tolerance = 0.15f,
                .mostApart = 1};
     Compare(gpu, kernels, &run, "boxes large beside their instance's scale, held");
     emitter.rigid.maxBodyContacts = 8;
@@ -1234,18 +1236,16 @@ static void TestFloorNeedles(Gpu* gpu, mvfxGpu* kernels)
     // across: lying along X and rolling about it as they fall, or dropped
     // upright turning slowly. They agree step by step until they land.
     // There a needle takes its spin about its length from rounding
-    // (mvfxRigidDef), and up to 102 of 256 go apart (87 and 102 capsules,
-    // 9 and 89 boxes, measured on lavapipe; 185 to 256 with the contacts'
-    // turns taken in the world, and boxes 4e-9 across rolling then parted
-    // away from the floor too); 0.1 across, none or one does. Each bound is
-    // half again the count measured, at least 4, but for those 4e-9 across
-    // dropped upright, which every last place parts: a quarter more than
-    // the most over 33 runs shaken as the five floors' (135 capsules and
-    // 139 boxes).
+    // (mvfxRigidDef), and 50 and 65 of 256 capsules and 23 and 48 boxes go
+    // apart, measured on lavapipe (185 to 256 with the contacts' turns taken
+    // in the world); 0.1 across, none or one does. There each bound is 4.
+    // Those 4e-9 across every last place parts, so theirs is a quarter more
+    // than the most over 33 runs shaken as the five floors': 75 and 108
+    // capsules, 39 and 105 boxes.
     static const mvfxCollider floor = {
         .kind = mvfx_colliderPlane, .center = {0, -0.7f, 0}, .normal = {0, 1, 0}};
     static const float across[2] = {0.1f, 4e-9f};
-    static const int32_t most[2][2][2] = {{{4, 4}, {131, 170}}, {{4, 4}, {14, 174}}};
+    static const int32_t most[2][2][2] = {{{4, 4}, {94, 135}}, {{4, 4}, {49, 132}}};
     for (int32_t shape = 1; shape < 3; ++shape)
     {
         for (int32_t w = 0; w < 2; ++w)

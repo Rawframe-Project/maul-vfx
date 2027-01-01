@@ -160,6 +160,16 @@ fn spreadReach(held: PairPatch, ofA: bool, u: vec3<f32>, sign: f32) -> f32 {
     return reach;
 }
 
+// Where a pair patch's friction along unit e of a size acts on each body,
+// and the impulse that stops its slide along it, as the core's StopAlong.
+fn stopPairAlong(a: Solid, b: Solid, p: PairPatch, e: vec3<f32>, load: f32, impulse: f32,
+                 size: f32, la: ptr<function, vec3<f32>>, lb: ptr<function, vec3<f32>>) -> f32 {
+    let way = select(1.0, -1.0, size < 0.0);
+    *la = leverOf(a, p.onA, p.n, load * spreadReach(p, true, e, way), impulse);
+    *lb = leverOf(b, p.onB, p.n, load * spreadReach(p, false, e, -way), impulse);
+    return size / (bodyWeight(a, a.q, *la, e) + bodyWeight(b, b.q, *lb, e));
+}
+
 // A pair patch's static friction, as the core's mvfxRubPatch with b.
 fn rubPair(a: ptr<function, Solid>, b: ptr<function, Solid>, p: PairPatch,
            rubbed: ptr<function, f32>) {
@@ -176,11 +186,23 @@ fn rubPair(a: ptr<function, Solid>, b: ptr<function, Solid>, p: PairPatch,
         return;
     }
     *rubbed += holding;
-    let la = leverOf(*a, p.onA, p.n, p.load * spreadReach(p, true, u, 1.0), *rubbed);
-    let lb = leverOf(*b, p.onB, p.n, p.load * spreadReach(p, false, u, -1.0), *rubbed);
-    let lambda = slid / (bodyWeight(*a, (*a).q, la, u) + bodyWeight(*b, (*b).q, lb, u));
-    bodyPush(a, (*a).q, la, -lambda * u, false);
-    bodyPush(b, (*b).q, lb, lambda * u, false);
+    var whole = p;
+    var offsets = array<vec3<f32>, 8>();
+    for (var i = 0u; i < p.count; i++) {
+        offsets[i] = whole.spreadA[i];
+    }
+    var parts = partsOf(*a, &offsets, p.count, u, p.n);
+    let held = select(0.0, p.load, parts.balances);
+    for (var i = 0u; i < parts.count; i++) {
+        let e = parts.axes[i];
+        let share = parts.shares[i];
+        var la = vec3<f32>(0.0);
+        var lb = vec3<f32>(0.0);
+        let lambda = stopPairAlong(*a, *b, p, e, held, *rubbed * abs(share), slid * share, &la,
+                                   &lb);
+        bodyPush(a, (*a).q, la, -lambda * e, false);
+        bodyPush(b, (*b).q, lb, lambda * e, false);
+    }
 }
 
 // A pair patch's dynamic friction, as the core's mvfxSlowPatch with b.
@@ -194,13 +216,27 @@ fn slowPair(a: ptr<function, Solid>, b: ptr<function, Solid>, p: PairPatch,
     }
     let u = v / speed;
     let limit = params.rigidContact.z * p.pressed;
-    let la = leverOf(*a, p.onA, p.n, p.pressed * spreadReach(p, true, u, 1.0), limit);
-    let lb = leverOf(*b, p.onB, p.n, p.pressed * spreadReach(p, false, u, -1.0), limit);
-    let stop = speed / (bodyWeight(*a, (*a).q, la, u) + bodyWeight(*b, (*b).q, lb, u));
-    let j = min(stop, max(limit - *slowed, 0.0));
-    *slowed += j;
-    bodyKick(a, la, -j * u);
-    bodyKick(b, lb, j * u);
+    var whole = p;
+    var offsets = array<vec3<f32>, 8>();
+    for (var i = 0u; i < p.count; i++) {
+        offsets[i] = whole.spreadA[i];
+    }
+    var parts = partsOf(*a, &offsets, p.count, u, p.n);
+    let held = select(0.0, p.pressed, parts.balances);
+    let left = max(limit - *slowed, 0.0);
+    var taken = 0.0;
+    for (var i = 0u; i < parts.count; i++) {
+        let e = parts.axes[i];
+        let share = parts.shares[i];
+        var la = vec3<f32>(0.0);
+        var lb = vec3<f32>(0.0);
+        let stop = stopPairAlong(*a, *b, p, e, held, limit * abs(share), speed * share, &la, &lb);
+        let part = clamp(stop, -left * abs(share), left * abs(share));
+        taken += part * part;
+        bodyKick(a, la, -part * e);
+        bodyKick(b, lb, part * e);
+    }
+    *slowed += sqrt(taken);
 }
 
 // The body's mass unit times its length unit squared, as an exponent.

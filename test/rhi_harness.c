@@ -3006,7 +3006,7 @@ mvfxGpuSim* OpenRun(mvfxGpu* kernels, const Run* run, mvfxEffectId* effectOut)
     }
     mvfxInstanceDef instanceDef = mvfxDefaultInstanceDef();
     instanceDef.effect = *effectOut;
-    instanceDef.seed = 11;
+    instanceDef.seed = run->seed != 0 ? run->seed : 11;
     instanceDef.quality = run->quality != NULL ? 1 : 0;
     instanceDef.scale = run->scale > 0.0f ? run->scale : 1.0f;
     CHECK(mvfxCreateInstance(s_context, &instanceDef, &s_cpu) == mvfx_success, "a CPU instance");
@@ -3311,8 +3311,9 @@ static void RunScene(Gpu* gpu, mvfxGpu* kernels, const Run* run, const char* wha
     }
     if (run->mostApart > 0 || ApartMetGrid())
     {
-        printf("  particles apart: %d (at most %d)\n", ApartCount(), run->mostApart);
-        CHECK(ApartCount() <= run->mostApart, "particles apart");
+        int32_t apart = run->apartBefore + ApartCount();
+        printf("  particles apart: %d (at most %d)\n", apart, run->mostApart);
+        CHECK(apart <= run->mostApart, "particles apart");
     }
     if (run->leastBreaks > 0)
     {

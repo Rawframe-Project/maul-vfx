@@ -541,7 +541,7 @@ fn rigidPairPass(@builtin(local_invocation_index) t: u32) {
         for (var round = select(root.end, 0u, all);
              round < select(root.end + 1u, rounds[k], all); round++) {
             // One place for each, so that their code is inlined once.
-            for (var half = 0u; half < 2u; half++) {
+            for (var half = 0u; half < turns(2u); half++) {
                 if (half != round % 2u) {
                     if (stage != 3u) {
                         pairPass(t, live, stage, round, found, time.x, time.y);
