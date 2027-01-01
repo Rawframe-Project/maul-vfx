@@ -126,6 +126,16 @@ void mvfxSpanSegments(const float* starts, const float* ends, int32_t n, float* 
 int32_t mvfxReachable(const mvfxResolvedCollider* colliders, int32_t count, const float lo[3],
                       const float hi[3], mvfxResolvedCollider* out);
 
+// The colliders a segment within the box from lo to hi may meet, as
+// mvfxReachable gives them.
+typedef struct mvfxReach
+{
+    float lo[3];
+    float hi[3];
+    mvfxResolvedCollider colliders[2 * MVFX_MAX_COLLIDERS];
+    int32_t count;
+} mvfxReach;
+
 // Marks which of n segments, segment j from starts[k][j] to ends[k][j],
 // may meet any of the colliders: a plane by its own contact test, an
 // outside sphere by its start inside or a line through it (more than its

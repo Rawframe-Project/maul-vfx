@@ -54,11 +54,13 @@ void mvfxShareLying(mvfxSurface* surface, double drag, double seconds);
 // contacts make them, and first the first contact's, its t a share of the
 // span. One whose bounces would end within the span lies on the surface
 // for the rest of it, and one slower than the rest speed after a contact stops
-// there. Returns the contacts.
+// there. Returns the contacts. Where the reach of a box with the flight from
+// start to place in it is given, the parts of the flight within that box are
+// tested against its colliders alone: the contacts are the same.
 int32_t mvfxFollowFlight(const mvfxResolvedCollider* colliders, int32_t count,
-                         const mvfxOwnColliders* own, const mvfxSurface* surface,
-                         const mvfxFlight* flight, const float start[3], float place[3],
-                         float velocity[3], mvfxContact* first);
+                         const mvfxReach* reach, const mvfxOwnColliders* own,
+                         const mvfxSurface* surface, const mvfxFlight* flight, const float start[3],
+                         float place[3], float velocity[3], mvfxContact* first);
 
 // A run of particles over a span, an array for each axis: where each starts
 // and how fast, where it would end meeting nothing, and where it does and

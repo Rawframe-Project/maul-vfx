@@ -703,15 +703,13 @@ bool mvfxFirstContact(const mvfxResolvedCollider* colliders, int32_t count,
 // outside sphere farther than its radius, each by a margin. A plane's test
 // is a dot product, its float rounding below 2^-20 of the coordinates'
 // sum; a sphere's discriminant cancels, so its margin is 2^-8 of it (more
-// than the square root of the rounding's share). NaN keeps a collider.
+// than the square root of the rounding's share). NaN keeps a collider. The
+// box's farthest coordinates sum to far.
 MVFX_NODISCARD static bool IsOutOfReach(const mvfxResolvedCollider* c, const float lo[3],
-                                        const float hi[3])
+                                        const float hi[3], double far)
 {
-    double size = 0.0;
-    for (int32_t k = 0; k < 3; ++k)
-    {
-        size += fmax(fabs((double)lo[k]), fabs((double)hi[k])) + fabs((double)c->center[k]);
-    }
+    double size =
+        far + fabs((double)c->center[0]) + fabs((double)c->center[1]) + fabs((double)c->center[2]);
     if (c->kind == mvfx_colliderPlane)
     {
         double nearest = 0.0;
@@ -782,10 +780,16 @@ void mvfxSpanSegments(const float* starts, const float* ends, int32_t n, float* 
 int32_t mvfxReachable(const mvfxResolvedCollider* colliders, int32_t count, const float lo[3],
                       const float hi[3], mvfxResolvedCollider* out)
 {
+    // The box's farthest coordinates' sum, the same for every collider.
+    double far = 0.0;
+    for (int32_t k = 0; k < 3; ++k)
+    {
+        far += fmax(fabs((double)lo[k]), fabs((double)hi[k]));
+    }
     int32_t kept = 0;
     for (int32_t i = 0; i < count; ++i)
     {
-        if (!IsOutOfReach(&colliders[i], lo, hi))
+        if (!IsOutOfReach(&colliders[i], lo, hi, far))
         {
             out[kept] = colliders[i];
             kept += 1;
