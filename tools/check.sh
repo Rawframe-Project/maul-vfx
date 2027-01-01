@@ -8,6 +8,10 @@
 #                             the documentation checks and the format of
 #                             the C files changed against origin/main. It
 #                             builds nothing; the pre-push hook runs it.
+#   tools/check.sh cook       quick without the kernels' containers: for a
+#                             branch the cook workflow is to cook, whose
+#                             kernels are newer than they; the hook runs it
+#                             for one named cook/... Nothing merges from it.
 #   tools/check.sh changed    also clang-tidy on the changed library sources
 #                             (on all of them when a library header
 #                             changed), and the linux-clang-20-asan
@@ -42,10 +46,15 @@
 set -euo pipefail
 
 tier=${1:-changed}
+containers=yes
+if [ "$tier" = cook ]; then
+    tier=quick
+    containers=no
+fi
 case "$tier" in
 quick | changed | pr | full | extended) ;;
 *)
-    echo "usage: tools/check.sh [quick|changed|pr|full|extended]" >&2
+    echo "usage: tools/check.sh [quick|cook|changed|pr|full|extended]" >&2
     exit 2
     ;;
 esac
@@ -102,7 +111,11 @@ source_checks() {
     python3 tools/gen_file.py --self-test
     python3 tools/gen_file.py --check
     python3 tools/gen_marching_cubes.py --check
-    python3 tools/gen_kernels.py --check
+    if [ "$containers" = yes ]; then
+        python3 tools/gen_kernels.py --check
+    else
+        echo "skipped the kernels' containers: a branch to cook"
+    fi
     python3 tools/effect_json.py --check test/fixtures
     if [ -f "$org/scripts/docs_check.py" ]; then
         python3 "$org/scripts/docs_check.py" --strict

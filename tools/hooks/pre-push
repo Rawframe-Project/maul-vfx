@@ -25,7 +25,11 @@ while [ "$dir" != "$(dirname "$dir")" ]; do
     fi
 done
 cd "$root"
-case "$(uname -s)" in
-MINGW* | MSYS* | CYGWIN*) [ -z "$workspace" ] || exec "$workspace/tools/linux.sh" tools/check.sh quick ;;
+tier=quick
+case "$(git branch --show-current)" in
+cook/*) tier=cook ;;
 esac
-exec tools/check.sh quick
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) [ -z "$workspace" ] || exec "$workspace/tools/linux.sh" tools/check.sh "$tier" ;;
+esac
+exec tools/check.sh "$tier"

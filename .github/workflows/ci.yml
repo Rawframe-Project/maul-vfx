@@ -229,6 +229,26 @@ jobs:
 
   # The public headers alone under MSVC's cl, as C17 and C++17 with /W4 /WX;
   # cl cannot build the library itself, which is C23.
+  # The GPU part, its tests and its benchmark built with clang-cl, warnings
+  # as errors, and not run: windows-d3d12 runs them, at night, and
+  # Microsoft's headers refuse what no other cell's do. Without the Agility
+  # SDK, which only a run needs.
+  clang-cl-rhi:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          cmake --preset windows-rhi-d3d12 -DMAUL_VFX_D3D12_AGILITY=
+          cmake --build --preset windows-rhi-d3d12 --parallel 4
+
   msvc-headers:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -472,7 +492,7 @@ jobs:
   # ruleset.
   required:
     if: always()
-    needs: [changes, docs, zizmor, checks, build, package, gcc-rhi, msvc-headers, msl, web-emscripten,
+    needs: [changes, docs, zizmor, checks, build, package, gcc-rhi, clang-cl-rhi, msvc-headers, msl, web-emscripten,
             fuzz, extended, windows-d3d12, windows-generator, prune-caches]
     runs-on: ubuntu-24.04
     timeout-minutes: 2

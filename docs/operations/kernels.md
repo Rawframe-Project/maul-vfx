@@ -4,7 +4,7 @@ The GPU part's kernels are WGSL sources under `rhi/kernels/` (and the test-only 
 
 ## What CI checks
 
-CI has none of the shader tools, so it cannot rebuild a container. `python3 tools/gen_kernels.py --check` needs none of them: each committed container must carry, byte for byte, a fresh splice of its kernel's WGSL sources (the container keeps the WGSL beside the compiled forms). A kernel part edited without a rebuild fails the check. The check also refuses `atomicStore`, which the pinned SPIRV-Cross crosses into HLSL that DXC refuses; kernels write `_ = atomicExchange(&a, v);` instead. It refuses a kernel that calls `cross`, `dot`, `length`, `normalize`, `distance`, `mix` or `inverseSqrt` (see below). And it refuses a container with an entry whose MSL does not start by turning contraction off (`#pragma clang fp contract(off)`, which Maul RHI's `tools/mrhi_msl.py` writes from 0.38.2): Metal's compiler otherwise fuses a multiply and an add into one rounding, even in the safe math mode Maul RHI compiles in, where SPIR-V, DXIL and the core round each.
+The jobs of a pull request have none of the shader tools, so they cannot rebuild a container. `python3 tools/gen_kernels.py --check` needs none of them: each committed container must carry, byte for byte, a fresh splice of its kernel's WGSL sources (the container keeps the WGSL beside the compiled forms). A kernel part edited without a rebuild fails the check. The check also refuses `atomicStore`, which the pinned SPIRV-Cross crosses into HLSL that DXC refuses; kernels write `_ = atomicExchange(&a, v);` instead. It refuses a kernel that calls `cross`, `dot`, `length`, `normalize`, `distance`, `mix` or `inverseSqrt` (see below). And it refuses a container with an entry whose MSL does not start by turning contraction off (`#pragma clang fp contract(off)`, which Maul RHI's `tools/mrhi_msl.py` writes from 0.38.2): Metal's compiler otherwise fuses a multiply and an add into one rounding, even in the safe math mode Maul RHI compiles in, where SPIR-V, DXIL and the core round each.
 
 Each directory of containers has a stamp, `containers.stamp`: the Maul RHI release whose tools cooked them, the flags their DXIL was compiled with, the pass run on naga's SPIR-V, and each container's SHA-256. The container format has no place for these, and nothing in DXIL's bytes tells whether DXC compiled it with `-Gis`. Without it, DXC marks every float operation fast and folds the math, so a kernel on D3D12 would compute other than its source and the other APIs. The check refuses:
 
@@ -39,6 +39,17 @@ The script refuses a tree of another release than the pin, and one whose `tools/
 For each kernel the script splices its sources, compiles them to SPIR-V with naga under its Restrict index policy (every index held in range, [gpu.md](../internals/gpu.md#kernels)), validates them for Vulkan 1.3, crosses them to DXIL and to Metal with Maul RHI's tools, and writes the container with the WGSL beside the compiled forms into `<name>.container`. Each kernel's bindings are described by `<name>.json` beside it.
 
 The build turns each container into the C array the GPU part compiles: `cmake/KernelContainer.cmake` writes `kernels/<name>_container.h` under the build tree's `mvfx-kernels/`, on the host's CMake, so cross builds take the same step. The array is `s_<name in camel case>Container`, aligned to 8. C23's `#embed` would need no such step, but MSVC lacks it.
+
+**On a runner.** The `cook` workflow does the same with the same tools and writes the same bytes, so a PC need not spend its cores on it. Push the changed sources to a branch whose name starts with `cook/`, which the pre-push check lets through with containers that are older, and take the containers back:
+
+```sh
+git push origin HEAD:refs/heads/cook/<topic>
+gh workflow run cook --ref cook/<topic> -f kernels="sim" -f suites='["rhi_rigid"]'
+gh run download <run> --name containers --dir .
+git push origin --delete cook/<topic>
+```
+
+`suites` may be left out. Each one named runs on lavapipe with the new containers, on a runner of its own, and `-f kernels=none` runs them with the branch's own.
 
 Commit the sources, the containers and the stamps together, then run the GPU part's suites on lavapipe (`ctest --preset linux-rhi-lavapipe`, see [development.md](development.md#the-gpu-parts-tests)): CI runs them only at night.
 
