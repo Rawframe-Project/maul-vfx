@@ -6,6 +6,32 @@ Added, Changed, Fixed, Removed and Security. The project uses
 may change the API, the ABI, the effect file format and the
 simulation's results.
 
+## [0.30.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.29.0...v0.30.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **collide:** rigid bodies that touch something turn otherwise than in 0.29.0: they keep the momentum their contacts leave them. Recorded inputs do not replay to the same frames.
+* **collide:** rigid bodies that touch along a line or at a point rub otherwise than in 0.29.0: a lying capsule rolls however it is pushed, a thrown one no longer gains energy from friction, and a box that stands on a face less than half as wide as long tips where it slid when it is pushed askew. Recorded inputs do not replay to the same frames.
+* **gpu:** the GPU part needs Maul RHI 0.53.1. On Direct3D 12 a pipeline that finds no memory fails with `mvfx_errorCapacity` where it was `mvfx_errorPlatform`, and a buffer or texture refused for another reason than memory with `mvfx_errorPlatform` where it was `mvfx_errorCapacity`.
+
+### Fixed
+
+* **collide:** balance a patch's friction only where its load can move ([#543](https://github.com/Rawframe-Project/maul-vfx/issues/543)) ([ddc1554](https://github.com/Rawframe-Project/maul-vfx/commit/ddc15543cc6a8e5d980d3a0edb34bfc87c8f6c28))
+* **collide:** keep the momentum of a body its contacts turn ([#544](https://github.com/Rawframe-Project/maul-vfx/issues/544)) ([67dcdf8](https://github.com/Rawframe-Project/maul-vfx/commit/67dcdf854dae65ddece40337082465a169da51f1))
+
+
+### Changed
+
+* **collide:** ask only the colliders a flight can reach ([#540](https://github.com/Rawframe-Project/maul-vfx/issues/540)) ([8ab412c](https://github.com/Rawframe-Project/maul-vfx/commit/8ab412c1d4a2c4a9e8156edfc7e36aefd49500bf)), refs [#357](https://github.com/Rawframe-Project/maul-vfx/issues/357)
+* **kernels:** hide the counts of loops with much in them ([#537](https://github.com/Rawframe-Project/maul-vfx/issues/537)) ([afc48b7](https://github.com/Rawframe-Project/maul-vfx/commit/afc48b763738cc81f05c02ec46c0e51c402a21ad))
+* **ribbon:** work a ribbon's curve out four numbers at once ([#539](https://github.com/Rawframe-Project/maul-vfx/issues/539)) ([a8e7a59](https://github.com/Rawframe-Project/maul-vfx/commit/a8e7a59b141471ba30e3761151af0fae9f224cee)), refs [#358](https://github.com/Rawframe-Project/maul-vfx/issues/358)
+
+
+### Build
+
+* **gpu:** take Maul RHI 0.53.1, which tells memory from other faults ([#542](https://github.com/Rawframe-Project/maul-vfx/issues/542)) ([5b8215c](https://github.com/Rawframe-Project/maul-vfx/commit/5b8215c3b3d0726ced2769d149ee408e7af7bf53))
+
 ## [0.29.0](https://github.com/Rawframe-Project/maul-vfx/compare/v0.28.1...v0.29.0) (2027-01-01)
 
 **Spinning bodies keep their spin, and particles cost less on the CPU.** A ball
