@@ -240,10 +240,19 @@ extern "C"
 // CPU path, which runs no host module for a planned instance).
 #define MVFX_GPU_VALUE_KILL_COUNT 55
 
+// For an emitter of rigid particles that meet each other, the statistics
+// record's word counting the bodies that looked for no other to meet,
+// since those before them had filled the pool of contacts, once a substep
+// each, since the instance was last cleared
+// (mvfxEmitterStats.rigidPoolFullBodyCount on the CPU path; a contact is
+// decided on places, so one at the margin of a surface may fill the pool a
+// body sooner on one path).
+#define MVFX_GPU_RIGID_POOL_FULL_BODY_COUNT 56
+
 // The words of an emitter's statistics record (for an emitter whose
 // ribbons pin a head, its words from 39 hold the head, which
 // mvfxGpuSim_GetBounds joins as the CPU path's bounds do).
-#define MVFX_GPU_STATISTICS_WORDS 56
+#define MVFX_GPU_STATISTICS_WORDS 57
 
     /// Returns the default simulation def: the C library's allocation, no
     /// GPU object, context or instance.

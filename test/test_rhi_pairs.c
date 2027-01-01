@@ -169,7 +169,9 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
         "boxes meeting each other, sleeping by islands and woken by touch");
     // A burst of 100 spheres born overlapping at one place: a body meets
     // at most MVFX_MAX_BODY_CANDIDATES of the bodies after it, the first,
-    // and one with more is counted (35 a substep while all overlap).
+    // and one with more is counted. The first 13 find 64 pairs each and
+    // fill the pool of 800, and the 87 after them look for none and are
+    // counted, each substep while all overlap.
     static const mvfxBurst burst = {
         .time = 0.0f, .minCount = 100, .maxCount = 100, .cycles = 1, .probability = 1.0f};
     emitter = Thrown(mvfx_rigidSphere, &s_floor, 8);
@@ -178,7 +180,8 @@ static void TestMeeting(Gpu* gpu, mvfxGpu* kernels)
     emitter.burstCount = 1;
     emitter.shape.radius = 0.05f;
     emitter.lifetime = mvfxMakeRangeSource(10.0f, 10.0f);
-    Met(gpu, kernels, &(Run){.steps = 3, .emitters = &emitter, .leastCandidatesCapped = 35},
+    Met(gpu, kernels,
+        &(Run){.steps = 3, .emitters = &emitter, .leastCandidatesCapped = 13, .leastPoolFull = 87},
         "spheres born at one place, each meeting the first of those within reach");
 }
 
@@ -234,9 +237,10 @@ static void TestCrowd(Gpu* gpu, mvfxGpu* kernels)
 }
 
 // Nine rows of nine boxes, each sunk a tenth into the next and driven
-// together, two contacts a body in the pool: it drops those past its room,
-// the last by the bodies' order, and counts them, 126 of 288 at first. Every
-// two boxes meet clearly or not at all: where two only just touch, a
+// together, two contacts a body in the pool: of the 288 there are at first it
+// holds 162, the first by the bodies' order. The box that fills it has two
+// dropped and counted, and the 35 after it look for none and are counted.
+// Every two boxes meet clearly or not at all: where two only just touch, a
 // rounding shifts which contacts are dropped after theirs and parts the
 // bodies of them all. So the bound sees which are dropped: with the first
 // dropped instead 72 boxes part, with a single one dropped wrongly 24.
@@ -279,7 +283,8 @@ static void TestDropped(Gpu* gpu, mvfxGpu* kernels)
                .emitters = &emitter,
                .spawn = &request,
                .spawnsOnce = true,
-               .leastRigidCapped = 126},
+               .leastRigidCapped = 2,
+               .leastPoolFull = 35},
         "boxes meeting each other, the pool's contacts dropped");
 }
 

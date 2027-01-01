@@ -774,7 +774,10 @@ extern "C"
         // at one point does); each pair met as a body meets a sphere or a
         // box (two capsules by their cores) and solved with both bodies' masses from their
         // densities; those past the pool dropped and counted
-        // (mvfxEmitterStats.rigidContactsDropped). A body born in a step
+        // (mvfxEmitterStats.rigidContactsDropped). Once the pool is full
+        // the bodies after look for no pairs and are counted
+        // (mvfxEmitterStats.rigidPoolFullBodyCount), so a pile costs what
+        // its pool holds, not what overlaps in it. A body born in a step
         // meets the others from its next. Mass ratios show: at rest a body
         // under one N times heavier sinks about N / 50 mm into what holds
         // it (0.5 mm at 27); the heavier landing presses it further for the

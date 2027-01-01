@@ -75,15 +75,23 @@ static float PairSpeed(const mvfxPairContact* c, const mvfxBody* a, const mvfxBo
     return Dot(v, c->normal);
 }
 
+// The most contacts the emitter's pool holds.
+static int64_t RoomOf(const mvfxRigidSolve* s)
+{
+    return (int64_t)s->rigid->maxBodyContacts * s->instance->emitters[s->emitter].count;
+}
+
 // Adds a's contacts with b to the pool, as far as it holds them.
 static void AddPair(const mvfxRigidSolve* s, int32_t a, int32_t b, const mvfxBodyContacts* list)
 {
     mvfxEmitterState* state = &s->instance->emitters[s->emitter];
-    int64_t room = (int64_t)s->rigid->maxBodyContacts * state->count;
-    // Touched whatever the pool then holds of them, as on the GPU, whose
-    // bodies cannot tell which contacts are dropped before all are counted.
-    s->flags[a] |= list->count > 0 ? MVFX_RIGID_TOUCHED : 0;
-    s->flags[b] |= list->count > 0 ? MVFX_RIGID_TOUCHED : 0;
+    int64_t room = RoomOf(s);
+    // Touched only by a contact the pool keeps: were a dropped one enough,
+    // the contact that ends the pool, which a last place can move, would
+    // turn every neighbor of its body from free to touched.
+    const bool kept = list->count > 0 && state->rigidPairCount < room;
+    s->flags[a] |= kept ? MVFX_RIGID_TOUCHED : 0;
+    s->flags[b] |= kept ? MVFX_RIGID_TOUCHED : 0;
     mvfxBody bodyA = mvfxLoadBody(s, a);
     mvfxBody bodyB = mvfxLoadBody(s, b);
     for (int32_t i = 0; i < list->count; ++i)
@@ -297,10 +305,16 @@ static int32_t CandidatesOf(const mvfxRigidSolve* s, int32_t a, const Levels* le
 
 // Body a's pairs to find, met in the order of the other body's index
 // (whatever the grid's layout), each as its lower index against its
-// higher.
+// higher. None once the bodies before it filled the pool, which would drop
+// all it finds: a pile that overfills its pool costs what the pool holds.
 static void PairsOf(const mvfxRigidSolve* s, int32_t a, const Levels* levels)
 {
     mvfxEmitterState* state = &s->instance->emitters[s->emitter];
+    if (state->rigidPairCount >= RoomOf(s))
+    {
+        state->rigidPoolFullBodyCount += 1u;
+        return;
+    }
     bool capped = false;
     int32_t count = CandidatesOf(s, a, levels, false, &capped);
     state->rigidCandidateCappedBodyCount += capped ? 1u : 0u;

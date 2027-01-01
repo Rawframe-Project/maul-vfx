@@ -42,10 +42,17 @@ enum
 // motion in the last step.
 static uint32_t s_collisions[MOST];
 
+// The angular velocities about Z of the first bodies of the pool then.
+static float s_spins[256];
+
 static void Count(const mvfxModuleCall* call, void* user)
 {
     (void)user;
     const mvfxParticleArrays* p = &call->particles;
+    for (int32_t i = 0; p->angularVelocity[2] != NULL && i < p->count && i < 256; ++i)
+    {
+        s_spins[i] = p->angularVelocity[2][i];
+    }
     for (int32_t i = 0; p->collisions != NULL && i < p->count; ++i)
     {
         if (p->serial[i] < MOST)
@@ -462,6 +469,41 @@ static void TestCandidatesCapped(void)
     mvfxEmitterStats stats = Stats();
     CHECK(first && stats.rigidCandidateCappedBodyCount == CAPPED && stats.rigidContactsDropped == 0,
           "each body's first candidates found, those with more counted");
+    mvfxDestroyContext(s_scene.context);
+    // With room for one contact a body the first four fill the pool with
+    // their 64 pairs each, 56 past it dropped, and the rest look for none:
+    // the work ends with the pool, however many overlap.
+    enum
+    {
+        FILLING = (BURST + MVFX_MAX_BODY_CANDIDATES - 1) / MVFX_MAX_BODY_CANDIDATES,
+        PAST = FILLING * MVFX_MAX_BODY_CANDIDATES - BURST
+    };
+    emitter.rigid.maxBodyContacts = 1;
+    OpenHosted(&emitter, places, still, NULL, BURST, false);
+    Steps(2);
+    stats = Stats();
+    CHECK(mvfxTestRigidPairs(s_scene.context, s_scene.instance, 0, pairA, pairB, BURST) == BURST &&
+              pairA[BURST - 1] == FILLING - 1 && stats.rigidContactsDropped == PAST &&
+              stats.rigidCandidateCappedBodyCount == FILLING &&
+              stats.rigidPoolFullBodyCount == BURST - FILLING,
+          "no pairs looked for past a full pool, and that counted");
+    mvfxDestroyContext(s_scene.context);
+    // Only a contact the pool keeps touches its two bodies: spun, the last
+    // body that finds one keeps its contacts with the first of its 64
+    // neighbors, and those it alone found and the pool dropped keep their
+    // spin to the bit, as the ones never looked at. A touched one takes it
+    // from its two poses, which a turn this fast does not give back.
+    emitter.angularVelocity =
+        (mvfxVectorSource){.kind = mvfx_sourceRange, .min = {0, 0, 60}, .max = {0, 0, 60}};
+    OpenHosted(&emitter, places, still, NULL, BURST, true);
+    Steps(2);
+    bool free = true;
+    for (int32_t i = FILLING - 1 + MVFX_MAX_BODY_CANDIDATES; i < BURST; ++i)
+    {
+        free = free && s_spins[i] == 60.0f;
+    }
+    CHECK(s_spins[0] != 60.0f && s_spins[FILLING] != 60.0f && free,
+          "a body whose contacts the pool dropped moves as a free one");
     mvfxDestroyContext(s_scene.context);
 }
 
